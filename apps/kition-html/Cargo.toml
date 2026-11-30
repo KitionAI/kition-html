@@ -1,0 +1,29 @@
+[package]
+name = "kition-html"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+kition-html-kit = { path = "../../crates/kition-html-kit" }
+kition-headless.workspace = true
+kition-html-engine = { path = "../../crates/kition-html-engine" }
+serde_json.workspace = true
+clap = { version = "4", features = ["derive"] }
+
+[dev-dependencies]
+# The headless tests (tests/headless.rs) call the backend as a host does.
+kition-kit-server.workspace = true
+kition-kit.workspace = true
+# workspace_only.rs writes the picture outside the workspace and reads the previews.
+png.workspace = true
+# file.identity and file.fork through the real process (tests/identity.rs).
+kition-kit-host.workspace = true
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+# drafts.rs drives the kit through the kits' MCP server's tools, as an agent does.
+kition-kits.workspace = true
+
+[lints]
+workspace = true

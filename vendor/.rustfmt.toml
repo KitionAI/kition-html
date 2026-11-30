@@ -1,0 +1,2 @@
+# The vendored crates keep their upstream formatting: rustfmt defaults, not the settings of the
+# kit's .rustfmt.toml.

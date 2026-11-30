@@ -1,0 +1,12 @@
+{
+  "name": "kition-html",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test:javascript:wasm": "node tools/check-javascript.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1"
+  }
+}

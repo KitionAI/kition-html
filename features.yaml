@@ -1,0 +1,127 @@
+format: 1
+kit: html
+updated: "2026-11-20"
+gate_budget_s: 600
+protected: []
+features:
+  - id: html.agent.observe
+    title: "An agent reads the page and writes what it found"
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [html.agent.observe/concert-day]
+    since: "2026-11-16"
+  - id: html.agent.act
+    title: "An agent edits the page's style"
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [html.agent.act/headline-colour]
+    since: "2026-11-16"
+  - id: html.agent.recover
+    title: "An agent fixes what the check reports"
+    dimension: [ai]
+    priority: P0
+    status: has
+    requirements: [AX13]
+    cases: [html.agent.recover/missing-image, regressions/issue-unknown-params]
+    since: "2026-11-16"
+  - id: html.agent.converse
+    title: "An agent follows up on its own edit over a conversation"
+    dimension: [ai]
+    priority: P1
+    status: has
+    requirements: [AX13]
+    cases: [html.agent.converse/ticket-price]
+    since: "2026-11-16"
+  - id: html.collab.replica
+    title: "The page is a KDM replica: byte-exact round trip, changes exchanged in order, undo per person and agent"
+    dimension: [collab, conversion, data-safety]
+    priority: P1
+    status: has
+    paths: [crates/kition-html-kit/src/model.rs, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/model/schema.json]
+    cases: [html.collab.replica/round-trip, html.collab.replica/unchanged-save, html.collab.replica/agent-undo, regressions/issue-headless-features, regressions/issue-merge-revision]
+    since: "2026-11-16"
+  - id: html.collab.host-history
+    title: "The editor keeps the page's history with the host: it opens on the stored replica and writes it on each save (capability `replica`); a file changed outside Kition is written on the stored replica as one import change, keeping the replica's id (UI-R1)"
+    dimension: [collab, data-safety]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/main.tsx, web/tests/history.mjs, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/replica_tests.rs]
+    gap: "Undo steps live in the session, not in the replica: after a reload or an outside change the page opens with no undo history."
+    cases: [html.collab.host-history/reload-and-outside-change]
+    since: "2026-11-24"
+  - id: html.collab.drafts
+    title: "An agent's draft is compared, accepted and undone in the editor as one step, and a checkpoint is restored as one step of the person's Undo (Kit UI protocol sections 7d and 7m)"
+    dimension: [collab, data-safety]
+    priority: P1
+    status: partial
+    paths: [web/tests/drafts.mjs, crates/kition-html-kit/src/lib.rs, apps/kition-html/tests/drafts.rs]
+    target: "Kit UI protocol sections 7d and 7m (draft/compare, draft/merge, replica/restore)"
+    gap: "The page is one text field, so a draft and an edit the person makes while it is open always collide (data model 6.6, D5): a draft merges only when the person did not edit meanwhile. The editor has no draft or version panel of its own: the draft is compared, merged and refused, and the checkpoint recorded and restored, through the host; a refused merge is said in the host's error, not in the editor."
+    cases: [html.collab.drafts/editor]
+    since: "2026-11-26"
+  - id: html.page.edit
+    title: "Edit the page's HTML, undo and redo, save it and reopen it as edited"
+    dimension: [function, conversion, data-safety]
+    priority: P0
+    status: has
+    commands: [file.setSource, edit.undo, edit.redo]
+    paths: [crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/model.rs, crates/kition-html-kit/src/edit_tests.rs, vendor/blitz-dom/src/util.rs, crates/kition-html-engine/src/lib.rs]
+    target: "Chrome"
+    cases: [html.page.edit/save-reopen, regressions/issue-html-large-file, regressions/issue-reads-outside-workspace]
+    since: "2026-11-16"
+  - id: html.page.interact
+    title: "Click elements and advance time on the rendered page"
+    dimension: [function, fidelity]
+    priority: P1
+    status: partial
+    commands: [preview.click, preview.advance]
+    paths: [crates/kition-html-kit/src/lib.rs]
+    target: "Chrome"
+    gap: "Clicks and time steps run the page's scripts without changing the saved source; no case yet checks the rendered page after a click or a time step."
+    since: "2026-11-16"
+  - id: html.editor.preview-scroll
+    title: "Scrolling the preview stops a margin past the page; a view larger than the page and its margin keeps it centred, so a fitted page does not scroll; a scrollbar is over the preview's right or bottom edge only while the page and its margin are longer than the view there"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/CanvasScrollbars.tsx, web/src/app.css, web/tests/scroll.mjs]
+    gap: "The margin is 32 screen pixels on every side."
+    cases: [regressions/issue-scroll-past-page]
+    since: "2026-11-22"
+  - id: html.platform.display-modes
+    title: "The editor in every display mode: Single line and Classic open on Edit; Focus shows only the source and the preview"
+    dimension: [function, platform]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, web/src/menus.ts, web/src/main.tsx, web/src/app.css, web/src/devHost.ts, web/dev.html, web/sample/Sample.htm, web/tests/modes.mjs]
+    cases: [html.platform.display-modes/mode-smoke, regressions/issue-focus-bar-covers-source]
+    since: "2026-11-16"
+  - id: html.platform.document-identity
+    title: "A host reads the document id an HTML file carries (none: a page embeds no replica) and forks it into the same bytes (file.identity, file.fork; Kit Process Protocol 5.6)"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [apps/kition-html/src/main.rs, kit.json]
+    cases: [html.platform.document-identity/no-replica]
+    since: "2026-11-20"
+  - id: html.render.fonts
+    title: "Text draws in the faces the page and the host supply: generic families, Chinese, emoji, SVG text"
+    dimension: [fidelity, platform]
+    priority: P1
+    status: has
+    paths: [crates/kition-html-engine/src/lib.rs, crates/kition-html-kit/src/lib.rs, vendor/blitz-dom/src/util.rs, vendor/blitz-dom/src/config.rs]
+    cases: [regressions/issue-1, regressions/issue-2]
+    since: "2026-11-16"
+  - id: html.render.inline-layout
+    title: "Inline elements take their horizontal margins, borders and paddings on the line"
+    dimension: [fidelity]
+    priority: P1
+    status: has
+    paths: [vendor/blitz-dom/src/layout/inline/build.rs]
+    target: "Chrome"
+    cases: [regressions/issue-3]
+    since: "2026-11-16"
