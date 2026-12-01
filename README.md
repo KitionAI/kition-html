@@ -4,7 +4,7 @@
 
 **Kition HTML: an editor and live preview for HTML pages, for people and AI agents**
 
-Source and live preview · A check for what won't load · Undo per person · Focus mode · MCP tools for agents
+Source and live preview · A check for what won't load · Undo per person · Find and replace · MCP tools for agents
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-5645d4)](LICENSE)
 [![npm: @kition/sdk](https://img.shields.io/npm/v/@kition/sdk?label=%40kition%2Fsdk&color=5645d4)](https://www.npmjs.com/package/@kition/sdk)
@@ -52,7 +52,7 @@ you see the change arrive.
 </tr>
 <tr>
 <td width="50%"><img src="assets/readme/see-3.png" alt="An image tag for images/rye-loaf.jpg added to the source, and the diagnostic under the preview saying the kit cannot load it." /><br /><b>The check</b>: what the page asks for and can't get is named under the preview.</td>
-<td width="50%"><img src="assets/readme/see-4.png" alt="Focus mode: the source and the preview fill the window, with a small bar to leave it." /><br /><b>Focus</b>: only the source and the preview.</td>
+<td width="50%"><img src="assets/readme/see-4.png" alt="The find bar over the newsletter's source, with Saturday found (1 of 3) and Sunday in the Replace field." /><br /><b>Find and replace</b>: in the source, from one bar.</td>
 </tr>
 </table>
 

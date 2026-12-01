@@ -3,10 +3,8 @@ id: html.platform.display-modes/mode-smoke
 feature: html.platform.display-modes
 intent: >-
   The HTML editor in each display mode, through the development host and kition-sdk's mode
-  smoke: Menus, Single line and Classic each show, Cmd+\ enters Focus and Escape leaves it;
-  Single line opens on Edit with its three commands in the row at 1440 and 1024 px; Classic still
-  shows at Kition's editor widths (1165 and 749 px); the Focus bar covers none of the editor's
-  controls.
+  smoke: Menus and Classic each show, and the mode button switches between them; Classic still
+  shows at Kition's editor widths (1165 and 749 px).
 layer: gate
 dimension: function
 source:

@@ -1,0 +1,95 @@
+// KitCommon 1.0 in the HTML editor, on its sample through the development host:
+// node tests/common.mjs [chromium|webkit]. First kition-sdk's shared editor test
+// (`checkCommonEditor`, `@kition/sdk/dev-host/common-smoke`): the status bar, no export button (the
+// kit declares no exports), the File menu's rows in their order, the command palette, the find bar
+// on Mod+F and the zoom control. Then the kit's own: the Edit menu holds Replace HTML…, Find… and
+// Replace…; File ▸ Properties… shows the page's facts; Mod+F from the source finds in it and
+// selects the match there, Enter goes to the next; Replace replaces the match shown in the source.
+// Prints PASS or FAIL per step. Needs the engine and fonts built into public/ (pnpm run engine).
+// Run it with no HTTP proxy set: the dev server is on loopback.
+import { readFileSync } from 'node:fs'
+import { chromium, webkit } from '@playwright/test'
+import { createServer } from 'vite'
+import { checkCommonEditor } from '@kition/sdk/dev-host/common-smoke'
+
+const manifest = JSON.parse(readFileSync(new URL('../../kit.json', import.meta.url), 'utf8'))
+const which = process.argv[2] === 'webkit' ? 'webkit' : 'chromium'
+const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+await server.listen()
+const origin = `http://127.0.0.1:${server.httpServer.address().port}`
+const browser = await (which === 'webkit' ? webkit : chromium).launch()
+let failures = 0
+const step = (name, ok, detail = '') => {
+  if (!ok) failures += 1
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${manifest.id} ${name}${detail ? ` - ${detail}` : ''}`)
+}
+try {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
+  page.setDefaultTimeout(10000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(`${origin}/dev.html?modes=menus&locale=en-US`)
+  const kit = await (await page.waitForSelector('#kit')).contentFrame()
+  const source = kit.getByTestId('html-source')
+  // The page is open and its commands are in: the source holds the sample.
+  await kit.waitForFunction(() => (document.querySelector('[data-testid="html-source"]')?.value ?? '').includes('Spring concert'), null, { timeout: 30000 })
+  const results = await checkCommonEditor(kit, { exports: manifest.exports?.length ?? 0, find: true, zoom: true })
+  for (const result of results) step(result.step, result.ok, result.detail)
+
+  const mod = (await kit.evaluate(() => /Mac|iPhone|iPad/i.test(navigator.platform))) ? 'Meta' : 'Control'
+  const menuRows = async () => (await kit.locator('.kui-popover [role="menuitem"]').allTextContents()).map((text) => text.replace(/(Cmd|Ctrl|⌘|⇧|⌥).*$/, '').trim())
+
+  // The Edit menu: replacing the source, then Find… and Replace… under their shared labels.
+  await kit.locator('.kui-frame-top [data-kit-ui-id="menu:Edit"]').first().click()
+  const edit = await menuRows()
+  step('edit-menu', ['Replace HTML…', 'Find…', 'Replace…'].every((label) => edit.some((row) => row.startsWith(label))), edit.join(', '))
+  await kit.locator('.kui-app').first().press('Escape')
+
+  // File ▸ Properties…: the page's facts, read from file.properties.
+  await kit.locator('.kui-frame-top [data-kit-ui-id="menu:File"]').first().click()
+  await kit.locator('.kui-popover [role="menuitem"]', { hasText: 'Properties…' }).first().click()
+  const fact = kit.getByTestId('html-properties-fact-0')
+  const facts = await fact.waitFor({ state: 'visible' }).then(() => fact.textContent(), () => '')
+  step('properties', /Bytes/.test(facts ?? ''), `the first fact: ${facts}`)
+  await kit.getByTestId('html-properties-close').click().catch(() => undefined)
+
+  // Find from the source: Mod+F opens the bar, the query is found in the source and selected there.
+  const selection = () => source.evaluate((field) => [field.selectionStart, field.selectionEnd, field.value.slice(field.selectionStart, field.selectionEnd)])
+  await source.click()
+  await source.press(`${mod}+KeyF`)
+  const field = kit.getByTestId('html-find-bar-input')
+  await field.waitFor({ state: 'visible' })
+  await field.fill('card')
+  const selectedOnce = await kit.waitForFunction(() => {
+    const area = document.querySelector('[data-testid="html-source"]')
+    return area && area.value.slice(area.selectionStart, area.selectionEnd) === 'card'
+  }, null, { timeout: 5000 }).then(() => true, () => false)
+  const [first] = await selection()
+  step('find-selects', selectedOnce, `the source's selection: ${JSON.stringify(await selection())}`)
+  await field.press('Enter')
+  const moved = await kit.waitForFunction((before) => {
+    const area = document.querySelector('[data-testid="html-source"]')
+    return area && area.selectionStart !== before && area.value.slice(area.selectionStart, area.selectionEnd) === 'card'
+  }, first, { timeout: 5000 }).then(() => true, () => false)
+  step('find-next', moved, `the source's selection: ${JSON.stringify(await selection())}`)
+
+  // Replace: Mod+Alt+F opens the Replace row; Replace replaces the match shown.
+  await field.press(`${mod}+Alt+KeyF`)
+  const replacement = kit.getByTestId('html-find-bar-replace-input')
+  const replaceRow = await replacement.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)
+  step('replace-key', replaceRow, 'Mod+Alt+F opens the Replace row')
+  if (replaceRow) {
+    await replacement.fill('panel')
+    await kit.getByTestId('html-find-bar-replace').click()
+    const replaced = await kit.waitForFunction(() => (document.querySelector('[data-testid="html-source"]')?.value ?? '').includes('class="panel"'), null, { timeout: 5000 }).then(() => true, () => false)
+    step('replace', replaced, 'the shown match became "panel" in the source')
+  }
+  await kit.getByTestId('html-find-bar-close').click().catch(() => undefined)
+
+  step('no page errors', errors.length === 0, errors.join(' | '))
+} finally {
+  await browser.close()
+  await server.close()
+}
+console.log(`${which}: ${failures ? `${failures} failed` : 'all passed'}`)
+process.exit(failures ? 1 : 0)

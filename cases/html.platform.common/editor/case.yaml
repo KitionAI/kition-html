@@ -1,0 +1,28 @@
+format: 1
+id: html.platform.common/editor
+feature: html.platform.common
+intent: >-
+  kition-sdk's shared editor test of KitCommon 1.0 on the HTML sample, through the development
+  host: the frame's status bar; no export button (the kit has no export format); the File menu's
+  rows in the order of CM-S1 (Properties…); Mod+Shift+P opening the command palette; Mod+F opening
+  the find bar; the zoom control in the status bar. Then the kit's own: the Edit menu holds Replace
+  HTML…, Find… and Replace…; File ▸ Properties… shows the page's facts; Mod+F from the source
+  finds the query and selects the match in the source, Enter selects the next; Mod+Alt+F opens the
+  Replace row and Replace changes the match shown.
+layer: gate
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/common.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/common.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/common.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-01"
+timeout_s: 300
+requires: [chromium, webkit]

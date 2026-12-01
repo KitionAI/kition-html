@@ -92,8 +92,17 @@ features:
     gap: "The margin is 32 screen pixels on every side."
     cases: [regressions/issue-scroll-past-page]
     since: "2026-11-22"
+  - id: html.platform.common
+    title: "The page conforms to KitCommon 1.0: the common commands (file.inspect, file.render, file.properties, edit.find, edit.replace), the SDK's File menu, properties dialog, find bar over the source, command palette and zoom control"
+    dimension: [function, platform]
+    priority: P1
+    status: has
+    commands: [file.inspect, file.render, file.properties, edit.find, edit.replace]
+    paths: [kit.json, crates/kition-html-kit/src/common.rs, crates/kition-html-kit/src/lib.rs, web/src/App.tsx, web/src/menus.ts, web/tests/common.mjs]
+    cases: [html.platform.common/commands, html.platform.common/editor]
+    since: "2026-12-01"
   - id: html.platform.display-modes
-    title: "The editor in every display mode: Single line and Classic open on Edit; Focus shows only the source and the preview"
+    title: "The editor in every display mode: Menus and Classic each show and open on Edit"
     dimension: [function, platform]
     priority: P1
     status: has

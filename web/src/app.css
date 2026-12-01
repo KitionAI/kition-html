@@ -12,8 +12,6 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; font
   .html-editor > .kui-element { width: 100%; height: 40%; min-height: 120px; }
   .html-source-panel { border-right: 0; border-bottom: 1px solid var(--kit-border); }
 }
-/* Focus: the panes end above the Focus bar (its 12 px offset, its height, and a margin). */
-.html-editor-focus { padding-bottom: 56px; }
 
 /* The canvas's scrollbars, over its right and bottom edges; there only while the content is longer than the view. */
 .html-scrollbars {

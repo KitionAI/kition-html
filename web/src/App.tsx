@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  EditorFrame, FrameChrome, KitDocumentCanvas, KitEditorProvider, KitElement,
-  catalogTabs, createKitStrings, useFrameMode, useKitEditor, useKitEditorState, useKitSession, useUi, withPhrases,
+  EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement,
+  catalogTabs, createKitStrings, fileTab, useKitEditor, useKitEditorState, useKitSession, useUi, withPhrases,
   type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool,
 } from '@kition/sdk/editor'
-import { EDIT_TAB, HTML_MENUS, PRIMARY_ROWS } from './menus'
+import { EDIT_TAB, htmlMenus } from './menus'
 import { CanvasScrollbars, createViewStore, pageScrollArea } from './CanvasScrollbars'
 
 type HtmlState = { source: string }
@@ -13,22 +13,32 @@ const catalogs = {
   'en-US': { source: 'HTML source', preview: 'Preview', limits: 'HTML, CSS and JavaScript preview', noDiagnostics: 'No rendering diagnostics', previewFailed: 'Could not update preview', verticalScroll: 'Vertical scroll', horizontalScroll: 'Horizontal scroll', sourceFailed: 'Could not update HTML' },
   'zh-CN': {
     source: 'HTML 源代码', preview: '预览', limits: 'HTML、CSS 和 JavaScript 预览', noDiagnostics: '没有渲染诊断', previewFailed: '无法更新预览', verticalScroll: '垂直滚动', horizontalScroll: '水平滚动', sourceFailed: '无法更新 HTML',
-    // Tessera's own texts in the parts the editor frame draws that kit-editor's catalog lacks
-    // (the menus' filter field and its empty state, a toast's close button). Tessera has them in
-    // zh-CN too, but kit-editor (@kition/sdk 0.5.2-stage.41) gives Tessera's StringsProvider no
-    // `locale`, so Tessera falls back to its English; until it does, the kit names them.
-    menuFilter: '搜索', noMatches: '没有匹配项', close: '关闭',
   },
 }
 /**
  * The Chinese of the English names the frame draws through the editor's `phrase`: the menus'
- * labels (`menus.ts`) and the engine's command titles (`commands()` in kition-html-kit).
+ * labels (`menus.ts`), the engine's command titles (`commands()` in kition-html-kit), and the
+ * labels of the facts `file.properties` answers.
  */
 const PHRASES = {
   'zh-CN': {
     Edit: '编辑', 'Replace HTML…': '替换 HTML…', 'Replace HTML': '替换 HTML', Undo: '撤销', Redo: '重做',
-    'Click preview': '点击预览', 'Advance preview time': '推进预览时间',
+    'Click preview': '点击预览', 'Advance preview time': '推进预览时间', Inspect: '检查', 'Preview the page': '预览页面',
+    Title: '标题', Bytes: '字节数', Characters: '字符数', Lines: '行数',
   },
+}
+
+/** The match `edit.find` or `edit.replace` shows: where it is in the source, in UTF-16 code units. */
+type Found = { start: number; end: number }
+
+/** The shown match of a find answer, or null when it shows none. */
+function foundIn(answer: string | null): Found | null {
+  try {
+    const parsed = answer ? (JSON.parse(answer) as { start?: unknown; end?: unknown }) : null
+    return parsed && typeof parsed.start === 'number' && typeof parsed.end === 'number' ? { start: parsed.start, end: parsed.end } : null
+  } catch {
+    return null
+  }
 }
 
 export function App({ host }: { host: HostConnection }) {
@@ -39,8 +49,21 @@ export function App({ host }: { host: HostConnection }) {
   // (`openWithReplica`, UI-R1).
   const base = useKitSession(host, manifest, describe)
   const pendingSource = useRef<Promise<unknown>>(Promise.resolve())
+  // The frame's find bar runs `edit.find` and `edit.replace` through the session; the match each
+  // shows is selected in the source field.
+  const [found, setFound] = useState<Found | null>(null)
+  const baseRun = base.run
+  const run = useCallback<typeof baseRun>(async (command, ...rest) => {
+    const answer = await baseRun(command, ...rest)
+    if (command === 'edit.find' || command === 'edit.replace') {
+      const shown = foundIn(answer)
+      if (shown) setFound(shown)
+    }
+    return answer
+  }, [baseRun])
   const session = {
     ...base,
+    run,
     save: async () => {
       await pendingSource.current
       return base.save()
@@ -49,12 +72,12 @@ export function App({ host }: { host: HostConnection }) {
   const t = useMemo(() => createKitStrings(catalogs, host.init.locale), [host])
   const phrase = useMemo(() => withPhrases((english) => english, PHRASES, host.init.locale), [host])
   const editor = useKitEditorState(session, host, t, 'html', phrase)
-  return <KitEditorProvider editor={editor}><HtmlEditor session={session} pendingSource={pendingSource} /></KitEditorProvider>
+  return <KitEditorProvider editor={editor}><HtmlEditor session={session} pendingSource={pendingSource} found={found} /></KitEditorProvider>
 }
 
 type Session = ReturnType<typeof useKitSession<HtmlState>>
 
-function HtmlEditor({ session, pendingSource }: { session: Session; pendingSource: { current: Promise<unknown> } }) {
+function HtmlEditor({ session, pendingSource, found }: { session: Session; pendingSource: { current: Promise<unknown> }; found: Found | null }) {
   const editor = useKitEditor()
   const ui = useUi()
   const canvas = useRef<KitCanvasHandle | null>(null)
@@ -69,7 +92,10 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
   const [pending, setPending] = useState(0)
   const inFlight = useRef(0)
   const [diagnostics, setDiagnostics] = useState<string[]>([])
-  const tabs = useMemo(() => catalogTabs(HTML_MENUS, { phrase: editor.phrase, primary: PRIMARY_ROWS }), [editor.phrase])
+  const sourceField = useRef<HTMLTextAreaElement>(null)
+  // File (KitCommon CM-S1: Properties…, from the engine's file.properties), then Edit.
+  const { byId, host, t, phrase } = editor
+  const tabs = useMemo(() => [fileTab({ byId, host, t }), ...catalogTabs(htmlMenus(t), { phrase })], [byId, host, t, phrase])
   const readOnly = editor.host.readOnly || ui.state('command:file.setSource', ['Edit']).denied
 
   // Local typing stays in the field until every queued command has reached the engine.
@@ -81,6 +107,32 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
   useEffect(() => {
     if (inFlight.current === 0) setSource(session.doc ? describe(session.doc.info).source : '')
   }, [session.doc, session.state?.source, session.change.revision, pending])
+
+  // The match the find bar shows, selected in the source field and scrolled to, once the field holds
+  // the engine's source (after a replace, its new source); then the person's typing is left alone.
+  const selected = useRef<Found | null>(null)
+  useEffect(() => {
+    const field = sourceField.current
+    if (!field || !found || selected.current === found) return
+    if (field.value !== (session.doc ? describe(session.doc.info).source : '') || found.end > field.value.length) return
+    selected.current = found
+    field.setSelectionRange(found.start, found.end)
+    const line = field.value.slice(0, found.start).split('\n').length - 1
+    const height = Number.parseFloat(getComputedStyle(field).lineHeight) || 20
+    field.scrollTop = Math.max(0, line * height - field.clientHeight / 3)
+  }, [found, source, session.doc, session.change.revision])
+  const findOptions = useMemo(() => ({
+    // Mod+F puts the source's selected text in the find field.
+    selectionText: () => {
+      const field = sourceField.current
+      const text = field ? field.value.slice(field.selectionStart, field.selectionEnd) : ''
+      return text && !text.includes('\n') && text.length <= 200 ? text : null
+    },
+    // The bar closed: the keyboard goes back to the source, at the match it showed.
+    onOpenChange: (open: boolean) => {
+      if (!open) sourceField.current?.focus()
+    },
+  }), [])
 
   useEffect(() => {
     let current = true
@@ -143,14 +195,12 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
   }
 
   return (
-    <EditorFrame tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} status={<span data-testid="html-status">{editor.t('limits')}</span>}>
+    <EditorFrame tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} findOptions={findOptions} status={<span data-testid="html-status">{editor.t('limits')}</span>}>
       <HtmlPanes>
         <KitElement id="panel:source">
           <section className="html-source-panel" aria-label={editor.t('source')}>
-            <FrameChrome>
-              <label className="html-panel-heading" htmlFor="html-source">{editor.t('source')}</label>
-            </FrameChrome>
-            <textarea id="html-source" data-testid="html-source" value={source} readOnly={readOnly} disabled={!session.doc || !editor.commands.length}
+            <label className="html-panel-heading" htmlFor="html-source">{editor.t('source')}</label>
+            <textarea ref={sourceField} id="html-source" data-testid="html-source" value={source} readOnly={readOnly} disabled={!session.doc || !editor.commands.length}
               spellCheck={false} autoCapitalize="off" autoCorrect="off" maxLength={1024 * 1024}
               onChange={(event) => changeSource(event.target.value)}
               onKeyDown={(event) => {
@@ -162,9 +212,7 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
           </section>
         </KitElement>
         <section className="html-preview-panel" aria-label={editor.t('preview')} ref={previewPanel} data-testid="html-preview-panel" data-picture={pageWidth > 0 ? `${pageWidth} ${pageHeight}` : undefined}>
-          <FrameChrome>
-            <div className="html-panel-heading">{editor.t('preview')}</div>
-          </FrameChrome>
+          <div className="html-panel-heading">{editor.t('preview')}</div>
           <KitDocumentCanvas tool={previewTool} canvas={canvas} testId="html-preview" panBounds={panBounds} onView={(view) => {
             setZoom(view.zoom)
             views.set(view)
@@ -173,22 +221,16 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
           }}>
             <CanvasScrollbars views={views} content={(view) => pageScrollArea(pageWidth, pageHeight, view.zoom)} canvas={canvas} />
           </KitDocumentCanvas>
-          <FrameChrome>
-            <div className="html-diagnostics" data-testid="html-diagnostics" role="status">
-              {diagnostics.length ? diagnostics.map((item, index) => <div key={`${index}:${item}`}>{item}</div>) : editor.t('noDiagnostics')}
-            </div>
-          </FrameChrome>
+          <div className="html-diagnostics" data-testid="html-diagnostics" role="status">
+            {diagnostics.length ? diagnostics.map((item, index) => <div key={`${index}:${item}`}>{item}</div>) : editor.t('noDiagnostics')}
+          </div>
         </section>
       </HtmlPanes>
     </EditorFrame>
   )
 }
 
-/**
- * The source and the preview side by side. In Focus only they show (their headings and the
- * diagnostics are the frame's chrome), ending above the Focus bar, which would cover the source.
- */
+/** The source and the preview side by side. */
 function HtmlPanes({ children }: { children: ReactNode }) {
-  const focus = useFrameMode() === 'focus'
-  return <div className={focus ? 'html-editor html-editor-focus' : 'html-editor'}>{children}</div>
+  return <div className="html-editor">{children}</div>
 }

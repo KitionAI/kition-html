@@ -87,13 +87,16 @@ const SHOTS = [
     },
   },
   {
-    // Focus: only the source and the preview, chosen from the display mode menu.
+    // Find and replace: Mod+Alt+F from the source opens the find bar with its Replace row; the match
+    // of the query is selected in the source.
     name: 'see-4',
     steps: async (page, kit) => {
-      await kit.locator('.kui-mode-button').click()
-      await kit.locator('[data-testid$="-mode-focus"]').click()
-      await page.mouse.move(5, VIEWPORT.height - 5)
-      await page.waitForTimeout(1000)
+      const mod = (await page.evaluate(() => /Mac/i.test(navigator.platform))) ? 'Meta' : 'Control'
+      await source(kit).click()
+      await source(kit).press(`${mod}+Alt+KeyF`)
+      await kit.getByTestId('html-find-bar-input').fill('Saturday')
+      await kit.getByTestId('html-find-bar-replace-input').fill('Sunday')
+      await settled(page)
     },
   },
 ]
@@ -117,7 +120,7 @@ try {
     try {
       const page = await context.newPage()
       page.on('pageerror', (error) => console.log(`${shot.name}: page error: ${error.message}`))
-      await page.goto(`${origin}/dev.html?locale=en-US&modes=classic,line,menus,focus`)
+      await page.goto(`${origin}/dev.html?locale=en-US&modes=classic,menus`)
       // The host opens its own sample first; the showcase sample replaces it.
       await status(page, ' open in ')
       const name = path.basename(sample)
