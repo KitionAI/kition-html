@@ -431,9 +431,7 @@ impl KitDocument for HtmlDocument {
                 id: id.into(),
                 title: title.into(),
                 description: description.into(),
-                output_schema: matches!(id, "preview.click" | "preview.advance").then(|| {
-                    json!({"type":"object","additionalProperties":false,"properties":{"changed":{"type":"boolean","required":true,"description":"whether the rendered page changed"}}})
-                }),
+                output_schema: output_schema(id),
                 menu: matches!(id, "file.setSource" | "edit.find" | "edit.replace" | "edit.undo" | "edit.redo").then(|| vec!["Edit".into()]),
                 mutates: !matches!(id, "preview.click" | "preview.advance" | "edit.find" | "file.inspect" | "file.render" | "file.properties"),
                 enabled,
@@ -471,6 +469,43 @@ impl KitDocument for HtmlDocument {
             // the preview), which names it; the check has nothing to say about a page it cannot see.
             Err(_) => Vec::new(),
         }
+    }
+}
+
+/// What a command that reads answers, for an agent (the commands that edit answer `changed`, or
+/// the history's `done`).
+fn output_schema(id: &str) -> Option<Value> {
+    let found = json!({
+        "count": { "type": "integer", "required": true, "description": "How many matches the source has" },
+        "current": { "type": "integer", "required": true, "description": "The match shown, from 1; 0 for none" },
+        "start": { "type": "integer", "description": "Where the match shown starts in the source, in UTF-16 code units" },
+        "end": { "type": "integer", "description": "Where the match shown ends in the source, in UTF-16 code units" },
+    });
+    match id {
+        "preview.click" | "preview.advance" => Some(
+            json!({"type":"object","additionalProperties":false,"properties":{"changed":{"type":"boolean","required":true,"description":"whether the rendered page changed"}}}),
+        ),
+        "edit.find" => Some(json!({ "type": "object", "additionalProperties": false, "properties": found })),
+        "file.render" => Some(json!({ "type": "object", "additionalProperties": false, "properties": {
+            "png": { "type": "string", "required": true, "description": "The picture, base64" },
+            "mimeType": { "type": "string", "required": true },
+            "width": { "type": "integer", "required": true },
+            "height": { "type": "integer", "required": true },
+            "scale": { "type": "number", "required": true, "description": "Pixels per CSS pixel, after maxSize" },
+        } })),
+        "file.inspect" => Some(json!({ "type": "object", "additionalProperties": false, "properties": {
+            "title": { "type": "json", "required": true, "description": "The text of the page's first <title>, or null" },
+            "bytes": { "type": "integer", "required": true },
+            "characters": { "type": "integer", "required": true },
+            "lines": { "type": "integer", "required": true },
+            "source": { "type": "string", "required": true, "description": "The page's HTML source" },
+        } })),
+        "file.properties" => Some(json!({ "type": "object", "additionalProperties": false, "properties": {
+            "facts": { "type": "array", "required": true, "items": { "type": "object", "additionalProperties": false, "properties": {
+                "label": { "type": "string", "required": true }, "value": { "type": "string", "required": true } } } },
+            "metadata": { "type": "object", "required": true, "additionalProperties": true, "description": "What a person may change: nothing on a page" },
+        } })),
+        _ => None,
     }
 }
 
