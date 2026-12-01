@@ -23,7 +23,11 @@ without changing the document.
 
 ## Value lists
 
-No command takes a fixed list of values.
+Themes, layouts and every other parameter that takes one of a fixed list of values.
+
+| Parameter | Values | Commands |
+|---|---|---|
+| `scope` | `person`, `agent` | `edit.undo`, `edit.redo` |
 
 ## Defaults
 
@@ -31,14 +35,27 @@ No schema states a default; the parameter descriptions name the defaults that ex
 
 ## Commands
 
-5 commands, by menu.
+10 commands, by menu.
 
 ### Edit
 
-- `file.setSource` (writes): Replaces the whole page with `source` (an HTML document, at most 1 MiB) as one undo step; answers `changed: false` when the source is already the same. The only way to edit the page.
-  - `source` string
-- `edit.undo` (writes): Puts back the source as it was before the last `file.setSource`. No parameters.
-- `edit.redo` (writes): Applies again the `file.setSource` the last undo took back. No parameters.
+- `file.setSource` (writes): Replaces the whole page with `source` (an HTML document, at most 8 MiB) as one undo step; answers `changed: false` when the source is already the same. The only way to edit the page.
+  - `source` string, required
+- `edit.find` (reads): Finds `text` in the page's HTML source: the next match after the one shown (the previous with `backward`), wrapping around; `matchCase` and `wholeWord` as in a find bar. Answers `count` (the matches), `current` (the one shown, from 1; 0 for none) and its `start` and `end` in the source, in UTF-16 code units. Changes nothing.
+  - `backward` boolean
+  - `matchCase` boolean
+  - `text` string
+  - `wholeWord` boolean
+- `edit.replace` (writes): Replaces the match of `text` that `edit.find` shows with `replacement` and shows the next (without one shown, shows the next and replaces nothing), or every match with `all`, as one undo step. Answers `count`, `current`, `start` and `end` as `edit.find` does, and `replaced`.
+  - `all` boolean
+  - `matchCase` boolean
+  - `replacement` string
+  - `text` string
+  - `wholeWord` boolean
+- `edit.undo` (writes): Takes back the caller's last `file.setSource` (the person's or, with `scope: "agent"`, the agent's) without touching the other's edits.
+  - `scope` string, one of `person` | `agent`
+- `edit.redo` (writes): Applies again the `file.setSource` the caller's last undo took back, in the same scope as `edit.undo`.
+  - `scope` string, one of `person` | `agent`
 
 ### (no menu)
 
@@ -47,6 +64,11 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `y` number
 - `preview.advance` (reads): Runs the page's timers and animations forward by `millis` milliseconds (a whole number), without changing the saved source; answers whether the rendered page changed.
   - `millis` integer
+- `file.inspect` (reads): Reads the whole page: its HTML source, its title (the text of its first `<title>`, or null), and its size in bytes, characters and lines. Changes nothing. No parameters.
+- `file.render` (reads): Draws the page in its viewport as a PNG for looking at it, with its scripts as they ran: `scale` device pixels per CSS pixel (1 by default, at most 2), smaller when `maxSize` (the longer side in pixels, 16 to 4096) asks for it. Answers `png` (base64), `width`, `height` and `scale`. Changes nothing.
+  - `maxSize` integer
+  - `scale` number
+- `file.properties` (reads): Reads the page's facts (its title, and its size in bytes, characters and lines) as `facts`, `{ label, value }` rows; `metadata` is empty: a page has nothing to change but its source. No parameters.
 
 ## Examples
 
@@ -65,7 +87,7 @@ html_check {"path": "index.html"}
 
 (`…` stands for the unchanged rest of the source, which you send in full.)
 
-### Example 2: fixing what the check finds
+### Example 2: fix what the check finds
 
 ```json
 html_check {"path": "poster.html"}
@@ -92,4 +114,5 @@ html_check {"path": "title.html"}
 ```
 
 Define the value or replace `missingTitle` with the text (`"Spring concert 2026"`) in the script,
-send the whole source with `file.setSource`, and check again: `{"diagnostics": []}`.
+send the whole source with [`file.setSource`](/kits/html/commands/file.setSource/), and check again:
+`{"diagnostics": []}`.

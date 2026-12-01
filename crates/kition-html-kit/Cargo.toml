@@ -10,6 +10,8 @@ publish.workspace = true
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+# `file.render` answers its PNG in base64.
+base64 = "0.22"
 kition-html-engine = { path = "../kition-html-engine" }
 kition-kit.workspace = true
 serde_json.workspace = true

@@ -18,6 +18,9 @@ use std::sync::Arc;
 pub const EDITOR_STATE: &[&str] = &["width", "height"];
 
 pub mod check;
+mod common;
+#[cfg(test)]
+mod common_tests;
 #[cfg(test)]
 mod conformance;
 #[cfg(test)]
@@ -49,6 +52,8 @@ pub struct HtmlDocument {
     script: RefCell<Option<SessionHandle>>,
     /// The added fonts the page was last laid out with ([`kition_html_engine::fonts_generation`]).
     fonts: std::cell::Cell<u64>,
+    /// Where the last `edit.find` stood in the source (not part of the page).
+    find: common::FindState,
 }
 
 impl HtmlDocument {
@@ -70,6 +75,7 @@ impl HtmlDocument {
             cache: RefCell::new(None),
             script: RefCell::new(None),
             fonts: std::cell::Cell::new(kition_html_engine::fonts_generation()),
+            find: common::FindState::default(),
         }
     }
 
@@ -133,6 +139,85 @@ impl HtmlDocument {
 
     pub fn render_png(&self) -> Result<Vec<u8>, String> {
         self.with_frame(Rendered::png)?
+    }
+
+    /// `file.render`: the page in its viewport as a PNG, at `scale` within `maxSize`.
+    fn render_picture(&self, params: &Value) -> Result<Value, String> {
+        let scale = common::render_scale(params, self.options.width, self.options.height)?;
+        if scale > 1.0 {
+            let frame = self.with_session(|session| session.frame(scale))?;
+            return common::picture(&frame, scale);
+        }
+        self.with_frame(|frame| if scale < 1.0 { common::picture(&common::smaller(frame, scale), scale) } else { common::picture(frame, scale) })?
+    }
+
+    /// `edit.find`: the next match of the query in the source (the previous with `backward`).
+    fn find_text(&mut self, params: &Value) -> Result<Value, String> {
+        let query = common::Query::of("edit.find", params)?;
+        let backward = common::flag("edit.find", params, "backward")?;
+        Ok(self.show_match(query, backward, None))
+    }
+
+    /// Shows a match of `query` (after the one shown, with the same query) and answers it.
+    fn show_match(&mut self, query: common::Query, backward: bool, from: Option<usize>) -> Value {
+        let source = self.session.model().source();
+        let found = common::matches(source, &query);
+        let again = from.is_none() && self.find.query.as_ref() == Some(&query);
+        let at = from.unwrap_or(self.find.from).min(source.len());
+        let shown = common::choose(&found, at, again, backward);
+        let answer = common::answer(source, &found, shown);
+        self.find = common::FindState { query: Some(query), from: shown.map_or(at, |index| found[index].0) };
+        answer
+    }
+
+    /// `edit.replace`: replaces the match shown and shows the next, or every match with `all`, as
+    /// one undo step. Without a match shown it shows the next and replaces nothing.
+    fn replace_text(&mut self, params: &Value, origin: &Origin) -> Result<Value, String> {
+        let query = common::Query::of("edit.replace", params)?;
+        let replacement = params.get("replacement").and_then(Value::as_str).ok_or("edit.replace: `replacement` must be a string")?.to_owned();
+        let all = common::flag("edit.replace", params, "all")?;
+        let source = self.source().to_owned();
+        let found = common::matches(&source, &query);
+        let replace: Vec<(usize, usize)> = if all {
+            found.clone()
+        } else {
+            let shown = (self.find.query.as_ref() == Some(&query)).then(|| found.iter().find(|(start, _)| *start == self.find.from)).flatten();
+            match shown {
+                Some(range) => vec![*range],
+                None => {
+                    let mut answer = self.show_match(query, false, None);
+                    if let Some(object) = answer.as_object_mut() {
+                        object.insert("replaced".into(), json!(0));
+                    }
+                    return Ok(answer);
+                }
+            }
+        };
+        let mut next = String::with_capacity(source.len());
+        let mut copied = 0;
+        for (start, end) in &replace {
+            next.push_str(&source[copied..*start]);
+            next.push_str(&replacement);
+            copied = *end;
+        }
+        next.push_str(&source[copied..]);
+        let after = replace.first().map_or(0, |(start, _)| start + replacement.len());
+        if !replace.is_empty() {
+            validate_source(&next)?;
+            let (_, damage) = self.session.execute(origin, |model, tx| write_source(tx, model.source(), &next))?;
+            self.changed(&damage);
+        }
+        let mut answer = if all {
+            self.find = common::FindState { query: Some(query.clone()), from: 0 };
+            let left = common::matches(self.source(), &query);
+            common::answer(self.source(), &left, None)
+        } else {
+            self.show_match(query, false, Some(after))
+        };
+        if let Some(object) = answer.as_object_mut() {
+            object.insert("replaced".into(), json!(replace.len()));
+        }
+        Ok(answer)
     }
 
     /// The page changed (a command, an undo, another replica's changes): a new revision, and the
@@ -291,6 +376,41 @@ impl KitDocument for HtmlDocument {
                 Some("{\"millis\":int}"),
             ),
             (
+                "edit.find",
+                "Find",
+                "Finds `text` in the page's HTML source: the next match after the one shown (the previous with `backward`), wrapping around; `matchCase` and `wholeWord` as in a find bar. Answers `count` (the matches), `current` (the one shown, from 1; 0 for none) and its `start` and `end` in the source, in UTF-16 code units. Changes nothing.",
+                true,
+                Some("{ text: string, matchCase?: boolean, wholeWord?: boolean, backward?: boolean }"),
+            ),
+            (
+                "edit.replace",
+                "Replace",
+                "Replaces the match of `text` that `edit.find` shows with `replacement` and shows the next (without one shown, shows the next and replaces nothing), or every match with `all`, as one undo step. Answers `count`, `current`, `start` and `end` as `edit.find` does, and `replaced`.",
+                true,
+                Some("{ text: string, replacement: string, matchCase?: boolean, wholeWord?: boolean, all?: boolean }"),
+            ),
+            (
+                "file.inspect",
+                "Inspect",
+                "Reads the whole page: its HTML source, its title (the text of its first `<title>`, or null), and its size in bytes, characters and lines. Changes nothing.",
+                true,
+                None,
+            ),
+            (
+                "file.render",
+                "Preview the page",
+                "Draws the page in its viewport as a PNG for looking at it, with its scripts as they ran: `scale` device pixels per CSS pixel (1 by default, at most 2), smaller when `maxSize` (the longer side in pixels, 16 to 4096) asks for it. Answers `png` (base64), `width`, `height` and `scale`. Changes nothing.",
+                true,
+                Some("{ scale?: number, maxSize?: int }"),
+            ),
+            (
+                "file.properties",
+                "Properties",
+                "Reads the page's facts (its title, and its size in bytes, characters and lines) as `facts`, `{ label, value }` rows; `metadata` is empty: a page has nothing to change but its source.",
+                true,
+                None,
+            ),
+            (
                 "edit.undo",
                 "Undo",
                 "Takes back the caller's last `file.setSource` (the person's or, with `scope: \"agent\"`, the agent's) without touching the other's edits.",
@@ -314,12 +434,8 @@ impl KitDocument for HtmlDocument {
                 output_schema: matches!(id, "preview.click" | "preview.advance").then(|| {
                     json!({"type":"object","additionalProperties":false,"properties":{"changed":{"type":"boolean","required":true,"description":"whether the rendered page changed"}}})
                 }),
-                menu: if matches!(id, "preview.click" | "preview.advance") {
-                    None
-                } else {
-                    Some(vec!["Edit".into()])
-                },
-                mutates: !matches!(id, "preview.click" | "preview.advance"),
+                menu: matches!(id, "file.setSource" | "edit.find" | "edit.replace" | "edit.undo" | "edit.redo").then(|| vec!["Edit".into()]),
+                mutates: !matches!(id, "preview.click" | "preview.advance" | "edit.find" | "file.inspect" | "file.render" | "file.properties"),
                 enabled,
                 params: params.map(str::to_owned),
                 // `source` is published required, so the editor asks for it (Edit › Replace HTML…)
@@ -399,6 +515,11 @@ impl KitSessionDocument for HtmlDocument {
                 self.changed(&damage);
                 Ok(json!({"changed":true}))
             }
+            "edit.find" => self.find_text(&params),
+            "edit.replace" => self.replace_text(&params, origin),
+            "file.inspect" => Ok(common::inspect(self.source())),
+            "file.render" => self.render_picture(&params),
+            "file.properties" => Ok(common::properties(self.source())),
             // In the scope its `scope` parameter names, else the origin's (E14a, M12a).
             "edit.undo" => {
                 let (done, damage) = KitSessionDocument::undo_in(self, history_scope(&params, origin)?)?;
