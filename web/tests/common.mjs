@@ -66,12 +66,30 @@ try {
   }, null, { timeout: 5000 }).then(() => true, () => false)
   const [first] = await selection()
   step('find-selects', selectedOnce, `the source's selection: ${JSON.stringify(await selection())}`)
+  const highlight = kit.locator('.html-source-box mark')
+  // The find field keeps the keyboard while the current selection is painted inside the source.
+  const showsMatch = () => highlight.evaluate((mark) => {
+    const area = document.getElementById('html-source')
+    const prefix = document.createRange()
+    prefix.setStart(mark.parentElement, 0)
+    prefix.setEndBefore(mark)
+    const hit = mark.getBoundingClientRect()
+    const box = area.getBoundingClientRect()
+    return document.activeElement?.dataset.testid === 'html-find-bar-input'
+      && prefix.toString().length === area.selectionStart
+      && mark.textContent === area.value.slice(area.selectionStart, area.selectionEnd)
+      && getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)'
+      && hit.width > 0 && hit.height > 0 && hit.top >= box.top && hit.bottom <= box.bottom
+  })
+  step('find-highlights', await highlight.isVisible() && await showsMatch())
   await field.press('Enter')
   const moved = await kit.waitForFunction((before) => {
     const area = document.querySelector('[data-testid="html-source"]')
     return area && area.selectionStart !== before && area.value.slice(area.selectionStart, area.selectionEnd) === 'card'
   }, first, { timeout: 5000 }).then(() => true, () => false)
   step('find-next', moved, `the source's selection: ${JSON.stringify(await selection())}`)
+
+  step('find-next-highlights', await highlight.isVisible() && await showsMatch())
 
   // Replace: Mod+Alt+F opens the Replace row; Replace replaces the match shown.
   await field.press(`${mod}+Alt+KeyF`)
@@ -85,6 +103,18 @@ try {
     step('replace', replaced, 'the shown match became "panel" in the source')
   }
   await kit.getByTestId('html-find-bar-close').click().catch(() => undefined)
+
+  step('find-close', await highlight.isHidden() && await source.evaluate((area) => area === document.activeElement))
+
+  // A match at the far end of one wrapped source line is scrolled into view.
+  await source.fill('<p>' + 'wrapped '.repeat(800) + 'needle</p>')
+  await source.press(`${mod}+KeyF`)
+  await field.fill('needle')
+  await highlight.filter({ hasText: 'needle' }).waitFor({ state: 'visible' })
+  step('find-wrapped', await source.evaluate((area) => area.scrollTop > 0) && await showsMatch())
+  await field.fill('')
+  await highlight.waitFor({ state: 'hidden' })
+  step('find-clear', await field.evaluate((input) => input === document.activeElement))
 
   step('no page errors', errors.length === 0, errors.join(' | '))
 } finally {

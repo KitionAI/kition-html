@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement,
   catalogTabs, createKitStrings, fileTab, useKitEditor, useKitEditorState, useKitSession, useUi, withPhrases,
-  type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool,
+  type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool,
 } from '@kition/sdk/editor'
+import manifest from '../../kit.json'
+import { SourceBox, type SourceMatch } from './SourceBox'
 import { EDIT_TAB, htmlMenus } from './menus'
 import { CanvasScrollbars, createViewStore, pageScrollArea } from './CanvasScrollbars'
 
@@ -18,52 +20,26 @@ const catalogs = {
 /**
  * The Chinese of the English names the frame draws through the editor's `phrase`: the menus'
  * labels (`menus.ts`), the engine's command titles (`commands()` in kition-html-kit), and the
- * labels of the facts `file.properties` answers.
+ * unit of the byte count in Properties.
  */
 const PHRASES = {
   'zh-CN': {
     Edit: '编辑', 'Replace HTML…': '替换 HTML…', 'Replace HTML': '替换 HTML', Undo: '撤销', Redo: '重做',
     'Click preview': '点击预览', 'Advance preview time': '推进预览时间', Inspect: '检查', 'Preview the page': '预览页面',
-    Title: '标题', Bytes: '字节数', Characters: '字符数', Lines: '行数',
+    Bytes: '字节数',
   },
 }
 
-/** The match `edit.find` or `edit.replace` shows: where it is in the source, in UTF-16 code units. */
-type Found = { start: number; end: number }
-
-/** The shown match of a find answer, or null when it shows none. */
-function foundIn(answer: string | null): Found | null {
-  try {
-    const parsed = answer ? (JSON.parse(answer) as { start?: unknown; end?: unknown }) : null
-    return parsed && typeof parsed.start === 'number' && typeof parsed.end === 'number' ? { start: parsed.start, end: parsed.end } : null
-  } catch {
-    return null
-  }
-}
-
 export function App({ host }: { host: HostConnection }) {
-  const manifest = useMemo(() => ({ kitId: 'kit.html', base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument' }), [])
+  const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument' }), [])
   // The page opens with the replica the host stored for it (capability `replica`) and the editor
   // writes it back on each save. A file changed outside Kition does not start the history over: the
   // engine writes what the file holds now on the stored replica as one `import` change
   // (`openWithReplica`, UI-R1).
-  const base = useKitSession(host, manifest, describe)
+  const base = useKitSession(host, engine, describe)
   const pendingSource = useRef<Promise<unknown>>(Promise.resolve())
-  // The frame's find bar runs `edit.find` and `edit.replace` through the session; the match each
-  // shows is selected in the source field.
-  const [found, setFound] = useState<Found | null>(null)
-  const baseRun = base.run
-  const run = useCallback<typeof baseRun>(async (command, ...rest) => {
-    const answer = await baseRun(command, ...rest)
-    if (command === 'edit.find' || command === 'edit.replace') {
-      const shown = foundIn(answer)
-      if (shown) setFound(shown)
-    }
-    return answer
-  }, [baseRun])
   const session = {
     ...base,
-    run,
     save: async () => {
       await pendingSource.current
       return base.save()
@@ -72,12 +48,12 @@ export function App({ host }: { host: HostConnection }) {
   const t = useMemo(() => createKitStrings(catalogs, host.init.locale), [host])
   const phrase = useMemo(() => withPhrases((english) => english, PHRASES, host.init.locale), [host])
   const editor = useKitEditorState(session, host, t, 'html', phrase)
-  return <KitEditorProvider editor={editor}><HtmlEditor session={session} pendingSource={pendingSource} found={found} /></KitEditorProvider>
+  return <KitEditorProvider editor={editor}><HtmlEditor session={session} pendingSource={pendingSource} /></KitEditorProvider>
 }
 
 type Session = ReturnType<typeof useKitSession<HtmlState>>
 
-function HtmlEditor({ session, pendingSource, found }: { session: Session; pendingSource: { current: Promise<unknown> }; found: Found | null }) {
+function HtmlEditor({ session, pendingSource }: { session: Session; pendingSource: { current: Promise<unknown> } }) {
   const editor = useKitEditor()
   const ui = useUi()
   const canvas = useRef<KitCanvasHandle | null>(null)
@@ -108,20 +84,13 @@ function HtmlEditor({ session, pendingSource, found }: { session: Session; pendi
     if (inFlight.current === 0) setSource(session.doc ? describe(session.doc.info).source : '')
   }, [session.doc, session.state?.source, session.change.revision, pending])
 
-  // The match the find bar shows, selected in the source field and scrolled to, once the field holds
-  // the engine's source (after a replace, its new source); then the person's typing is left alone.
-  const selected = useRef<Found | null>(null)
-  useEffect(() => {
-    const field = sourceField.current
-    if (!field || !found || selected.current === found) return
-    if (field.value !== (session.doc ? describe(session.doc.info).source : '') || found.end > field.value.length) return
-    selected.current = found
-    field.setSelectionRange(found.start, found.end)
-    const line = field.value.slice(0, found.start).split('\n').length - 1
-    const height = Number.parseFloat(getComputedStyle(field).lineHeight) || 20
-    field.scrollTop = Math.max(0, line * height - field.clientHeight / 3)
-  }, [found, source, session.doc, session.change.revision])
-  const findOptions = useMemo(() => ({
+  const [found, setFound] = useState<SourceMatch | null>(null)
+  const findOptions = useMemo<FindOptionsOfKit>(() => ({
+    onMatch: (match) => {
+      const { start, end } = match ?? {}
+      setFound(session.doc && typeof start === 'number' && typeof end === 'number'
+        ? { start, end, source: describe(session.doc.info).source } : null)
+    },
     // Mod+F puts the source's selected text in the find field.
     selectionText: () => {
       const field = sourceField.current
@@ -129,10 +98,10 @@ function HtmlEditor({ session, pendingSource, found }: { session: Session; pendi
       return text && !text.includes('\n') && text.length <= 200 ? text : null
     },
     // The bar closed: the keyboard goes back to the source, at the match it showed.
-    onOpenChange: (open: boolean) => {
+    onOpenChange: (open) => {
       if (!open) sourceField.current?.focus()
     },
-  }), [])
+  }), [session.doc])
 
   useEffect(() => {
     let current = true
@@ -195,20 +164,24 @@ function HtmlEditor({ session, pendingSource, found }: { session: Session; pendi
   }
 
   return (
-    <EditorFrame tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} findOptions={findOptions} status={<span data-testid="html-status">{editor.t('limits')}</span>}>
+    <EditorFrame tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} findOptions={findOptions} ownKeys={manifest.ui.keys}
+      propertiesOptions={{ factLabels: (key) => key === 'Bytes' ? phrase(key) : undefined }}
+      status={<span data-testid="html-status">{editor.t('limits')}</span>}>
       <HtmlPanes>
         <KitElement id="panel:source">
           <section className="html-source-panel" aria-label={editor.t('source')}>
             <label className="html-panel-heading" htmlFor="html-source">{editor.t('source')}</label>
-            <textarea ref={sourceField} id="html-source" data-testid="html-source" value={source} readOnly={readOnly} disabled={!session.doc || !editor.commands.length}
-              spellCheck={false} autoCapitalize="off" autoCorrect="off" maxLength={1024 * 1024}
-              onChange={(event) => changeSource(event.target.value)}
-              onKeyDown={(event) => {
-                if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
-                  event.preventDefault()
-                  if (!readOnly && !ui.state('action:save').denied) void editor.save()
-                }
-              }} />
+            <SourceBox field={sourceField} source={source} found={found}>
+              <textarea ref={sourceField} id="html-source" data-testid="html-source" value={source} readOnly={readOnly} disabled={!session.doc || !editor.commands.length}
+                spellCheck={false} autoCapitalize="off" autoCorrect="off" maxLength={1024 * 1024}
+                onChange={(event) => changeSource(event.target.value)}
+                onKeyDown={(event) => {
+                  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+                    event.preventDefault()
+                    if (!readOnly && !ui.state('action:save').denied) void editor.save()
+                  }
+                }} />
+            </SourceBox>
           </section>
         </KitElement>
         <section className="html-preview-panel" aria-label={editor.t('preview')} ref={previewPanel} data-testid="html-preview-panel" data-picture={pageWidth > 0 ? `${pageWidth} ${pageHeight}` : undefined}>

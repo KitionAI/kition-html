@@ -79,6 +79,7 @@
     }
   },
   "ui": {
+    "keys": ["Cmd+S"],
     "menus": [
       "File",
       "Edit"
