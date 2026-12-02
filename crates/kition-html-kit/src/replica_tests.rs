@@ -252,3 +252,46 @@ fn a_drafts_preview_is_the_state_accepting_it_gives() -> Result<(), String> {
     );
     Ok(())
 }
+
+#[test]
+fn live_co_editing_undo_after_composition_keeps_a_peer_insertion_inside_the_replaced_selection() -> Result<(), String> {
+    let base = "<p>左一二三右</p>\r\n";
+    let remote = "<p>左一🌱二三右</p>\r\n";
+    let mut a = HtmlDocument::open("test.htm", base.as_bytes())?;
+    let mut b = HtmlDocument::open_with_replica("test.htm", base.as_bytes(), &a.session().snapshot()?, &[])?;
+    a.session_mut().start_live(4)?;
+    b.session_mut().start_live(4)?;
+    a.execute("file.setSource", json!({ "source": remote }))?;
+    let agreed = a.session().export_live()?;
+    a.session_mut().accept_live(5, &agreed)?;
+    b.session_mut().receive_live(5, &agreed)?;
+
+    // B's IME still displayed the original selection. The insertion at its interior survives.
+    b.execute("file.setSource", json!({ "base": base, "source": "<p>左文右</p>\r\n" }))?;
+    assert_eq!(b.source(), "<p>左文🌱右</p>\r\n");
+    let composed = b.session().export_live()?;
+    b.session_mut().accept_live(6, &composed)?;
+    a.session_mut().receive_live(6, &composed)?;
+    assert_eq!(b.execute("edit.undo", json!({}))?["done"], true);
+    assert_eq!(b.source(), remote);
+    let undo = b.session().export_live()?;
+    b.session_mut().accept_live(7, &undo)?;
+    a.session_mut().receive_live(7, &undo)?;
+    assert_eq!(a.session().snapshot()?, b.session().snapshot()?);
+    assert_eq!(a.save(None)?, remote.as_bytes());
+    Ok(())
+}
+
+#[test]
+fn live_co_editing_removing_an_element_keeps_inserted_text_outside_its_next_sibling() -> Result<(), String> {
+    let base = "<main><a>x</a><i>z</i></main>";
+    let mut a = HtmlDocument::open("test.htm", base.as_bytes())?;
+    let mut b = HtmlDocument::open_with_replica("test.htm", base.as_bytes(), &a.session().snapshot()?, &[])?;
+    a.session_mut().start_live(0)?;
+    b.session_mut().start_live(0)?;
+    a.execute("file.setSource", json!({ "source": "<main><i>z</i></main>" }))?;
+    b.execute("file.setSource", json!({ "source": "<main><a>x!</a><i>z</i></main>" }))?;
+    b.session_mut().receive_live(1, &a.session().export_live()?)?;
+    assert_eq!(b.source(), "<main>!<i>z</i></main>");
+    Ok(())
+}

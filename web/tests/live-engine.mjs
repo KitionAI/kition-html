@@ -69,13 +69,31 @@ try {
   submit(c)
   agree(visible.replace('two', 'REMOTE two').replace('🌱', '文🌱'))
 
+  // HTML elements are source spans. Reordering a pair merges with an edit to a third
+  // element. Deleting a parent span drops its original characters, while a simultaneous
+  // text insertion within it survives as source at the deletion boundary.
+  const tree = '<main><a>x</a><b>y</b><i>z</i></main>'
+  write(a, tree)
+  submit(a)
+  write(b, tree.replace('<a>x</a><b>y</b>', '<b>y</b><a>x</a>'))
+  write(c, tree.replace('>z<', '>Z<'))
+  submit(b)
+  submit(c)
+  const reordered = '<main><b>y</b><a>x</a><i>Z</i></main>'
+  agree(reordered)
+  write(a, reordered.replace('<a>x</a>', ''))
+  write(b, reordered.replace('>x<', '>x!<'))
+  submit(a)
+  submit(b)
+  agree('<main><b>y</b>!<i>Z</i></main>')
+
   let seed = 711
   const draw = n => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n)
   for (let i = 0; i < 36; i++) {
     const order = [...docs]
     for (const doc of docs) {
       const old = source(doc)
-      const at = old.indexOf(draw(2) ? '</p>' : '</main>')
+      const at = old.indexOf(draw(2) ? '</i>' : '</main>')
       write(doc, old.slice(0, at) + String.fromCharCode(97 + draw(26)) + old.slice(at))
     }
     while (order.length) submit(order.splice(draw(order.length), 1)[0])
