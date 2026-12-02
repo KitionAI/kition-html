@@ -114,6 +114,16 @@ try {
   await field.fill('needle')
   await highlight.filter({ hasText: 'needle' }).waitFor({ state: 'visible' })
   step('find-wrapped', await source.evaluate((area) => area.scrollTop > 0) && await showsMatch())
+
+  // Reopening with no selection keeps the query. Its old match was cleared on close.
+  await field.press('Escape')
+  await field.waitFor({ state: 'hidden' })
+  await source.press('ArrowRight')
+  await source.press(`${mod}+KeyF`)
+  await field.waitFor({ state: 'visible' })
+  step('find-reopen', await field.inputValue() === 'needle' && await highlight.isHidden())
+  await field.press('Enter')
+  await highlight.filter({ hasText: 'needle' }).waitFor({ state: 'visible' })
   await field.fill('')
   await highlight.waitFor({ state: 'hidden' })
   step('find-clear', await field.evaluate((input) => input === document.activeElement))

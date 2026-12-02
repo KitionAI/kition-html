@@ -13,13 +13,13 @@ publish = false
 
 [workspace.dependencies]
 # kition-sdk, pinned by commit (one revision for every crate of it)
-kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "5c3ad7d2780bdf3e5a42ba99ae7b66806acf80e0" }
-kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "5c3ad7d2780bdf3e5a42ba99ae7b66806acf80e0" }
-kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "5c3ad7d2780bdf3e5a42ba99ae7b66806acf80e0", features = ["session"] }
+kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "108e3509e1566a0ea48cb5518701f72d399af4bc" }
+kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "108e3509e1566a0ea48cb5518701f72d399af4bc" }
+kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "108e3509e1566a0ea48cb5518701f72d399af4bc", features = ["session"] }
 # A host of kit processes (`HeadlessKit`), for the `file.identity` tests.
-kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "5c3ad7d2780bdf3e5a42ba99ae7b66806acf80e0" }
+kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "108e3509e1566a0ea48cb5518701f72d399af4bc" }
 # The kits' MCP server's tools (the library `kition mcp` serves), for the headless kit's draft tests.
-kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "5c3ad7d2780bdf3e5a42ba99ae7b66806acf80e0" }
+kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "108e3509e1566a0ea48cb5518701f72d399af4bc" }
 blitz-dom = { git = "https://github.com/DioxusLabs/blitz", rev = "21edc92d90d8f8bedadd3f9ecb14b1ad950952eb", default-features = false, features = ["svg", "woff", "floats", "writing-mode"] }
 blitz-html = { git = "https://github.com/DioxusLabs/blitz", rev = "21edc92d90d8f8bedadd3f9ecb14b1ad950952eb", default-features = false }
 blitz-paint = { path = "vendor/blitz-paint", default-features = false, features = ["svg", "font-embolden"] }

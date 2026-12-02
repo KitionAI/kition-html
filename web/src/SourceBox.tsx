@@ -13,7 +13,7 @@ export function SourceBox({ field, source, found, children }: {
   const find = useFrameFind()
   const mirror = useRef<HTMLDivElement>(null)
   const mark = useRef<HTMLElement>(null)
-  const match = find?.query && found?.source === source ? found : null
+  const match = found?.source === source ? found : null
 
   function syncScroll() {
     if (field.current && mirror.current) {
@@ -39,6 +39,7 @@ export function SourceBox({ field, source, found, children }: {
 
   return (
     <div className="html-source-box" onScrollCapture={syncScroll}>
+      {/* With the bar closed, Find Next scrolls to the native selection using the mirror's geometry. */}
       {match && <div className="html-source-mirror" ref={mirror} aria-hidden="true" style={{ visibility: find?.open ? 'visible' : 'hidden' }}>
         {source.slice(0, match.start)}<mark ref={mark}>{source.slice(match.start, match.end)}</mark>{source.slice(match.end)}
       </div>}

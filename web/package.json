@@ -21,8 +21,8 @@
     "test:live-editor": "node tests/live-editor.mjs chromium && node tests/live-editor.mjs webkit"
   },
   "dependencies": {
-    "@kition/sdk": "npm:@kitionstage/sdk@0.1.1-stage.15",
-    "@kition/tessera": "npm:@kitionstage/tessera@0.1.0-stage.23",
+    "@kition/sdk": "npm:@kitionstage/sdk@0.1.1-stage.18",
+    "@kition/tessera": "npm:@kitionstage/tessera@0.1.0-stage.24",
     "diff": "^8.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
