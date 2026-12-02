@@ -40,3 +40,29 @@ The engine contract is 2: the page is a KDM replica, schema `kit.html` v1 in
   Kition checkout, the headless Kit Harness Protocol server, and the `layer: eval` cases.
 - [JavaScript preview](features/javascript.md): what runs in Boa, its resource and execution
   limits, and the supported page, Canvas 2D and form-control APIs.
+
+## Editing one HTML file together
+
+The editor negotiates the UI protocol's `live-editing` capability when the host offers it and
+the opened engine supports it. The host orders submissions and saves the file with its replica.
+Opening a matching pair preserves the version and every snapshot byte. The engine exports
+zero live bytes until a person edits. An outside change to a nonempty file becomes a system import.
+
+| Operation | Scope | Duration |
+| --- | --- | --- |
+| Type, paste, find and replace (including all matches), undo or redo source text | None | Character edits to `Page.source` follow the ordered replica. |
+| Replace HTML dialog | `page` | From the grant before the dialog opens until cancellation, close or completion of the command. |
+| Explicit whole-page replacement by command or a live agent | `page` | Request before executing and release when the command settles. |
+| Click or advance the preview, pan, zoom, select source text | None | These are personal interactions. |
+
+The root ID is `page`. The DOM, CSS boxes, nested elements and their ordering all come from
+the source. The schema has no child objects or page list. Inserting, deleting, reordering or
+restyling tags in the source therefore merges as text. Removing selected characters collapses
+the selection to surviving text. The source editor stays open even when all the markup is removed.
+During a selection drag or IME composition the field keeps its native state. When it ends, the
+editor maps the selection and applies committed input against the source the person saw.
+
+Presence uses Unicode scalar offsets in `page.source`, including CR and LF as saved. The
+source pane locates the page, text carets and wrapped ranges for the shared overlay. The
+preview, HTML file, snapshot and rendered images contain only the page. Author history can
+outline `page` in a read-only editor. HTML has no separate print-file command.

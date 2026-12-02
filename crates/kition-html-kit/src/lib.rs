@@ -359,7 +359,7 @@ impl KitDocument for HtmlDocument {
                 "Replace HTML",
                 "Replaces the whole page with `source` (an HTML document, at most 8 MiB) as one undo step; answers `changed: false` when the source is already the same. The only way to edit the page.",
                 true,
-                Some("{\"source\":string}"),
+                Some("{source: string, base?: string}"),
             ),
             (
                 "preview.click",
@@ -542,6 +542,23 @@ impl KitSessionDocument for HtmlDocument {
             }
             "file.setSource" => {
                 let source = params.get("source").and_then(Value::as_str).ok_or("source must be a string")?;
+                // A textarea may still show its preedit or have input queued ahead of a repaint.
+                // Apply only the characters changed against the text the writer actually saw.
+                let merged;
+                let source = if let Some(base) = params.get("base") {
+                    let base = base.as_str().ok_or("base must be a string")?;
+                    if base.len() > model::MAX_SOURCE_BYTES || source.len() > model::MAX_SOURCE_BYTES {
+                        return Err("too-large: HTML source input exceeds 8 MiB".into());
+                    }
+                    if base == self.source() {
+                        source
+                    } else {
+                        merged = model::merge_input(base, self.source(), source);
+                        merged.as_str()
+                    }
+                } else {
+                    source
+                };
                 validate_source(source)?;
                 if source == self.source() {
                     return Ok(json!({"changed":false}));

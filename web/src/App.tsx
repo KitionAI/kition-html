@@ -1,11 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement,
-  catalogTabs, createKitStrings, fileTab, useKitEditor, useKitEditorState, useKitSession, useUi, withPhrases,
+  catalogTabs, createKitStrings, fileTab, useKitEditor, useKitEditorState, useKitSession, useUi, withObjectLease, withPhrases,
   type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool,
 } from '@kition/sdk/editor'
 import manifest from '../../kit.json'
 import { SourceBox, type SourceMatch } from './SourceBox'
+import { displayed, inputSource, updateField } from './sourceText'
+import { PageReplacement } from './PageReplacement'
+import { SourcePresence } from './SourcePresence'
 import { EDIT_TAB, htmlMenus } from './menus'
 import { CanvasScrollbars, createViewStore, pageScrollArea } from './CanvasScrollbars'
 
@@ -30,16 +33,26 @@ const PHRASES = {
   },
 }
 
+const pageScope = (command: string) => command === 'file.setSource' ? 'page' : null
+const sessionOptions = { agentLeaseScope: pageScope }
+
 export function App({ host }: { host: HostConnection }) {
   const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument' }), [])
   // The page opens with the replica the host stored for it (capability `replica`) and the editor
   // writes it back on each save. A file changed outside Kition does not start the history over: the
   // engine writes what the file holds now on the stored replica as one `import` change
   // (`openWithReplica`, UI-R1).
-  const base = useKitSession(host, engine, describe)
+  const base = useKitSession(host, engine, describe, sessionOptions)
   const pendingSource = useRef<Promise<unknown>>(Promise.resolve())
+  const run = useCallback<Session['run']>(async (command, ...args) => {
+    if (!pageScope(command)) return base.run(command, ...args)
+    let answer: string | null = null
+    await withObjectLease(host, 'page', async () => { answer = await base.run(command, ...args) })
+    return answer
+  }, [base.run, host])
   const session = {
     ...base,
+    run,
     save: async () => {
       await pendingSource.current
       return base.save()
@@ -48,12 +61,12 @@ export function App({ host }: { host: HostConnection }) {
   const t = useMemo(() => createKitStrings(catalogs, host.init.locale), [host])
   const phrase = useMemo(() => withPhrases((english) => english, PHRASES, host.init.locale), [host])
   const editor = useKitEditorState(session, host, t, 'html', phrase)
-  return <KitEditorProvider editor={editor}><HtmlEditor session={session} pendingSource={pendingSource} /></KitEditorProvider>
+  return <KitEditorProvider editor={editor}><HtmlEditor session={session} typeSource={base.run} pendingSource={pendingSource} /></KitEditorProvider>
 }
 
 type Session = ReturnType<typeof useKitSession<HtmlState>>
 
-function HtmlEditor({ session, pendingSource }: { session: Session; pendingSource: { current: Promise<unknown> } }) {
+function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; typeSource: Session['run']; pendingSource: { current: Promise<unknown> } }) {
   const editor = useKitEditor()
   const ui = useUi()
   const canvas = useRef<KitCanvasHandle | null>(null)
@@ -74,15 +87,32 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
   const tabs = useMemo(() => [fileTab({ byId, host, t }), ...catalogTabs(htmlMenus(t), { phrase })], [byId, host, t, phrase])
   const readOnly = editor.host.readOnly || ui.state('command:file.setSource', ['Edit']).denied
 
-  // Local typing stays in the field until every queued command has reached the engine.
-  // Agent edits, undo, and a clean on-disk reload then update it from the same session.
-  // This effect runs after its render, and keys may arrive in between, so it reads what is current
-  // when it runs, not what its render saw: the count from the ref (a key typed since has sent a
-  // newer source), the source from the engine's `info` (the render's state may be an older
-  // answer). Read from the render, the engine's older answer replaced the newest typing.
+  const visible = useRef('')
+  const composing = useRef(false)
+  const dragging = useRef(false)
+  const [settled, settle] = useState(0)
+  // Keep the native field throughout preedit and selection drags. Once the gesture ends,
+  // map both endpoints through any source edits that arrived in the meantime.
+  useLayoutEffect(() => {
+    if (inFlight.current || composing.current || dragging.current || !sourceField.current) return
+    const raw = session.doc ? describe(session.doc.info).source : ''
+    updateField(sourceField.current, displayed(raw))
+    visible.current = raw
+    setSource(raw)
+  }, [session.doc, session.state?.source, session.change.revision, pending, settled])
   useEffect(() => {
-    if (inFlight.current === 0) setSource(session.doc ? describe(session.doc.info).source : '')
-  }, [session.doc, session.state?.source, session.change.revision, pending])
+    const release = () => {
+      if (dragging.current) { dragging.current = false; settle(n => n+1) }
+    }
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    window.addEventListener('blur', release)
+    return () => {
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
+      window.removeEventListener('blur', release)
+    }
+  }, [])
 
   const [found, setFound] = useState<SourceMatch | null>(null)
   const findOptions = useMemo<FindOptionsOfKit>(() => ({
@@ -148,11 +178,16 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
     } }),
   }
 
-  const changeSource = (next: string) => {
+  const changeSource = (value: string) => {
+    if (composing.current) return
+    const base = visible.current
+    const next = inputSource(base, value)
+    if (next === base) return
+    visible.current = next
     setSource(next)
     inFlight.current += 1
     setPending(inFlight.current)
-    const applied = session.run('file.setSource', { source: next })
+    const applied = typeSource('file.setSource', { source: next, base })
     pendingSource.current = applied
     void applied.catch((error: unknown) => {
       editor.report(editor.t('sourceFailed'), error)
@@ -167,12 +202,20 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
     <EditorFrame tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} findOptions={findOptions} ownKeys={manifest.ui.keys}
       propertiesOptions={{ factLabels: (key) => key === 'Bytes' ? phrase(key) : undefined }}
       status={<span data-testid="html-status">{editor.t('limits')}</span>}>
+      <PageReplacement doc={session.doc} replace={(source, base) => typeSource('file.setSource', { source, base })} />
       <HtmlPanes>
         <KitElement id="panel:source">
           <section className="html-source-panel" aria-label={editor.t('source')}>
             <SourceBox field={sourceField} source={source} found={found}>
-              <textarea ref={sourceField} id="html-source" data-testid="html-source" aria-label={editor.t('source')} value={source} readOnly={readOnly} disabled={!session.doc || !editor.commands.length}
+              <textarea ref={sourceField} id="html-source" data-testid="html-source" aria-label={editor.t('source')} defaultValue="" readOnly={readOnly} disabled={!session.doc || !editor.commands.length}
                 spellCheck={false} autoCapitalize="off" autoCorrect="off" maxLength={1024 * 1024}
+                onPointerDown={() => { dragging.current = true }}
+                onCompositionStart={() => { composing.current = true }}
+                onCompositionEnd={event => {
+                  composing.current = false
+                  changeSource(event.currentTarget.value)
+                  settle(n => n+1)
+                }}
                 onChange={(event) => changeSource(event.target.value)}
                 onKeyDown={(event) => {
                   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
@@ -180,6 +223,7 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
                     if (!readOnly && !ui.state('action:save').denied) void editor.save()
                   }
                 }} />
+              <SourcePresence field={sourceField} source={source} />
             </SourceBox>
           </section>
         </KitElement>

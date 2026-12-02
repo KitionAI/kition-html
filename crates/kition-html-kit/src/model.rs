@@ -96,6 +96,30 @@ pub fn write_source(tx: &mut Tx<'_>, current: &str, target: &str) -> Result<bool
     Ok(!write_text(tx, &root_id(), SOURCE, current, target)?.is_empty())
 }
 
+/// Project queued input onto an already updated source. Both edit lists count characters of
+/// the text the field displayed. Keep insertions from each writer, with agreed insertions
+/// first at ties, and omit original characters deleted on either side.
+pub(crate) fn merge_input(base: &str, current: &str, typed: &str) -> String {
+    use kition_kit::session::diff_text;
+    let mut remote = diff_text(base, current).into_iter().peekable();
+    let mut local = diff_text(base, typed).into_iter().peekable();
+    let mut deleted_until = 0;
+    let mut result = String::with_capacity(current.len());
+    // The extra boundary allows insertions just past the last source character.
+    for (index, original) in base.chars().map(Some).chain([None]).enumerate() {
+        for edits in [&mut remote, &mut local] {
+            if let Some(edit) = edits.next_if(|edit| edit.index == index) {
+                result.push_str(&edit.insert);
+                deleted_until = deleted_until.max(index + edit.delete);
+            }
+        }
+        if let Some(ch) = original.filter(|_| index >= deleted_until) {
+            result.push(ch);
+        }
+    }
+    result
+}
+
 impl KitModel for HtmlModel {
     fn schema() -> Arc<Schema> {
         schema()

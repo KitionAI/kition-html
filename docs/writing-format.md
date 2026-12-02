@@ -41,6 +41,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
 
 - `file.setSource` (writes): Replaces the whole page with `source` (an HTML document, at most 8 MiB) as one undo step; answers `changed: false` when the source is already the same. The only way to edit the page.
   - `source` string, required
+  - `base` string, optional. The source the writer saw when the edit began. If the page has advanced, the engine applies the writer’s text edits to the current source.
 - `edit.find` (reads): Finds `text` in the page's HTML source: the next match after the one shown (the previous with `backward`), wrapping around; `matchCase` and `wholeWord` as in a find bar. Answers `count` (the matches), `current` (the one shown, from 1; 0 for none) and its `start` and `end` in the source, in UTF-16 code units. Changes nothing.
   - `backward` boolean
   - `matchCase` boolean
