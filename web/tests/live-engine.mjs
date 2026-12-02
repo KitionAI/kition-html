@@ -19,6 +19,7 @@ function join() {
   assert.deepEqual(doc.save(name), file)
   assert.deepEqual(doc.version(), version)
   assert.deepEqual(doc.snapshot(), snapshot)
+  assert.deepEqual(doc.blobs(), a.blobs())
   assert.deepEqual(doc.exportChanges(new Uint8Array()), a.exportChanges(new Uint8Array()))
   assert.deepEqual(JSON.parse(new TextDecoder().decode(doc.exportChanges(version))).changes, [])
   doc.startLive(seq)
@@ -36,6 +37,7 @@ function agree(expected) {
   for (const doc of docs) {
     assert.deepEqual(doc.snapshot(), a.snapshot())
     assert.deepEqual(doc.version(), a.version())
+    assert.deepEqual(doc.blobs(), a.blobs())
     assert.deepEqual(doc.save(name), a.save(name))
     assert.equal(doc.exportLive().length, 0)
     if (expected !== undefined) assert.equal(source(doc), expected)

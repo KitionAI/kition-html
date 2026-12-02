@@ -4,7 +4,7 @@ import { chromium, webkit, expect } from '@playwright/test'
 import { createServer } from 'vite'
 
 const which = process.argv[2]
-const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+const server = await createServer({ root: new URL('..', import.meta.url).pathname, configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const browser = await ({ chromium, webkit })[which].launch()
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
@@ -28,7 +28,8 @@ function remoteEdit(source, seq) {
     const { default: init, HtmlDocument } = await import('/engine/kition_html_kit.js')
     await init()
     const snap = window.devHost.history.replica('Sample.htm')
-    const doc = HtmlDocument.openWithReplica('Sample.htm', new Uint8Array(), new Uint8Array(snap.snapshot), new Uint8Array())
+    const file = window.devHost.files.get('Sample.htm')
+    const doc = HtmlDocument.openWithReplica('Sample.htm', new Uint8Array(file.bytes), new Uint8Array(snap.snapshot), new Uint8Array(snap.blobs))
     try {
       doc.startLive(BigInt(seq-1))
       doc.execute('file.setSource', JSON.stringify({ source }))
@@ -90,7 +91,7 @@ try {
   })
   const plain = await output()
   assert(plain.picture && plain.thumbnail && plain.file.length)
-  await field.evaluate(el => { el.focus(); el.setSelectionRange(3, 5, 'backward'); el.dispatchEvent(new Event('select', { bubbles: true })) })
+  await field.evaluate(el => { el.focus(); el.setSelectionRange(3, 5, 'backward'); el.scrollTop = 0; el.dispatchEvent(new Event('select', { bubbles: true })) })
   await expect.poll(() => page.evaluate(() => window.devHost.presences.at(-1)?.textRange)).toEqual({ anchor: caret(4), focus: caret(3) })
   await mkdir(dir, { recursive: true })
   for (const scheme of ['light','dark']) {
@@ -107,6 +108,10 @@ try {
         await page.mouse.move(b.x+1, b.y+3)
         await expect(mark.locator('.kui-collaborator-flag')).toHaveText('Ada')
         await picture(mark.locator('.kui-collaborator-flag'), scheme, 'name', 1)
+        await field.evaluate(el => { el.scrollTop = el.scrollHeight })
+        await expect(mark).toHaveCount(0)
+        await field.evaluate(el => { el.scrollTop = 0 })
+        await expect(mark).toBeVisible()
       }
     }
   }
@@ -149,6 +154,19 @@ try {
   await expect.poll(leaseEvents).toEqual([...during, ['host/leaseRelease', 'page']])
   assert.deepEqual(await state(), before)
 
+  // Keep the host viewport fixed when its two-line refusal changes to a one-line
+  // dirty status. Measure a remote edit while the user has zoomed and panned.
+  await page.locator('header').evaluate(el => { el.style.height = getComputedStyle(el).height })
+  const preview = kit.getByTestId('html-preview-panel')
+  const canvas = preview.locator('canvas').first()
+  await canvas.evaluate(el => {
+    const box = el.getBoundingClientRect()
+    const point = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }
+    el.dispatchEvent(new WheelEvent('wheel', { ...point, bubbles: true, ctrlKey: true, deltaY: -120 }))
+    el.dispatchEvent(new WheelEvent('wheel', { ...point, bubbles: true, deltaY: 30 }))
+  })
+  await expect.poll(async () => Number((await preview.getAttribute('data-view')).split(' ')[0])).toBeGreaterThan(2)
+
   // A real second engine authors a batch while the textarea owns an active composition.
   await field.evaluate(el => {
     el.focus()
@@ -166,8 +184,19 @@ try {
   await expect(field).toHaveValue(remote)
   assert.deepEqual(await field.evaluate(el => [el.selectionStart, el.selectionEnd, el.selectionDirection, el.scrollTop]), [12,16,'backward',40])
   assert.equal(await kit.getByTestId('html-preview-panel').getAttribute('data-view'), view)
-  await page.evaluate(async () => { await window.devHost.connection().save(); await window.devHost.reload() })
+  const checkpointVersion = await page.evaluate(async () => {
+    const conn = window.devHost.connection()
+    await conn.save()
+    const version = [...new Uint8Array(await conn.replica.version())]
+    await window.devHost.reload()
+    return version
+  })
   await expect(field).toHaveValue(remote)
+  const reopened = await page.evaluate(async () => {
+    const conn = window.devHost.connection()
+    return { version: [...new Uint8Array(await conn.replica.version())], pending: (await conn.live.export()).changes.byteLength }
+  })
+  assert.deepEqual(reopened, { version: checkpointVersion, pending: 0 })
   assert.equal(await field.evaluate(el => el.ownerDocument.defaultView.replicaEdits), 0)
 
   // The reloaded connection starts at its checkpoint. Delete the selected text while
@@ -206,6 +235,40 @@ try {
     const batch = await live.export()
     await live.accept(3, batch.changes)
   })
+
+  // A focused textarea's platform shortcuts must use personal ordered history.
+  const mod = await page.evaluate(() => /Mac/.test(navigator.platform) ? 'Meta' : 'Control')
+  await field.press(mod + '+z')
+  await expect(field).toHaveValue(other)
+  await field.press(mod + '+Shift+z')
+  await expect(field).toHaveValue(other.replace('page', '文'))
+
+  // Replace HTML holds the page during its multiline draft, while another
+  // writer can still type source. Applying must retain both edits and all line breaks.
+  const checkpointSeq = await page.evaluate(async () => {
+    const conn = window.devHost.connection()
+    const batch = await conn.live.export()
+    const seq = batch.changes.byteLength ? 4 : 3
+    if (seq === 4) await conn.live.accept(seq, batch.changes)
+    await conn.save()
+    return seq
+  })
+  const prior = await field.inputValue()
+  await openReplacement()
+  const dialog = kit.getByRole('dialog')
+  const draft = dialog.getByRole('textbox')
+  await expect(draft).toHaveValue(prior)
+  const replacement = prior.replace('body', 'draft')
+  await draft.fill(replacement)
+  await remoteEdit(prior.replace('other', 'team'), checkpointSeq + 1)
+  await expect(draft).toBeFocused()
+  await expect(draft).toHaveValue(replacement)
+  const heldEvents = await leaseEvents()
+  assert.deepEqual(heldEvents.at(-1), ['host/leaseAcquire', 'page'])
+  await dialog.getByTestId('command-dialog-run').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(field).toHaveValue(replacement.replace('other', 'team'))
+  await expect.poll(leaseEvents).toEqual([...heldEvents, ['host/leaseRelease', 'page']])
 
   await page.goto(page.url() + '&role=viewer')
   await expect(field).toHaveJSProperty('readOnly', true)

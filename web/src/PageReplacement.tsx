@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { CommandDialog, useKitEditor, withObjectLease, type KitEngine } from '@kition/sdk/editor'
+import { useKitEditor, withObjectLease, type KitEngine } from '@kition/sdk/editor'
+import { Button, Dialog, Textarea } from '@kition/tessera/ui'
+import { inputSource } from './sourceText'
 
 type Draft = { base: string; finish: (source?: string) => void }
 
@@ -8,6 +10,7 @@ export function PageReplacement({ doc, replace }: { doc: KitEngine | null; repla
   const { opens, host, byId, enabled, phrase, t, report } = useKitEditor()
   const command = byId.get('file.setSource')
   const [draft, setDraft] = useState<Draft | null>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
   const current = useRef({ replace, enabled, report, t })
   current.current = { replace, enabled, report, t }
   useEffect(() => {
@@ -34,8 +37,14 @@ export function PageReplacement({ doc, replace }: { doc: KitEngine | null; repla
     return () => { closed = true; cancel?.(); unregister(); setDraft(null) }
   }, [doc, host, opens])
   if (!draft || !command) return null
-  return <CommandDialog command={{ ...command, schema: { source: command.schema!.source } }}
-    title={phrase(command.title)} values={{ source: draft.base }}
-    labels={{ run: t('run'), cancel: t('cancel'), required: t('required') }}
-    onRun={params => draft.finish(String(params.source))} onClose={() => draft.finish()} />
+  return (
+    <Dialog title={phrase(command.title)} onClose={() => draft.finish()} actions={<>
+      <Button onClick={() => draft.finish()}>{t('cancel')}</Button>
+      <Button variant="primary" data-testid="command-dialog-run" onClick={() => {
+        if (field.current) draft.finish(inputSource(draft.base, field.current.value))
+      }}>{t('run')}</Button>
+    </>}>
+      <Textarea ref={field} id="param-source" aria-label={t('source')} defaultValue={draft.base} rows={12} spellCheck={false} />
+    </Dialog>
+  )
 }

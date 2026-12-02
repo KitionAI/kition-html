@@ -60,7 +60,10 @@ the source. The schema has no child objects or page list. Inserting, deleting, r
 restyling tags in the source therefore merges as text. Removing selected characters collapses
 the selection to surviving text. The source editor stays open even when all the markup is removed.
 During a selection drag or IME composition the field keeps its native state. When it ends, the
-editor maps the selection and applies committed input against the source the person saw.
+editor maps the selection and applies committed input against the source the person saw. Undo and redo from
+the focused source field use the same personal history as the Edit menu. A multiline
+Replace HTML draft also keeps the source from when its lease was granted, so applying the
+draft preserves concurrent typing outside the replacement.
 
 Presence uses Unicode scalar offsets in `page.source`, including CR and LF as saved. The
 source pane locates the page, text carets and wrapped ranges for the shared overlay. The

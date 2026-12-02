@@ -114,6 +114,22 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
     }
   }, [])
 
+  // Native textarea history loses its basis when an ordered update changes the value.
+  // Both keyboard shortcuts and the browser's Edit menu use the document's personal history.
+  const { runWhenEnabled } = editor
+  useEffect(() => {
+    const field = sourceField.current
+    if (!field) return
+    const history = (event: InputEvent) => {
+      if (event.isComposing || composing.current) return
+      if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') return
+      event.preventDefault()
+      if (!readOnly) void runWhenEnabled(event.inputType === 'historyUndo' ? 'edit.undo' : 'edit.redo')
+    }
+    field.addEventListener('beforeinput', history)
+    return () => field.removeEventListener('beforeinput', history)
+  }, [readOnly, runWhenEnabled])
+
   const [found, setFound] = useState<SourceMatch | null>(null)
   const findOptions = useMemo<FindOptionsOfKit>(() => ({
     onMatch: (match) => {
@@ -218,7 +234,12 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
                 }}
                 onChange={(event) => changeSource(event.target.value)}
                 onKeyDown={(event) => {
-                  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+                  if (composing.current || event.nativeEvent.isComposing || event.altKey || !(event.metaKey || event.ctrlKey)) return
+                  const key = event.key.toLowerCase()
+                  if (key === 'z' || (key === 'y' && event.ctrlKey)) {
+                    event.preventDefault()
+                    if (!readOnly) void runWhenEnabled(key === 'y' || event.shiftKey ? 'edit.redo' : 'edit.undo')
+                  } else if (key === 's') {
                     event.preventDefault()
                     if (!readOnly && !ui.state('action:save').denied) void editor.save()
                   }

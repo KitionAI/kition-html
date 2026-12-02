@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
 
 use kition_kit::kdm::{ActorId, DocId, ObjectId, Origin, Replica, Schema, Tx};
-use kition_kit::session::{BlobSink, BlobSource, Damage, KitError, KitModel, Result, write_text};
+use kition_kit::session::{BlobSink, BlobSource, Damage, KitError, KitModel, Result, TextEdit, diff_text};
 
 /// The kit id the schema names.
 pub const KIT: &str = "kit.html";
@@ -93,16 +93,50 @@ pub fn create_replica(source: &str, actor: ActorId, origin: &Origin) -> Result<R
 /// Writes the difference from `current` to `target` as small text edits, so concurrent edits to
 /// other parts of the page survive. Answers whether the source changed.
 pub fn write_source(tx: &mut Tx<'_>, current: &str, target: &str) -> Result<bool> {
-    Ok(!write_text(tx, &root_id(), SOURCE, current, target)?.is_empty())
+    let edits = source_edits(current, target);
+    for edit in edits.iter().rev() {
+        if edit.delete > 0 {
+            tx.text_delete(&root_id(), SOURCE, edit.index, edit.delete)?;
+        }
+        if !edit.insert.is_empty() {
+            tx.text_insert(&root_id(), SOURCE, edit.index, &edit.insert)?;
+        }
+    }
+    Ok(!edits.is_empty())
+}
+
+/// Adjacent tags can share a prefix. When a complete span of markup was inserted or
+/// removed, keep the opening delimiter of the surviving tag with that tag. Both spans
+/// yield the same file, but only this one preserves its boundary for concurrent typing.
+fn source_edits(old: &str, new: &str) -> Vec<TextEdit> {
+    let mut edits = diff_text(old, new);
+    let [edit] = edits.as_mut_slice() else { return edits };
+    let (short, long) = if edit.delete == 0 {
+        (old, new)
+    } else if edit.insert.is_empty() {
+        (new, old)
+    } else {
+        return edits;
+    };
+    let at = short.char_indices().nth(edit.index).map_or(short.len(), |(at, _)| at);
+    if let Some(start) = short[..at].rfind(['<', '>']).filter(|&start| short.as_bytes()[start] == b'<') {
+        let end = start + long.len() - short.len();
+        if long.get(end..) == Some(&short[start..]) && long[..end].ends_with('>') {
+            edit.index -= short[start..at].chars().count();
+            if edit.delete == 0 {
+                edit.insert = long[start..end].to_owned();
+            }
+        }
+    }
+    edits
 }
 
 /// Project queued input onto an already updated source. Both edit lists count characters of
 /// the text the field displayed. Keep insertions from each writer, with agreed insertions
 /// first at ties, and omit original characters deleted on either side.
 pub(crate) fn merge_input(base: &str, current: &str, typed: &str) -> String {
-    use kition_kit::session::diff_text;
-    let mut remote = diff_text(base, current).into_iter().peekable();
-    let mut local = diff_text(base, typed).into_iter().peekable();
+    let mut remote = source_edits(base, current).into_iter().peekable();
+    let mut local = source_edits(base, typed).into_iter().peekable();
     let mut deleted_until = 0;
     let mut result = String::with_capacity(current.len());
     // The extra boundary allows insertions just past the last source character.

@@ -64,3 +64,7 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; font
 
 .html-presence-mirror { visibility: hidden; }
 .html-source-box { overflow: hidden; }
+
+@media print {
+  .kui-collaboration-overlay { display: none; }
+}
