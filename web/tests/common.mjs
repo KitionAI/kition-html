@@ -132,7 +132,7 @@ try {
   }
   await source.fill('<!doctype html><p>A page with nothing missing.</p>')
   const clean = await diagnostics.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false)
-  const labelled = await kit.getByLabel('HTML source', { exact: true }).evaluate((area) => area.dataset.testid === 'html-source')
+  const labelled = await sourcePane.getByRole('textbox', { name: 'HTML source', exact: true }).evaluate((area) => area.dataset.testid === 'html-source')
   const sourceGaps = await gaps(sourcePane, kit.getByTestId('html-source'))
   const previewGaps = await gaps(previewPane, preview)
   const headings = await kit.locator('.html-editor').getByText(/^(HTML source|Preview|Source)$/).filter({ visible: true }).count()
