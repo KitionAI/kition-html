@@ -12,9 +12,9 @@ import { CanvasScrollbars, createViewStore, pageScrollArea } from './CanvasScrol
 type HtmlState = { source: string }
 const describe = (info: KitEngineInfo): HtmlState => ({ source: String(info.inspected.source ?? '') })
 const catalogs = {
-  'en-US': { source: 'HTML source', preview: 'Preview', limits: 'HTML, CSS and JavaScript preview', noDiagnostics: 'No rendering diagnostics', previewFailed: 'Could not update preview', verticalScroll: 'Vertical scroll', horizontalScroll: 'Horizontal scroll', sourceFailed: 'Could not update HTML' },
+  'en-US': { source: 'HTML source', preview: 'Preview', limits: 'HTML, CSS and JavaScript preview', previewFailed: 'Could not update preview', verticalScroll: 'Vertical scroll', horizontalScroll: 'Horizontal scroll', sourceFailed: 'Could not update HTML' },
   'zh-CN': {
-    source: 'HTML 源代码', preview: '预览', limits: 'HTML、CSS 和 JavaScript 预览', noDiagnostics: '没有渲染诊断', previewFailed: '无法更新预览', verticalScroll: '垂直滚动', horizontalScroll: '水平滚动', sourceFailed: '无法更新 HTML',
+    source: 'HTML 源代码', preview: '预览', limits: 'HTML、CSS 和 JavaScript 预览', previewFailed: '无法更新预览', verticalScroll: '垂直滚动', horizontalScroll: '水平滚动', sourceFailed: '无法更新 HTML',
   },
 }
 /**
@@ -170,9 +170,8 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
       <HtmlPanes>
         <KitElement id="panel:source">
           <section className="html-source-panel" aria-label={editor.t('source')}>
-            <label className="html-panel-heading" htmlFor="html-source">{editor.t('source')}</label>
             <SourceBox field={sourceField} source={source} found={found}>
-              <textarea ref={sourceField} id="html-source" data-testid="html-source" value={source} readOnly={readOnly} disabled={!session.doc || !editor.commands.length}
+              <textarea ref={sourceField} id="html-source" data-testid="html-source" aria-label={editor.t('source')} value={source} readOnly={readOnly} disabled={!session.doc || !editor.commands.length}
                 spellCheck={false} autoCapitalize="off" autoCorrect="off" maxLength={1024 * 1024}
                 onChange={(event) => changeSource(event.target.value)}
                 onKeyDown={(event) => {
@@ -185,7 +184,6 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
           </section>
         </KitElement>
         <section className="html-preview-panel" aria-label={editor.t('preview')} ref={previewPanel} data-testid="html-preview-panel" data-picture={pageWidth > 0 ? `${pageWidth} ${pageHeight}` : undefined}>
-          <div className="html-panel-heading">{editor.t('preview')}</div>
           <KitDocumentCanvas tool={previewTool} canvas={canvas} testId="html-preview" panBounds={panBounds} onView={(view) => {
             setZoom(view.zoom)
             views.set(view)
@@ -194,9 +192,12 @@ function HtmlEditor({ session, pendingSource }: { session: Session; pendingSourc
           }}>
             <CanvasScrollbars views={views} content={(view) => pageScrollArea(pageWidth, pageHeight, view.zoom)} canvas={canvas} />
           </KitDocumentCanvas>
-          <div className="html-diagnostics" data-testid="html-diagnostics" role="status">
-            {diagnostics.length ? diagnostics.map((item, index) => <div key={`${index}:${item}`}>{item}</div>) : editor.t('noDiagnostics')}
-          </div>
+          {/* Only while the page has diagnostics: with none, the preview keeps the whole height. */}
+          {diagnostics.length > 0 && (
+            <div className="html-diagnostics" data-testid="html-diagnostics" role="status">
+              {diagnostics.map((item, index) => <div key={`${index}:${item}`}>{item}</div>)}
+            </div>
+          )}
         </section>
       </HtmlPanes>
     </EditorFrame>
