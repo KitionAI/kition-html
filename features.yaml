@@ -134,3 +134,11 @@ features:
     target: "Chrome"
     cases: [regressions/issue-3]
     since: "2026-11-16"
+  - id: html.collab.live
+    title: "Ordered co-editing of a page, personal undo and collaborator colours"
+    dimension: [collab]
+    priority: P1
+    status: has
+    paths: [web/src/App.tsx, crates/kition-html-kit/src/lib.rs]
+    cases: [html.collab.live/writers, html.collab.live/editor]
+    since: "2026-12-02"

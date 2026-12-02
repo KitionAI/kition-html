@@ -1,0 +1,15 @@
+format: 1
+id: html.collab.live/editor
+feature: html.collab.live
+intent: Source edits preserve composition and selection, page replacements respect the holder, and collaborators appear only in the editor.
+layer: gate
+dimension: collab
+source: { kind: synthetic, from: "shared HTML page", license: owned }
+input: []
+steps:
+  - exec: { cmd: [node, web/tests/live-editor.mjs, chromium] }
+  - exec: { cmd: [node, web/tests/live-editor.mjs, webkit] }
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-02"
+timeout_s: 180

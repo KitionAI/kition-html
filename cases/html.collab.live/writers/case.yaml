@@ -1,0 +1,14 @@
+format: 1
+id: html.collab.live/writers
+feature: html.collab.live
+intent: Concurrent source edits merge, undo is personal, and three writers converge on a byte-identical checkpoint.
+layer: gate
+dimension: collab
+source: { kind: synthetic, from: "shared HTML page", license: owned }
+input: []
+steps:
+  - exec: { cmd: [node, web/tests/live-engine.mjs] }
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-02"
+timeout_s: 180
