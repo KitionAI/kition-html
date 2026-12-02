@@ -99,7 +99,7 @@ features:
     status: has
     commands: [file.inspect, file.render, file.properties, edit.find, edit.replace]
     paths: [kit.json, crates/kition-html-kit/src/common.rs, crates/kition-html-kit/src/lib.rs, web/src/App.tsx, web/src/menus.ts, web/tests/common.mjs]
-    cases: [html.platform.common/commands, html.platform.common/editor]
+    cases: [html.platform.common/commands, html.platform.common/editor, html.platform.common/editor-panes]
     since: "2026-12-01"
   - id: html.platform.display-modes
     title: "The editor in every display mode: Menus and Classic each show and open on Edit"

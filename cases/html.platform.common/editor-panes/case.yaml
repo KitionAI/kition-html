@@ -1,0 +1,26 @@
+format: 1
+id: html.platform.common/editor-panes
+feature: html.platform.common
+intent: >-
+  The editor spends no row on labels: the source and the preview carry no visible heading, each
+  pane is named by its aria-label, and each pane's content starts at the pane's top. With no
+  diagnostics there is no diagnostics bar and the preview fills its pane's height; a page that
+  asks for a picture the kit cannot load shows the bar under the preview, naming
+  html.resource-unavailable and the picture; once the picture is removed the bar is gone again.
+layer: unit
+dimension: function
+source:
+  kind: synthetic
+  from: web/tests/common.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/common.mjs, chromium]
+  - exec:
+      cmd: [node, web/tests/common.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-01"
+timeout_s: 300
+requires: [chromium, webkit]

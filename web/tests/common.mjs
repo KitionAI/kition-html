@@ -5,6 +5,8 @@
 // on Mod+F and the zoom control. Then the kit's own: the Edit menu holds Replace HTML…, Find… and
 // Replace…; File ▸ Properties… shows the page's facts; Mod+F from the source finds in it and
 // selects the match there, Enter goes to the next; Replace replaces the match shown in the source.
+// Last, the panes: no heading row (each pane is named by its aria-label), and the diagnostics bar
+// only while the page has diagnostics.
 // Prints PASS or FAIL per step. Needs the engine and fonts built into public/ (pnpm run engine).
 // Run it with no HTTP proxy set: the dev server is on loopback.
 import { readFileSync } from 'node:fs'
@@ -115,6 +117,40 @@ try {
   await field.fill('')
   await highlight.waitFor({ state: 'hidden' })
   step('find-clear', await field.evaluate((input) => input === document.activeElement))
+  await kit.getByTestId('html-find-bar-close').click().catch(() => undefined)
+
+  // The panes carry no heading row: each is named by its aria-label, and its content starts at its
+  // top. With no diagnostics there is no diagnostics bar, and the preview fills its pane's height.
+  const diagnostics = kit.getByTestId('html-diagnostics')
+  const sourcePane = kit.getByRole('region', { name: 'HTML source' })
+  const previewPane = kit.getByRole('region', { name: 'Preview' })
+  const preview = previewPane.getByTestId('kit-canvas')
+  /** Pixels between two boxes' edges: [top, bottom]. */
+  const gaps = async (outer, inner) => {
+    const [a, b] = [await outer.boundingBox(), await inner.boundingBox()]
+    return a && b ? [b.y - a.y, a.y + a.height - (b.y + b.height)] : [Infinity, Infinity]
+  }
+  await source.fill('<!doctype html><p>A page with nothing missing.</p>')
+  const clean = await diagnostics.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false)
+  const labelled = await kit.getByLabel('HTML source', { exact: true }).evaluate((area) => area.dataset.testid === 'html-source')
+  const sourceGaps = await gaps(sourcePane, kit.getByTestId('html-source'))
+  const previewGaps = await gaps(previewPane, preview)
+  const headings = await kit.locator('.html-editor').getByText(/^(HTML source|Preview|Source)$/).filter({ visible: true }).count()
+  step('panes-no-headings', labelled && headings === 0 && sourceGaps[0] < 1 && previewGaps[0] < 1,
+    `textarea labelled ${labelled}, visible headings ${headings}, source top gap ${sourceGaps[0]}, preview top gap ${previewGaps[0]}`)
+  step('diagnostics-none', clean && previewGaps[1] < 1, `bar gone ${clean}, preview bottom gap ${previewGaps[1]}`)
+
+  // One diagnostic: a picture the kit cannot load. The bar appears under the preview and names it.
+  await source.fill('<!doctype html><p>A page with <img src="images/missing-picture.jpg" alt="missing"></p>')
+  const named = await diagnostics.waitFor({ state: 'visible', timeout: 10000 })
+    .then(() => kit.waitForFunction(() => /html\.resource-unavailable.*missing-picture\.jpg/.test(document.querySelector('[data-testid="html-diagnostics"]')?.textContent ?? ''), null, { timeout: 10000 }))
+    .then(() => true, () => false)
+  step('diagnostics-shown', named && await previewPane.locator('[data-testid="html-diagnostics"]').count() === 1, `the bar: ${await diagnostics.textContent().catch(() => '(none)')}`)
+
+  // Fixed: the picture is gone, and so is the bar.
+  await source.fill('<!doctype html><p>A page with nothing missing.</p>')
+  const cleared = await diagnostics.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false)
+  step('diagnostics-cleared', cleared && (await gaps(previewPane, preview))[1] < 1)
 
   step('no page errors', errors.length === 0, errors.join(' | '))
 } finally {
