@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-viewer-menus
+feature: html.editor.viewer
+intent: >-
+  A read-only page offers no editing rows: there is no Edit menu (Replace HTML…, Undo, Redo,
+  Replace…); Mod+F still opens the find bar and selects the match in the source, Mod+Alt+F opens no
+  Replace row, and no Replace HTML dialog opens; nothing is written.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: web/tests/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/viewer.mjs, chromium, menus]
+  - exec:
+      cmd: [node, web/tests/viewer.mjs, webkit, menus]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-02"
+timeout_s: 240
+requires: [chromium, webkit]

@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-viewer-source
+feature: html.editor.viewer
+intent: >-
+  In a read-only page the HTML source is text to read, select and copy: the field shows no caret and
+  no focus ring when it is clicked; typing, Enter, Backspace, Delete, Mod+X and Mod+V change nothing
+  and write nothing, and Mod+C still copies the selection. Before, a viewer's click drew the field's
+  focus ring, as on a field to type in.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: web/tests/viewer.mjs
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/viewer.mjs, chromium, source]
+  - exec:
+      cmd: [node, web/tests/viewer.mjs, webkit, source]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-02"
+timeout_s: 240
+requires: [chromium, webkit]

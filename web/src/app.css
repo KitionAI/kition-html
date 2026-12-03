@@ -24,6 +24,10 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; font
 .html-source-mirror mark { background: var(--kui-warning-border); color: transparent; }
 .html-source-mirror::after { content: '\200b'; } /* Keep the final empty line when the source ends in a newline. */
 .html-source-panel textarea:focus-visible { outline: 2px solid var(--kit-primary); outline-offset: -2px; }
+/* A read-only page's source is text to read, select and copy, not a field to type in: no caret and
+   no field's focus ring, focused or not. */
+.html-source-panel textarea:read-only { caret-color: transparent; }
+.html-source-panel textarea:read-only:focus-visible { outline: none; }
 .html-diagnostics { max-height: 96px; overflow: auto; padding: 8px 12px; border-top: 1px solid var(--kit-border); font-size: var(--kui-font-size-sm); }
 @media (max-width: 640px) {
   .html-editor { flex-direction: column; }

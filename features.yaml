@@ -1,6 +1,6 @@
 format: 1
 kit: html
-updated: "2026-11-20"
+updated: "2026-12-02"
 gate_budget_s: 600
 protected: []
 features:
@@ -92,6 +92,15 @@ features:
     gap: "The margin is 32 screen pixels on every side."
     cases: [regressions/issue-scroll-past-page]
     since: "2026-11-22"
+  - id: html.editor.viewer
+    title: "A page opened read-only (a viewer's, as an embedded viewer or an attachment preview opens it) invites no editing: nothing pops up on opening; the HTML source is text to read, select and copy, with no caret and no focus ring, and typing, Enter, Backspace, Delete, Mod+X and Mod+V change nothing while Mod+C copies; there is no Edit menu (Replace HTML…, Undo, Redo, Replace…), the find bar finds but has no Replace row, and clicking the preview (the page's scripts react) writes nothing"
+    dimension: [function]
+    priority: P1
+    status: partial
+    paths: [web/src/App.tsx, web/src/app.css, web/tests/viewer.mjs]
+    gap: "Right-clicking the source opens the browser's own menu for a read-only field, which lists Cut, Paste and Delete greyed out beside Copy and Select All; the kit does not replace it. Focus (Mod+\\) stays: it hides the frame's bars and writes nothing. The tests run through the development host's ?role=viewer, with Playwright's keyboard and mouse."
+    cases: [regressions/issue-viewer-open, regressions/issue-viewer-source, regressions/issue-viewer-menus]
+    since: "2026-12-02"
   - id: html.platform.common
     title: "The page conforms to KitCommon 1.0: the common commands (file.inspect, file.render, file.properties, edit.find, edit.replace), the SDK's File menu, properties dialog, find bar over the source, command palette and zoom control"
     dimension: [function, platform]
