@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement,
-  catalogTabs, createKitStrings, fileTab, useKitEditor, useKitEditorState, useKitSession, useUi, withObjectLease, withPhrases,
+  catalogTabs, createKitStrings, fileTab, kitLeases, useKitEditor, useKitEditorState, useKitSession, useUi, withObjectLease, withPhrases,
   type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool,
 } from '@kition/sdk/editor'
 import manifest from '../../kit.json'
@@ -11,13 +11,23 @@ import { PageReplacement } from './PageReplacement'
 import { SourcePresence } from './SourcePresence'
 import { EDIT_TAB, htmlMenus } from './menus'
 import { CanvasScrollbars, createViewStore, pageScrollArea } from './CanvasScrollbars'
+import { planLease } from './leases'
 
 type HtmlState = { source: string }
 const describe = (info: KitEngineInfo): HtmlState => ({ source: String(info.inspected.source ?? '') })
 const catalogs = {
-  'en-US': { source: 'HTML source', preview: 'Preview', limits: 'HTML, CSS and JavaScript preview', previewFailed: 'Could not update preview', verticalScroll: 'Vertical scroll', horizontalScroll: 'Horizontal scroll', sourceFailed: 'Could not update HTML' },
+  'en-US': {
+    source: 'HTML source', preview: 'Preview', limits: 'HTML, CSS and JavaScript preview', previewFailed: 'Could not update preview', verticalScroll: 'Vertical scroll', horizontalScroll: 'Horizontal scroll', sourceFailed: 'Could not update HTML',
+    // Why a change was not made while others edit the page (leases.ts).
+    leaseHeld: '{name} is editing this page', leaseHeldSomeone: 'Someone else is editing this page',
+    leaseUnreachable: 'The other editors cannot be reached: the page cannot be replaced until the connection is back',
+    leaseUnplanned: 'This change cannot be coordinated with the other editors, so it was not made',
+  },
   'zh-CN': {
     source: 'HTML 源代码', preview: '预览', limits: 'HTML、CSS 和 JavaScript 预览', previewFailed: '无法更新预览', verticalScroll: '垂直滚动', horizontalScroll: '水平滚动', sourceFailed: '无法更新 HTML',
+    leaseHeld: '{name} 正在编辑这个页面', leaseHeldSomeone: '有人正在编辑这个页面',
+    leaseUnreachable: '连不上其他编辑者：连接恢复前不能替换这个页面',
+    leaseUnplanned: '这个修改无法和其他编辑者协调，所以没有执行',
   },
 }
 /**
@@ -46,23 +56,48 @@ const ZH_DIAGNOSTICS: Record<string, (message: string) => string> = {
 const diagnosticText = (locale: string) => (item: { code: string; message: string }) =>
   `${item.code}: ${locale.startsWith('zh') ? ZH_DIAGNOSTICS[item.code]?.(item.message) ?? item.message : item.message}`
 
-const pageScope = (command: string) => command === 'file.setSource' ? 'page' : null
-const sessionOptions = { agentLeaseScope: pageScope }
+/** Whether each of the engine's commands writes, from its catalogue: read once per page. */
+type Writes = { current: Map<string, boolean> }
+const writesOf = (writes: Writes) => (command: string) => writes.current.get(command)
 
 export function App({ host }: { host: HostConnection }) {
   const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument' }), [])
+  const writes = useRef(new Map<string, boolean>())
+  // An agent's step takes what its command's plan says (leases.ts); a step that writes and has no
+  // plan takes the whole document, so it never runs unleased.
+  const sessionOptions = useMemo(() => ({
+    agentLeaseScope: (command: string, params: Record<string, unknown>) => {
+      const plan = planLease(command, params, writesOf(writes))
+      return plan ? plan.scope : '*'
+    },
+  }), [])
   // The page opens with the replica the host stored for it (capability `replica`) and the editor
   // writes it back on each save. A file changed outside Kition does not start the history over: the
   // engine writes what the file holds now on the stored replica as one `import` change
   // (`openWithReplica`, UI-R1).
   const base = useKitSession(host, engine, describe, sessionOptions)
+  useEffect(() => {
+    if (!base.doc) return
+    let current = true
+    void base.doc.commands().then((list) => { if (current) writes.current = new Map(list.map((command) => [command.id, command.mutates])) })
+    return () => { current = false }
+  }, [base.doc])
+  const t = useMemo(() => createKitStrings(catalogs, host.init.locale), [host])
   const pendingSource = useRef<Promise<unknown>>(Promise.resolve())
-  const run = useCallback<Session['run']>(async (command, ...args) => {
-    if (!pageScope(command)) return base.run(command, ...args)
+  // A command takes the lease its plan names while it runs; one that writes with no plan is refused
+  // while a host coordinates leases (L4). Typing goes straight to the engine (`typeSource`): it merges as text.
+  const run = useCallback<Session['run']>(async (command, params = {}, ...rest) => {
+    const plan = planLease(command, params, writesOf(writes))
+    if (!plan) {
+      if (!kitLeases(host).available) return base.run(command, params, ...rest)
+      host.notify({ level: 'warning', title: t('leaseUnplanned') })
+      return null
+    }
+    if (!plan.scope) return base.run(command, params, ...rest)
     let answer: string | null = null
-    await withObjectLease(host, 'page', async () => { answer = await base.run(command, ...args) })
+    await withObjectLease(host, plan.scope, async () => { answer = await base.run(command, params, ...rest) }, plan.permission ? { permission: plan.permission } : undefined)
     return answer
-  }, [base.run, host])
+  }, [base.run, host, t])
   const session = {
     ...base,
     run,
@@ -71,7 +106,6 @@ export function App({ host }: { host: HostConnection }) {
       return base.save()
     },
   }
-  const t = useMemo(() => createKitStrings(catalogs, host.init.locale), [host])
   const phrase = useMemo(() => withPhrases((english) => english, PHRASES, host.init.locale), [host])
   const editor = useKitEditorState(session, host, t, 'html', phrase)
   return <KitEditorProvider editor={editor}><HtmlEditor session={session} typeSource={base.run} pendingSource={pendingSource} /></KitEditorProvider>

@@ -1,6 +1,6 @@
 format: 1
 kit: html
-updated: "2026-12-02"
+updated: "2026-12-03"
 gate_budget_s: 600
 protected: []
 features:
@@ -148,6 +148,6 @@ features:
     dimension: [collab]
     priority: P1
     status: has
-    paths: [web/src/App.tsx, crates/kition-html-kit/src/lib.rs]
-    cases: [html.collab.live/writers, html.collab.live/editor]
+    paths: [web/src/App.tsx, web/src/leases.ts, web/src/PageReplacement.tsx, web/tests/leases.mjs, crates/kition-html-kit/src/lib.rs]
+    cases: [html.collab.live/writers, html.collab.live/editor, html.collab.live/lease-commit]
     since: "2026-12-02"

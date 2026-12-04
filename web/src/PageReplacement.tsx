@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { useKitEditor, withObjectLease, type KitEngine } from '@kition/sdk/editor'
+import { colourOf, kitLeases, useKitEditor, withObjectLease, type KitEngine } from '@kition/sdk/editor'
 import { Button, Dialog, Textarea } from '@kition/tessera/ui'
 import { inputSource } from './sourceText'
+import { confirmHeld, tellRefusal } from './leases'
 
 type Draft = { base: string; finish: (source?: string) => void }
 
-/** Keep the page lease from opening Replace HTML through Apply, Cancel or document close. */
+/**
+ * Keep the page lease from opening Replace HTML through Apply, Cancel or document close. Apply
+ * confirms the lease first (L2): it may have expired while the connection was down and someone
+ * else may hold it now; then nothing is written, the dialog closes and the person is told why.
+ */
 export function PageReplacement({ doc, replace }: { doc: KitEngine | null; replace: (source: string, base: string) => Promise<unknown> }) {
   const { opens, host, byId, enabled, phrase, t, report } = useKitEditor()
   const command = byId.get('file.setSource')
@@ -29,7 +34,13 @@ export function PageReplacement({ doc, replace }: { doc: KitEngine | null; repla
         })
         if (!closed) {
           setDraft(null)
-          if (source !== undefined) await current.current.replace(source, base)
+          if (source === undefined) return
+          const refusal = await confirmHeld(kitLeases(host), 'page')
+          if (refusal) {
+            tellRefusal(host, current.current.t, refusal, colourOf)
+            return
+          }
+          await current.current.replace(source, base)
         }
       }).catch(error => current.current.report(current.current.t('sourceFailed'), error))
         .finally(() => { opening = false; cancel = undefined })

@@ -51,9 +51,13 @@ zero live bytes until a person edits. An outside change to a nonempty file becom
 | Operation | Scope | Duration |
 | --- | --- | --- |
 | Type, paste, find and replace (including all matches), undo or redo source text | None | Character edits to `Page.source` follow the ordered replica. |
-| Replace HTML dialog | `page` | From the grant before the dialog opens until cancellation, close or completion of the command. |
+| Replace HTML dialog | `page` | From the grant before the dialog opens until cancellation, close or completion of the command. Apply confirms the lease first: when another editor holds it now, or it expired and the host cannot be reached, nothing is written and the person is told why. |
 | Explicit whole-page replacement by command or a live agent | `page` | Request before executing and release when the command settles. |
 | Click or advance the preview, pan, zoom, select source text | None | These are personal interactions. |
+
+Every command that writes has a plan in `web/src/leases.ts`: the scope above, or none. While a host
+coordinates leases, a command that writes and has no plan is refused with a notice; an agent's
+such step takes the whole document (`*`). Nothing that writes runs unleased by omission.
 
 The root ID is `page`. The DOM, CSS boxes, nested elements and their ordering all come from
 the source. The schema has no child objects or page list. Inserting, deleting, reordering or

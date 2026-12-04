@@ -1,0 +1,15 @@
+format: 1
+id: html.collab.live/lease-commit
+feature: html.collab.live
+intent: Every command that writes has a lease plan and one without a plan is refused; Replace HTML… confirms its page lease before Apply writes, so a lease another editor holds now, or one that expired while the host cannot be reached, writes nothing and tells the person why.
+layer: gate
+dimension: collab
+source: { kind: synthetic, from: "the development host's sample with ordered editing and leases", license: owned }
+input: []
+steps:
+  - exec: { cmd: [node, web/tests/leases.mjs, chromium] }
+  - exec: { cmd: [node, web/tests/leases.mjs, webkit] }
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-03"
+timeout_s: 120
