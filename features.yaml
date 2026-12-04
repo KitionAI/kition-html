@@ -110,6 +110,14 @@ features:
     paths: [web/src/viewState.ts, web/src/App.tsx, web/tests/view-state.mjs]
     cases: [html.editor.view-state/reopen]
     since: "2026-12-03"
+  - id: html.editor.page-files
+    title: "The preview shows the files a page links in its own folder or below it (pictures, stylesheets, scripts, fonts, CSS url()), read from the workspace through the host; a file the workspace lacks stays reported missing, and a reference above the page's folder is never read"
+    dimension: [function, security]
+    priority: P1
+    status: has
+    paths: [web/src/pageFiles.ts, web/src/App.tsx, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/tests/page_files.rs, web/tests/page-files.mjs]
+    cases: [html.editor.page-files/beside-the-page]
+    since: "2026-12-03"
   - id: html.editor.viewer
     title: "A page opened read-only (a viewer's, as an embedded viewer or an attachment preview opens it) invites no editing: nothing pops up on opening; the HTML source is text to read, select and copy, with no caret and no focus ring, and typing, Enter, Backspace, Delete, Mod+X and Mod+V change nothing while Mod+C copies; there is no Edit menu (Replace HTML…, Undo, Redo, Replace…), the find bar finds but has no Replace row, and clicking the preview (the page's scripts react) writes nothing"
     dimension: [function]

@@ -14,6 +14,7 @@ import { CanvasScrollbars, createViewStore, pageScrollArea } from './CanvasScrol
 import { planLease } from './leases'
 import { CommentPins, pinSpot, viewAnchor } from './CommentPins'
 import { useHtmlViewState } from './viewState'
+import { loadPageFiles } from './pageFiles'
 
 type HtmlState = { source: string }
 const describe = (info: KitEngineInfo): HtmlState => ({ source: String(info.inspected.source ?? '') })
@@ -226,12 +227,21 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
     },
   }), [session.doc])
 
+  // The files the page links beside it, read from the workspace through the host (pageFiles.ts):
+  // each source asks for each file once; a stylesheet handed over may link more.
+  const triedFiles = useRef<{ source: string | null; tried: Set<string> }>({ source: null, tried: new Set() })
   useEffect(() => {
     let current = true
-    if (session.doc && !pending) {
-      void session.doc.check().then((items) => {
+    const doc = session.doc
+    if (doc && !pending) {
+      const source = describe(doc.info).source
+      if (triedFiles.current.source !== source) triedFiles.current = { source, tried: new Set() }
+      const { tried } = triedFiles.current
+      void (async () => {
+        while (current && await loadPageFiles(doc, editor.host, tried).catch(() => false)) await canvas.current?.retryRender()
+        const items = await doc.check()
         if (current) setDiagnostics(items.map(shown))
-      }).catch((error: unknown) => { if (current) setDiagnostics([String(error)]) })
+      })().catch((error: unknown) => { if (current) setDiagnostics([String(error)]) })
     }
     return () => { current = false }
   }, [session.doc, session.change.revision, pending])

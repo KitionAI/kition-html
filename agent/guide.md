@@ -77,8 +77,9 @@ html_check {"path": "poster.html"}
     "message": "The page asks for `images/poster.png`, which the kit cannot load, so it is missing."}]}
 ```
 
-The kit does not load linked files, even ones in the workspace, so replace the image with a drawn
-placeholder (or the picture as a `data:` URL):
+The kit you run does not load linked files, even ones in the workspace (only the editor's preview
+shows files beside the page), so replace the image with a drawn placeholder (or the picture as a
+`data:` URL):
 
 ```json
 html_run {"path": "poster.html", "steps": [{"command": "file.setSource", "params": {"source":
@@ -105,9 +106,10 @@ send the whole source with [`file.setSource`](/kits/html/commands/file.setSource
   page, so always start from the source `html_inspect` gave you.
 - **Preview only:** [`preview.click`](/kits/html/commands/preview.click/) and
   [`preview.advance`](/kits/html/commands/preview.advance/) change only the preview, never the saved file.
-- **Linked files:** the preview loads no file but the page: not images, stylesheets or scripts it
+- **Linked files:** your preview loads no file but the page: not images, stylesheets or scripts it
   links from the workspace (`images/logo.png`, `style.css`, `app.js`), and nothing from the network.
-  Each one is reported as `html.resource-unavailable`. Write CSS and scripts in the page, and
+  Each one is reported as `html.resource-unavailable` (a person's editor shows the files of the
+  page's folder). Write CSS and scripts in the page, and
   pictures as `data:` URLs or inline SVG.
 - **Long sources** are fine; send the source as one string (escape quotes and newlines as JSON
   requires).

@@ -1,0 +1,16 @@
+format: 1
+id: html.editor.page-files/beside-the-page
+feature: html.editor.page-files
+intent: A page that links a picture in a folder beside it shows the picture in the preview, read from the workspace through the host, and it is not reported missing; a file the workspace lacks is still reported; a reference that goes above the page's folder is never read, even when the workspace has a file there, and stays reported; the page opened again reads its files again.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: "the development host's sample and two one-colour pictures the test draws", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: page_files }
+  - exec: { cmd: [node, web/tests/page-files.mjs, chromium] }
+  - exec: { cmd: [node, web/tests/page-files.mjs, webkit] }
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-03"
+timeout_s: 180

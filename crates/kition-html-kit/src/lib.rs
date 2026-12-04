@@ -16,6 +16,10 @@ use std::sync::Arc;
 /// `height`), which the editor sets, not the page. kition-headless leaves it out of what an agent
 /// reads (its volatile keys), and `kit.json` declares the same list as `engine.editorState`.
 pub const EDITOR_STATE: &[&str] = &["width", "height"];
+/// Where the preview places the page's folder (`kition_html_engine`'s base URL is
+/// `https://kit.invalid/cases/document.html`): a file the page links relative to itself, in its
+/// folder or below, is asked for under it.
+pub const PAGE_FOLDER: &str = "/cases/";
 
 pub mod check;
 mod clock;
@@ -105,9 +109,14 @@ impl HtmlDocument {
         self.session.model().source()
     }
 
+    /// Hands the preview a file the page loads: under `/assets/` (the host's fonts, `--assets`), or
+    /// under [`PAGE_FOLDER`], a file of the page's own folder (or below it) as the editor read it
+    /// from the workspace ([`missing_resources`](Self::missing_resources)).
     pub fn set_resource(&mut self, path: String, bytes: Vec<u8>) -> Result<(), String> {
-        if !path.starts_with("/assets/") || path.split('/').any(|part| part == "..") {
-            return Err("resource paths must be under /assets/".into());
+        if !(path.starts_with("/assets/") || path.starts_with(PAGE_FOLDER))
+            || path.split('/').skip(2).any(|part| part.is_empty() || part == "." || part == "..")
+        {
+            return Err(format!("resource paths must be under /assets/ or {PAGE_FOLDER}"));
         }
         let total: usize = self.resources.iter().filter(|(key, _)| *key != &path).map(|(_, v)| v.len()).sum();
         if total.saturating_add(bytes.len()) > 64 * 1024 * 1024 {
@@ -117,6 +126,26 @@ impl HtmlDocument {
         self.cache.replace(None);
         self.script.replace(None);
         Ok(())
+    }
+
+    /// The files of the page's folder the preview asked for and did not have: their paths under
+    /// [`PAGE_FOLDER`], as the preview's URLs write them (percent-encoded, without query or
+    /// fragment), each once. A reference that leaves the page's folder (`../`, `/x`) or names
+    /// another address is not one of them: it stays reported missing.
+    pub fn missing_resources(&self) -> Vec<String> {
+        let messages = self.with_frame(|frame| frame.diagnostics.clone()).unwrap_or_default();
+        let mut found: Vec<String> = messages
+            .iter()
+            .filter_map(|message| message.split_once("resource-unavailable: ").map(|(_, url)| url))
+            .filter_map(|url| url.split_whitespace().next())
+            .filter_map(|url| url.strip_prefix("https://kit.invalid"))
+            .map(|path| path.split(['?', '#']).next().unwrap_or(path))
+            .filter(|path| path.len() > PAGE_FOLDER.len() && path.starts_with(PAGE_FOLDER) && !self.resources.contains_key(*path))
+            .map(str::to_owned)
+            .collect();
+        found.sort();
+        found.dedup();
+        found
     }
 
     pub fn set_viewport(&mut self, width: u32, height: u32, dark: bool) -> Result<(), String> {
@@ -706,6 +735,10 @@ mod web {
         #[wasm_bindgen(js_name=setResource)]
         pub fn set_resource(&mut self, path: String, bytes: Vec<u8>) -> Result<(), JsError> {
             self.0.set_resource(path, bytes).map_err(|e| JsError::new(&e))
+        }
+        #[wasm_bindgen(js_name=missingResources)]
+        pub fn missing_resources(&self) -> Vec<String> {
+            self.0.missing_resources()
         }
         #[wasm_bindgen(js_name=setViewport)]
         pub fn set_viewport(&mut self, width: u32, height: u32, dark: bool) -> Result<(), JsError> {

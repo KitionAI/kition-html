@@ -28,6 +28,11 @@ expected values the engine tests read are described in
 The engine contract is 2: the page is a KDM replica, schema `kit.html` v1 in
 [model/schema.json](../crates/kition-html-kit/model/schema.json). The editor (`web/`) draws on
 `@kition/sdk/editor` and runs the WebAssembly engine in a Worker; files go only through the host.
+The preview places the page's folder at `/cases/`: the engine answers the files of that folder it
+asked for and lacks (`missingResources`), and the editor reads each from the workspace (`host/read`,
+relative to the page's folder, never above it) and hands it back (`setResource`); the bytes live
+only in the open page's engine (`web/src/pageFiles.ts`). The headless executable reads no linked
+file.
 
 ## Guides
 

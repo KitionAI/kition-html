@@ -125,8 +125,9 @@ html_check {"path": "poster.html"}
     "message": "The page asks for `images/poster.png`, which the kit cannot load, so it is missing."}]}
 ```
 
-The kit does not load linked files, even ones in the workspace, so replace the image with a drawn
-placeholder (or the picture as a `data:` URL):
+The kit you run does not load linked files, even ones in the workspace (only the editor's preview
+shows files beside the page), so replace the image with a drawn placeholder (or the picture as a
+`data:` URL):
 
 ```json
 html_run {"path": "poster.html", "steps": [{"command": "file.setSource", "params": {"source":

@@ -8,8 +8,11 @@ sit at points of the rendered page, with pins over the preview; the host keeps e
 view of the page (its camera), never in the file ([architecture](../architecture.md)). HTML source is UTF-8, limited to
 8 MiB (a larger page is refused as `too-large`), and may be empty; nonempty source must begin with markup. Binary
 control characters are rejected.
-JavaScript executes inside the engine Worker. External resources are not fetched automatically;
-unavailable resources appear in diagnostics.
+JavaScript executes inside the engine Worker. Nothing is fetched from the network. Files the page
+links in its own folder or below it (`<img src="photo.jpg">`, a stylesheet, a script, a font, a CSS
+`url()`) are read from the workspace through the host and shown (`web/src/pageFiles.ts`); a
+reference above the page's folder (`../`), from a root (`/x.png`) or to another address is never
+read. Resources the preview does not have appear in diagnostics.
 
 The editor installs the published `@kition/*` packages from npm;
 [Build and test](../development.md#build-and-test) in the development guide describes the install
