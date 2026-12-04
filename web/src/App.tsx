@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement,
   catalogTabs, createKitStrings, fileTab, kitLeases, useKitEditor, useKitEditorState, useKitSession, useUi, withObjectLease, withPhrases,
-  type CommentsOptions, type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool,
+  type CommentsOptions, type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool, type KitViewState,
 } from '@kition/sdk/editor'
 import manifest from '../../kit.json'
 import { SourceBox, type SourceMatch } from './SourceBox'
@@ -13,6 +13,7 @@ import { EDIT_TAB, htmlMenus } from './menus'
 import { CanvasScrollbars, createViewStore, pageScrollArea } from './CanvasScrollbars'
 import { planLease } from './leases'
 import { CommentPins, pinSpot, viewAnchor } from './CommentPins'
+import { useHtmlViewState } from './viewState'
 
 type HtmlState = { source: string }
 const describe = (info: KitEngineInfo): HtmlState => ({ source: String(info.inspected.source ?? '') })
@@ -70,6 +71,8 @@ const writesOf = (writes: Writes) => (command: string) => writes.current.get(com
 export function App({ host }: { host: HostConnection }) {
   const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument', commentCommands: COMMENT_COMMANDS }), [])
   const writes = useRef(new Map<string, boolean>())
+  // The person's view (page and camera) as the host keeps it after each save (viewState.ts).
+  const keptView = useRef<(() => KitViewState | undefined) | null>(null)
   // An agent's step takes what its command's plan says (leases.ts); a step that writes and has no
   // plan takes the whole document, so it never runs unleased.
   const sessionOptions = useMemo(() => ({
@@ -77,6 +80,7 @@ export function App({ host }: { host: HostConnection }) {
       const plan = planLease(command, params, writesOf(writes))
       return plan ? plan.scope : '*'
     },
+    viewState: () => keptView.current?.(),
   }), [])
   // The page opens with the replica the host stored for it (capability `replica`) and the editor
   // writes it back on each save. A file changed outside Kition does not start the history over: the
@@ -115,12 +119,12 @@ export function App({ host }: { host: HostConnection }) {
   }
   const phrase = useMemo(() => withPhrases((english) => english, PHRASES, host.init.locale), [host])
   const editor = useKitEditorState(session, host, t, 'html', phrase)
-  return <KitEditorProvider editor={editor}><HtmlEditor session={session} typeSource={base.run} pendingSource={pendingSource} /></KitEditorProvider>
+  return <KitEditorProvider editor={editor}><HtmlEditor session={session} typeSource={base.run} pendingSource={pendingSource} keptView={keptView} /></KitEditorProvider>
 }
 
 type Session = ReturnType<typeof useKitSession<HtmlState>>
 
-function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; typeSource: Session['run']; pendingSource: { current: Promise<unknown> } }) {
+function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session: Session; typeSource: Session['run']; pendingSource: { current: Promise<unknown> }; keptView: { current: (() => KitViewState | undefined) | null } }) {
   const editor = useKitEditor()
   const ui = useUi()
   const canvas = useRef<KitCanvasHandle | null>(null)
@@ -131,6 +135,11 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
   const pageHeight = session.doc?.height ?? 0
   const panBounds = useMemo(() => pageScrollArea(pageWidth, pageHeight, zoom), [pageWidth, pageHeight, zoom])
   const previewPanel = useRef<HTMLElement>(null)
+  // The person's view: read once the preview has its first view, written as it rests.
+  const [laidOut, setLaidOut] = useState(false)
+  const pageSize = useMemo(() => ({ width: pageWidth, height: pageHeight }), [pageWidth, pageHeight])
+  const kept = useHtmlViewState(editor.host, session.doc, canvas, pageSize, laidOut)
+  keptView.current = kept.current
   const [source, setSource] = useState('')
   const [pending, setPending] = useState(0)
   const inFlight = useRef(0)
@@ -320,6 +329,8 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
           <KitDocumentCanvas tool={previewTool} canvas={canvas} testId="html-preview" panBounds={panBounds} onView={(view) => {
             setZoom(view.zoom)
             views.set(view)
+            setLaidOut(true)
+            kept.moved()
             // The view, for the scroll test's checks (zoom and the document point at the top left).
             previewPanel.current?.setAttribute('data-view', `${view.zoom} ${view.x} ${view.y}`)
           }}>

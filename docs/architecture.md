@@ -41,6 +41,14 @@ The engine contract is 2: the page is a KDM replica, schema `kit.html` v1 in
 - [JavaScript preview](features/javascript.md): what runs in Boa, its resource and execution
   limits, and the supported page, Canvas 2D and form-control APIs.
 
+## The person's view
+
+The page and the preview's camera (`{ v: 1, page: "page", camera: { x, y, zoom } }`, the view's
+top-left corner in CSS pixels) are kept by the host per person and device (capability
+`view-state`), never in the file (`web/src/viewState.ts`). They are read when the page opens,
+once the preview has its first view, with the camera kept to the page; and written a second after
+the view rests, when the page goes away, and with each save. A read-only person's view is kept too.
+
 ## Comments
 
 Comment threads use the shared `CommentThread` and `Comment` types of the schema

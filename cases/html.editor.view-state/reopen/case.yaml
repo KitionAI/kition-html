@@ -1,0 +1,15 @@
+format: 1
+id: html.editor.view-state/reopen
+feature: html.editor.view-state
+intent: The person's view of a page (the page and the preview's camera) is kept by the host once the view rests and with each save, never in the HTML file, and the page opened again shows the camera the person left.
+layer: gate
+dimension: function
+source: { kind: synthetic, from: "the development host's sample", license: owned }
+input: []
+steps:
+  - exec: { cmd: [node, web/tests/view-state.mjs, chromium] }
+  - exec: { cmd: [node, web/tests/view-state.mjs, webkit] }
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-03"
+timeout_s: 120

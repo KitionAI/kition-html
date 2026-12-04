@@ -102,6 +102,14 @@ features:
     gap: "The margin is 32 screen pixels on every side."
     cases: [regressions/issue-scroll-past-page]
     since: "2026-11-22"
+  - id: html.editor.view-state
+    title: "The person's view (the page and the preview's camera) is kept by the host per person and device, never in the file: read when the page opens, written a second after the view rests, when the page goes away and with each save"
+    dimension: [function]
+    priority: P1
+    status: has
+    paths: [web/src/viewState.ts, web/src/App.tsx, web/tests/view-state.mjs]
+    cases: [html.editor.view-state/reopen]
+    since: "2026-12-03"
   - id: html.editor.viewer
     title: "A page opened read-only (a viewer's, as an embedded viewer or an attachment preview opens it) invites no editing: nothing pops up on opening; the HTML source is text to read, select and copy, with no caret and no focus ring, and typing, Enter, Backspace, Delete, Mod+X and Mod+V change nothing while Mod+C copies; there is no Edit menu (Replace HTML…, Undo, Redo, Replace…), the find bar finds but has no Replace row, and clicking the preview (the page's scripts react) writes nothing"
     dimension: [function]

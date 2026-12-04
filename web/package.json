@@ -22,6 +22,7 @@
     "test:leases": "node tests/leases.mjs chromium && node tests/leases.mjs webkit",
     "test:live-engine": "node tests/live-engine.mjs",
     "test:live-editor": "node tests/live-editor.mjs chromium && node tests/live-editor.mjs webkit",
+    "test:view-state": "node tests/view-state.mjs chromium && node tests/view-state.mjs webkit",
     "test:viewer": "node tests/viewer.mjs chromium && node tests/viewer.mjs webkit"
   },
   "dependencies": {
