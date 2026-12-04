@@ -35,3 +35,8 @@ An agent's draft merges only when the person did not edit the page meanwhile, an
 draft or version panel of its own (`html.collab.drafts`, partial). Undo steps live in the session,
 so after a reload or an outside change the page opens with no undo history
 (`html.collab.host-history`).
+
+## G6 Comments sit at points of the page
+
+A comment thread is anchored to a point of the rendered page, not to an element or to a range of
+the source, so it does not follow the content when the source changes (`html.review.comments`).

@@ -2,8 +2,10 @@
 
 The self-contained editor in `web/` uses `@kition/sdk/editor` and renders
 HTML/CSS/JavaScript in a Web Worker. It edits source, previews the engine's raster, reports
-rendering diagnostics, and shares undo/redo, save, read-only handling, and
-on-disk conflict detection with other kits. HTML source is UTF-8, limited to
+rendering diagnostics, and shares undo/redo, save (it saves itself a moment after each change),
+read-only handling, comments, and on-disk conflict detection with other kits. Comment threads
+sit at points of the rendered page, with pins over the preview; the host keeps each person's
+view of the page (its camera), never in the file ([architecture](../architecture.md)). HTML source is UTF-8, limited to
 8 MiB (a larger page is refused as `too-large`), and may be empty; nonempty source must begin with markup. Binary
 control characters are rejected.
 JavaScript executes inside the engine Worker. External resources are not fetched automatically;
