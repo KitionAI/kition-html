@@ -321,8 +321,21 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
                 }}
                 onChange={(event) => changeSource(event.target.value)}
                 onKeyDown={(event) => {
+                  // A read-only field has nothing to delete: Backspace there is no browser's "go back"
+                  // (WebKit leaves the page for the one before it).
+                  if (readOnly && event.key === 'Backspace' && !event.nativeEvent.isComposing) {
+                    event.preventDefault()
+                    return
+                  }
                   if (composing.current || event.nativeEvent.isComposing || event.altKey || !(event.metaKey || event.ctrlKey)) return
                   const key = event.key.toLowerCase()
+                  // Mod+C copies the selected source in a read-only field too: the browser's own copy,
+                  // run here because WebKit runs no key's editing command in a field that cannot edit.
+                  if (readOnly && key === 'c' && !event.shiftKey) {
+                    event.preventDefault()
+                    document.execCommand('copy')
+                    return
+                  }
                   if (key === 'z' || (key === 'y' && event.ctrlKey)) {
                     event.preventDefault()
                     if (!readOnly) void runWhenEnabled(key === 'y' || event.shiftKey ? 'edit.redo' : 'edit.undo')
