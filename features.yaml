@@ -63,6 +63,16 @@ features:
     gap: "The page is one text field, so a draft and an edit the person makes while it is open always collide (data model 6.6, D5): a draft merges only when the person did not edit meanwhile. The editor has no draft or version panel of its own: the draft is compared, merged and refused, and the checkpoint recorded and restored, through the host; a refused merge is said in the host's error, not in the editor."
     cases: [html.collab.drafts/editor]
     since: "2026-11-26"
+  - id: html.review.comments
+    title: "Comment threads at points of the rendered page: the frame's comments panel and pins over the preview; kept in the page's replica, never in the HTML file; a commenter comments on a read-only page"
+    dimension: [collab, function]
+    priority: P1
+    status: has
+    commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
+    paths: [crates/kition-html-kit/src/comments.rs, crates/kition-html-kit/src/comments_tests.rs, crates/kition-html-kit/model/schema.json, web/src/CommentPins.tsx, web/src/App.tsx, web/tests/comments.mjs]
+    gap: "A thread is anchored to a point of the page, not to an element or to a range of the source, so it does not follow the content when the source changes."
+    cases: [html.review.comments/threads, html.review.comments/editor]
+    since: "2026-12-03"
   - id: html.page.edit
     title: "Edit the page's HTML, undo and redo, save it and reopen it as edited"
     dimension: [function, conversion, data-safety]

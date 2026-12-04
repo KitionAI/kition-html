@@ -18,6 +18,10 @@ use std::sync::Arc;
 pub const EDITOR_STATE: &[&str] = &["width", "height"];
 
 pub mod check;
+mod clock;
+pub mod comments;
+#[cfg(test)]
+mod comments_tests;
 mod common;
 #[cfg(test)]
 mod common_tests;
@@ -43,8 +47,13 @@ const NEW_PAGE: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"u
 
 pub struct HtmlDocument {
     session: KitSession<HtmlModel>,
+    /// The source and the comment threads as last saved: the page is dirty when either differs.
     saved: String,
-    pending_save: RefCell<Option<String>>,
+    saved_threads: String,
+    pending_save: RefCell<Option<(String, String)>>,
+    /// The source the preview was last laid out from: a change that leaves it (a comment) keeps
+    /// the preview and its scripts' state.
+    previewed: String,
     revision: u64,
     options: RenderOptions,
     resources: Resources,
@@ -67,6 +76,8 @@ impl HtmlDocument {
     fn from_session(session: KitSession<HtmlModel>) -> Self {
         Self {
             saved: session.model().source().to_owned(),
+            saved_threads: comments::fingerprint(session.replica()),
+            previewed: session.model().source().to_owned(),
             session,
             pending_save: RefCell::new(None),
             revision: 0,
@@ -227,8 +238,21 @@ impl HtmlDocument {
             return;
         }
         self.revision += 1;
-        self.cache.replace(None);
-        self.script.replace(None);
+        if self.previewed != self.source() {
+            self.previewed = self.source().to_owned();
+            self.cache.replace(None);
+            self.script.replace(None);
+        }
+    }
+
+    /// A comment command (`comments`): one transaction of the caller, written as them, at the time
+    /// of the page's clock unless `created` says otherwise.
+    fn comment_write(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
+        let now = clock::now();
+        let caller = comments::Caller { principal: &origin.principal, local: *origin == local_person(), now: &now };
+        let (value, damage) = self.session.execute(origin, |_, tx| comments::write(tx, command, params, &caller))?;
+        self.changed(&damage);
+        Ok(value)
     }
 
     /// The replica's document id (stable across saves; never the file's path).
@@ -297,7 +321,7 @@ impl KitDocument for HtmlDocument {
         self.revision
     }
     fn dirty(&self) -> bool {
-        self.source() != self.saved
+        self.source() != self.saved || comments::fingerprint(self.session.replica()) != self.saved_threads
     }
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
         if !x.is_finite()
@@ -444,6 +468,7 @@ impl KitDocument for HtmlDocument {
             .with_kit_schema()
         })
         .collect::<Vec<_>>();
+        commands.extend(comments::commands());
         kition_kit::files::declare(&mut commands, files::FILES);
         commands
     }
@@ -454,12 +479,13 @@ impl KitDocument for HtmlDocument {
         }) {
             return Err("save requires .html or .htm".into());
         }
-        self.pending_save.replace(Some(self.source().to_owned()));
+        self.pending_save.replace(Some((self.source().to_owned(), comments::fingerprint(self.session.replica()))));
         Ok(self.session.export(name.unwrap_or("page.html"))?)
     }
     fn mark_saved(&mut self) {
-        if let Some(source) = self.pending_save.take() {
+        if let Some((source, threads)) = self.pending_save.take() {
             self.saved = source;
+            self.saved_threads = threads;
         }
     }
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
@@ -572,6 +598,8 @@ impl KitSessionDocument for HtmlDocument {
             "file.inspect" => Ok(common::inspect(self.source())),
             "file.render" => self.render_picture(&params),
             "file.properties" => Ok(common::properties(self.source())),
+            "comment.list" => Ok(comments::list(self.session.replica(), &params)?),
+            _ if comments::WRITES.contains(&command) => self.comment_write(command, &params, origin),
             // In the scope its `scope` parameter names, else the origin's (E14a, M12a).
             "edit.undo" => {
                 let (done, damage) = KitSessionDocument::undo_in(self, history_scope(&params, origin)?)?;

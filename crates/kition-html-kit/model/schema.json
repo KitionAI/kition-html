@@ -8,6 +8,8 @@
       "fields": {
         "source": { "kind": "text" }
       }
-    }
+    },
+    "CommentThread": { "fields": { "anchor": { "kind": "json" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } }, "batchOps": { "*": { "direct": true } } },
+    "Comment": { "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string" } }, "batchOps": { "*": { "direct": true } } }
   }
 }

@@ -23,8 +23,11 @@
     "schemaVersion": 1
   },
   "collaboration": {
-    "leases": ["page"],
-    "serverValidation": false
+    "leases": ["page", "thread:{objectId}"],
+    "serverValidation": false,
+    "comments": {
+      "commands": ["comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"]
+    }
   },
   "objectModel": {
     "namespace": "Html"

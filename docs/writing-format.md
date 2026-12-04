@@ -35,7 +35,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
 
 ## Commands
 
-10 commands, by menu.
+17 commands, by menu.
 
 ### Edit
 
@@ -70,6 +70,35 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `maxSize` integer
   - `scale` number
 - `file.properties` (reads): Reads the page's facts (its title, and its size in bytes, characters and lines) as `facts`, `{ label, value }` rows; `metadata` is empty: a page has nothing to change but its source. No parameters.
+- `comment.list` (reads): Lists the page's comment threads with their comments, resolved state, anchor and the page each shows on; a thread whose anchor is not on the page is `orphaned`. Use it to get the thread ids the other comment commands take. Changes nothing.
+  - `author` string, Only threads with a comment by this principal
+  - `resolved` boolean, Only resolved threads (true) or only open ones (false)
+- `comment.add` (writes): Starts a comment thread at a point of the rendered page and answers the thread's and the comment's ids. Comments are kept with the page's history, never in the HTML file.
+  - `anchor` object, required, Where the thread is: a point of the rendered page
+  - `author` string, The principal writing it: the caller (by default)
+  - `body` string, required, The comment's text
+  - `created` string, When it was written, ISO 8601 UTC (now by default)
+  - `name` string, The author's display name
+- `comment.reply` (writes): Adds a reply to the comment thread `id` and answers the new comment's id.
+  - `author` string, The principal writing it: the caller (by default)
+  - `body` string, required, The reply's text
+  - `created` string, When it was written, ISO 8601 UTC (now by default)
+  - `id` string, required, The thread's id, as comment.list answers it
+  - `name` string, The author's display name
+- `comment.edit` (writes): Changes the text of the comment `comment` of the thread `id`; a comment is changed by its author only.
+  - `author` string, The principal writing it: the caller (by default)
+  - `body` string, required, The comment's new text
+  - `comment` string, required, The comment's id
+  - `id` string, required, The thread's id, as comment.list answers it
+- `comment.resolve` (writes): Marks the comment thread `id` resolved, or open again with `resolved: false`.
+  - `id` string, required, The thread's id, as comment.list answers it
+  - `resolved` boolean, false opens the thread again (true by default)
+- `comment.move` (writes): Anchors the comment thread `id` to another point of the page.
+  - `anchor` object, required, Where the thread is: a point of the rendered page
+  - `id` string, required, The thread's id, as comment.list answers it
+- `comment.delete` (writes): Deletes the comment `comment` of the thread `id` (deleting its last one removes the thread), or the whole thread without `comment`.
+  - `comment` string, The comment's id; the whole thread without it
+  - `id` string, required, The thread's id, as comment.list answers it
 
 ## Examples
 

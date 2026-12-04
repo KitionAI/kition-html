@@ -41,6 +41,20 @@ The engine contract is 2: the page is a KDM replica, schema `kit.html` v1 in
 - [JavaScript preview](features/javascript.md): what runs in Boa, its resource and execution
   limits, and the supported page, Canvas 2D and form-control APIs.
 
+## Comments
+
+Comment threads use the shared `CommentThread` and `Comment` types of the schema
+(`crates/kition-html-kit/src/comments.rs`): `comment.list`, `comment.add`, `comment.reply`,
+`comment.edit`, `comment.resolve`, `comment.move` and `comment.delete`. A thread is anchored at a
+point of the rendered page, `{ page: "page", point: { x, y }, label? }` in CSS pixels from its
+top-left corner (as `preview.click` takes them). Threads live in the replica, beside the source:
+the HTML file never holds them, and a new comment makes the page dirty so that its save writes
+the replica. A comment is written as its caller and changed by its author only; each write is one
+undo step of its writer, and it leaves the preview and its scripts' state as they were. The editor
+shows the frame's comments button and panel, starts a thread at the middle of the preview's view,
+and draws a pin for each open thread over the preview (`web/src/CommentPins.tsx`). A person who
+may only comment runs these commands on a read-only page.
+
 ## Editing one HTML file together
 
 The editor negotiates the UI protocol's `live-editing` capability when the host offers it and
@@ -53,6 +67,8 @@ zero live bytes until a person edits. An outside change to a nonempty file becom
 | Type, paste, find and replace (including all matches), undo or redo source text | None | Character edits to `Page.source` follow the ordered replica. |
 | Replace HTML dialog | `page` | From the grant before the dialog opens until cancellation, close or completion of the command. Apply confirms the lease first: when another editor holds it now, or it expired and the host cannot be reached, nothing is written and the person is told why. |
 | Explicit whole-page replacement by command or a live agent | `page` | Request before executing and release when the command settles. |
+| Add a comment thread | None | A new thread is a new object. |
+| Reply to, edit, resolve, move or delete a comment | `thread:<id>` | One command, taken with the `comment` permission. |
 | Click or advance the preview, pan, zoom, select source text | None | These are personal interactions. |
 
 Every command that writes has a plan in `web/src/leases.ts`: the scope above, or none. While a host

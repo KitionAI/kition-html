@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement,
   catalogTabs, createKitStrings, fileTab, kitLeases, useKitEditor, useKitEditorState, useKitSession, useUi, withObjectLease, withPhrases,
-  type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool,
+  type CommentsOptions, type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool,
 } from '@kition/sdk/editor'
 import manifest from '../../kit.json'
 import { SourceBox, type SourceMatch } from './SourceBox'
@@ -12,6 +12,7 @@ import { SourcePresence } from './SourcePresence'
 import { EDIT_TAB, htmlMenus } from './menus'
 import { CanvasScrollbars, createViewStore, pageScrollArea } from './CanvasScrollbars'
 import { planLease } from './leases'
+import { CommentPins, pinSpot, viewAnchor } from './CommentPins'
 
 type HtmlState = { source: string }
 const describe = (info: KitEngineInfo): HtmlState => ({ source: String(info.inspected.source ?? '') })
@@ -22,12 +23,15 @@ const catalogs = {
     leaseHeld: '{name} is editing this page', leaseHeldSomeone: 'Someone else is editing this page',
     leaseUnreachable: 'The other editors cannot be reached: the page cannot be replaced until the connection is back',
     leaseUnplanned: 'This change cannot be coordinated with the other editors, so it was not made',
+    // A new comment thread's place: the middle of the preview's view.
+    commentPoint: 'A point on the page',
   },
   'zh-CN': {
     source: 'HTML 源代码', preview: '预览', limits: 'HTML、CSS 和 JavaScript 预览', previewFailed: '无法更新预览', verticalScroll: '垂直滚动', horizontalScroll: '水平滚动', sourceFailed: '无法更新 HTML',
     leaseHeld: '{name} 正在编辑这个页面', leaseHeldSomeone: '有人正在编辑这个页面',
     leaseUnreachable: '连不上其他编辑者：连接恢复前不能替换这个页面',
     leaseUnplanned: '这个修改无法和其他编辑者协调，所以没有执行',
+    commentPoint: '页面上的一点',
   },
 }
 /**
@@ -56,12 +60,15 @@ const ZH_DIAGNOSTICS: Record<string, (message: string) => string> = {
 const diagnosticText = (locale: string) => (item: { code: string; message: string }) =>
   `${item.code}: ${locale.startsWith('zh') ? ZH_DIAGNOSTICS[item.code]?.(item.message) ?? item.message : item.message}`
 
+/** The commands that write only comment threads (kit.json `collaboration.comments.commands`): a commenter runs them. */
+const COMMENT_COMMANDS = manifest.collaboration.comments.commands
+
 /** Whether each of the engine's commands writes, from its catalogue: read once per page. */
 type Writes = { current: Map<string, boolean> }
 const writesOf = (writes: Writes) => (command: string) => writes.current.get(command)
 
 export function App({ host }: { host: HostConnection }) {
-  const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument' }), [])
+  const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument', commentCommands: COMMENT_COMMANDS }), [])
   const writes = useRef(new Map<string, boolean>())
   // An agent's step takes what its command's plan says (leases.ts); a step that writes and has no
   // plan takes the whole document, so it never runs unleased.
@@ -178,6 +185,19 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
     return () => field.removeEventListener('beforeinput', history)
   }, [readOnly, runWhenEnabled])
 
+  // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`; a new
+  // thread goes at the middle of the preview's view; a thread double-clicked in the panel brings
+  // its point to the middle of the view.
+  const commentOptions = useMemo<CommentsOptions>(() => ({
+    markerVariant: () => 'pin',
+    selectionAnchor: () => viewAnchor(views.get(), pageWidth, pageHeight, editor.t('commentPoint')),
+    onActivate: (thread) => {
+      const spot = pinSpot(thread.anchor)
+      const view = views.get()
+      if (spot && view && view.zoom > 0) canvas.current?.panTo(spot.x - view.width / view.zoom / 2, spot.y - view.height / view.zoom / 2)
+    },
+  }), [views, pageWidth, pageHeight, editor])
+
   const [found, setFound] = useState<SourceMatch | null>(null)
   const findOptions = useMemo<FindOptionsOfKit>(() => ({
     onMatch: (match) => {
@@ -263,7 +283,7 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
   }
 
   return (
-    <EditorFrame autosave={!readOnly} tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} findOptions={findOptions} ownKeys={manifest.ui.keys}
+    <EditorFrame autosave={!readOnly} commentOptions={commentOptions} tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} findOptions={findOptions} ownKeys={manifest.ui.keys}
       propertiesOptions={{ factLabels: (key) => key === 'Bytes' ? phrase(key) : undefined }}
       status={<span data-testid="html-status">{editor.t('limits')}</span>}>
       <PageReplacement doc={session.doc} replace={(source, base) => typeSource('file.setSource', { source, base })} />
@@ -303,6 +323,7 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
             // The view, for the scroll test's checks (zoom and the document point at the top left).
             previewPanel.current?.setAttribute('data-view', `${view.zoom} ${view.x} ${view.y}`)
           }}>
+            <CommentPins views={views} />
             <CanvasScrollbars views={views} content={(view) => pageScrollArea(pageWidth, pageHeight, view.zoom)} canvas={canvas} />
           </KitDocumentCanvas>
           {/* Only while the page has diagnostics: with none, the preview keeps the whole height. */}

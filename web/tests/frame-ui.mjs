@@ -1,6 +1,6 @@
 // The editor's frame and menus as the frame redesign asks (H-UI1..n), through the development host
 // in Chinese, 1280 px wide, with the host's File rows (`file-services=1`): the top bar holds only
-// the menus, the save state, Ask Agent and More; File has each of the host's rows once and no
+// the menus, Comments, the save state, Ask Agent and More; File has each of the host's rows once and no
 // Export; every menu row has an icon and the rows of a menu differ; the Chinese menus hold no
 // English but names (HTML); Classic stays Classic at 1280 px and draws Undo once; focusing the
 // preview from code draws no ring; the diagnostics bar speaks Chinese; an edit saves itself.
@@ -60,10 +60,10 @@ const menuRows = async (id) => {
 try {
   await open('menus,classic')
 
-  // H-UI1: the top bar holds the menus, then the save state, Ask Agent and More; nothing else.
+  // H-UI1, H-UI8: the top bar holds the menus, then comments │ the save state, Ask Agent and More; nothing else.
   const top = kit.locator('.kui-frame-top')
   const buttons = await top.locator('button').evaluateAll((list) => list.map((button) => button.getAttribute('data-kit-ui-id') ?? button.getAttribute('data-testid')))
-  step('the top bar holds only the menus, Ask Agent and More', JSON.stringify(buttons) === JSON.stringify(['menu:File', 'menu:Edit', 'action:agent', 'action:more']), JSON.stringify(buttons))
+  step('the top bar holds only the menus, Comments, Ask Agent and More', JSON.stringify(buttons) === JSON.stringify(['menu:File', 'menu:Edit', 'command:view.comments', 'action:agent', 'action:more']), JSON.stringify(buttons))
   step('the top bar says Saved', (await kit.getByTestId('html-save-state').getAttribute('data-state')) === 'saved')
   step('Ask Agent keeps the shared wording', (await kit.getByTestId('html-ask-agent').innerText()).trim() === '询问 Agent')
 

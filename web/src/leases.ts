@@ -17,7 +17,10 @@ export type Refusal = Extract<LeaseOutcome, { granted: false }>
 const NONE: LeasePlan = { scope: null }
 
 /** The commands that read: they take no lease. */
-const READS = new Set(['preview.click', 'preview.advance', 'edit.find', 'file.inspect', 'file.render', 'file.properties'])
+const READS = new Set(['preview.click', 'preview.advance', 'edit.find', 'file.inspect', 'file.render', 'file.properties', 'comment.list'])
+
+/** The comment commands on a thread: they hold `thread:<id>`, taken with the `comment` permission. */
+const THREAD_COMMANDS = new Set(['comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'])
 
 /**
  * The plan of `command` with `params`: `null` when it writes and has no plan. `mutates` answers
@@ -34,7 +37,12 @@ export function planLease(command: string, params: Record<string, unknown>, muta
     case 'edit.undo':
     case 'edit.redo':
       return NONE
+    // A new thread is new: nothing to hold. A person who may only comment runs it too.
+    case 'comment.add':
+      return { scope: null, permission: 'comment' }
   }
+  // A thread's commands hold the thread, never the page.
+  if (THREAD_COMMANDS.has(command)) return typeof params.id === 'string' ? { scope: `thread:${params.id}`, permission: 'comment' } : null
   return mutates(command) === false ? NONE : null
 }
 

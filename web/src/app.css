@@ -72,6 +72,23 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; font
 .html-presence-mirror { visibility: hidden; }
 .html-source-box { overflow: hidden; }
 
+/* Comment pins (CommentPins.tsx): Tessera's CommentMarker, its bottom-left corner on the thread's
+   point; above the page, below the scrollbars. */
+.html-comment-pins {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.html-comment-pin {
+  position: absolute;
+  line-height: 0;
+  pointer-events: auto;
+  transform: translateY(-100%);
+}
+
 @media print {
   .kui-collaboration-overlay { display: none; }
 }

@@ -1,0 +1,17 @@
+format: 1
+id: html.review.comments/threads
+feature: html.review.comments
+intent: >-
+  A comment thread sits at a point of the rendered page beside the source, in the replica and never in the HTML file; a new comment makes the page dirty so its save writes the replica; replies, edits, resolve, move and delete are each one undo step of their writer; a comment is written as its caller and changed by its author only; and a comment keeps the preview's script state.
+layer: unit
+source:
+  kind: synthetic
+  from: crates/kition-html-kit/src/comments_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, filter: "comments_tests::" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-03"
