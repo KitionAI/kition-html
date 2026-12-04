@@ -19,6 +19,8 @@ const server = await createServer({ configFile: new URL('../vite.config.ts', imp
 await server.listen()
 const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+// The editor's autosave off: this test saves an edit with the save key, so the edit must wait for it.
+await page.addInitScript(() => window.localStorage.setItem('kit.html.autosave', 'off'))
 const kit = page.frameLocator('#kit')
 const source = kit.getByTestId('html-source')
 const errors = []
@@ -51,6 +53,11 @@ const press = async (id) => {
   await until(() => kit.getByTestId(id).isEnabled(), `${id} is enabled`)
   await kit.getByTestId(id).click()
 }
+/** Undo or Redo from the top bar's Edit menu: in Menus the frame has no Undo or Redo button (the kit frame redesign). */
+const fromEdit = async (command) => {
+  await kit.locator('.kui-frame-top [data-kit-ui-id="menu:Edit"]').first().click()
+  await press(`html-cmd-${command}`)
+}
 const fileVersion = () => page.evaluate((path) => window.devHost.files.get(path)?.version ?? 0, FILE)
 let failures = 0
 
@@ -81,9 +88,9 @@ try {
   console.log(`PASS ${which}: a draft compared and accepted keeps the person's edit (a)`)
 
   // (b) One Undo of the editor takes back the draft's edit only; Redo brings it back.
-  await press('html-undo')
+  await fromEdit('edit.undo')
   await until(shows(personal), 'Undo takes back the draft\'s edit, not the person\'s')
-  await press('html-redo')
+  await fromEdit('edit.redo')
   await until(shows(drafted), 'Redo brings the draft\'s edit back')
   console.log(`PASS ${which}: one Undo takes back the draft only, Redo brings it back (b)`)
 
@@ -111,7 +118,7 @@ try {
   await type(later)
   await page.evaluate((id) => window.devHost.restoreCheckpoint(id), checkpoint.id)
   await until(shows(meanwhile), 'the restore gives back the checkpoint\'s page')
-  await press('html-undo')
+  await fromEdit('edit.undo')
   await until(shows(later), 'one Undo takes the restore back')
   console.log(`PASS ${which}: a restored checkpoint is one step of the person's Undo (d)`)
   assert.deepEqual(errors, [], 'no page errors')

@@ -28,6 +28,8 @@ const origin = `http://127.0.0.1:${server.httpServer.address().port}`
 const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
 const page = await context.newPage()
+// The editor's autosave off: this test saves an edit with the save key, so the edit must wait for it.
+await page.addInitScript(() => window.localStorage.setItem('kit.html.autosave', 'off'))
 context.setDefaultTimeout(10000)
 const errors = []
 let failures = 0

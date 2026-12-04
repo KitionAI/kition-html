@@ -33,6 +33,19 @@ const PHRASES = {
   },
 }
 
+/**
+ * A diagnostic as the bar shows it: its code, then what it says. In Chinese the sentence is the
+ * kit's own (the engine writes English); a script's error text and a file's name stay as written.
+ */
+const ZH_DIAGNOSTICS: Record<string, (message: string) => string> = {
+  'html.resource-unavailable': (message) => `页面要加载 ${/`[^`]*`/.exec(message)?.[0] ?? '一个文件'}，但无法加载，所以它没有显示。`,
+  'html.javascript-error': (message) => `页面上的脚本出错：${message}`,
+  'html.unsupported-filter': () => '有元素用了预览不绘制的 CSS 滤镜，所以它显示为未加滤镜。',
+  'html.unsupported-backdrop-filter': () => '有元素用了预览不绘制的背景滤镜，所以它的背景显示为未加滤镜。',
+}
+const diagnosticText = (locale: string) => (item: { code: string; message: string }) =>
+  `${item.code}: ${locale.startsWith('zh') ? ZH_DIAGNOSTICS[item.code]?.(item.message) ?? item.message : item.message}`
+
 const pageScope = (command: string) => command === 'file.setSource' ? 'page' : null
 const sessionOptions = { agentLeaseScope: pageScope }
 
@@ -85,6 +98,7 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
   // File (KitCommon CM-S1: Properties…, from the engine's file.properties), then Edit.
   const { byId, host, t, phrase } = editor
   const tabs = useMemo(() => [fileTab({ byId, host, t }), ...catalogTabs(htmlMenus(t), { phrase })], [byId, host, t, phrase])
+  const shown = useMemo(() => diagnosticText(editor.host.init.locale), [editor.host])
   const readOnly = editor.host.readOnly || ui.state('command:file.setSource', ['Edit']).denied
 
   const visible = useRef('')
@@ -153,7 +167,7 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
     let current = true
     if (session.doc && !pending) {
       void session.doc.check().then((items) => {
-        if (current) setDiagnostics(items.map((item) => `${item.code}: ${item.message}`))
+        if (current) setDiagnostics(items.map(shown))
       }).catch((error: unknown) => { if (current) setDiagnostics([String(error)]) })
     }
     return () => { current = false }
@@ -169,7 +183,7 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
         if (!stopped && result && JSON.parse(result).changed) {
           await canvas.current?.retryRender()
           const items = await session.doc!.check()
-          if (!stopped) setDiagnostics(items.map((item) => `${item.code}: ${item.message}`))
+          if (!stopped) setDiagnostics(items.map(shown))
         }
       } catch (error) {
         if (!stopped) setDiagnostics([String(error)])
@@ -188,7 +202,7 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
       void session.run('preview.click', { x: point.x, y: point.y }, null, { refresh: 'repaint' })
         .then(async () => {
           const items = await session.doc?.check()
-          if (items) setDiagnostics(items.map((item) => `${item.code}: ${item.message}`))
+          if (items) setDiagnostics(items.map(shown))
         })
         .catch((error: unknown) => editor.report(editor.t('previewFailed'), error))
     } }),
@@ -215,7 +229,7 @@ function HtmlEditor({ session, typeSource, pendingSource }: { session: Session; 
   }
 
   return (
-    <EditorFrame tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} findOptions={findOptions} ownKeys={manifest.ui.keys}
+    <EditorFrame autosave={!readOnly} tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} findOptions={findOptions} ownKeys={manifest.ui.keys}
       propertiesOptions={{ factLabels: (key) => key === 'Bytes' ? phrase(key) : undefined }}
       status={<span data-testid="html-status">{editor.t('limits')}</span>}>
       <PageReplacement doc={session.doc} replace={(source, base) => typeSource('file.setSource', { source, base })} />

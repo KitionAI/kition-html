@@ -28,6 +28,9 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; font
    no field's focus ring, focused or not. */
 .html-source-panel textarea:read-only { caret-color: transparent; }
 .html-source-panel textarea:read-only:focus-visible { outline: none; }
+/* A click on the preview (or a focus() from code) puts the keyboard on the editor itself, not on a field:
+   no ring around the whole editor. */
+.kui-app:focus-visible { outline: none; }
 .html-diagnostics { max-height: 96px; overflow: auto; padding: 8px 12px; border-top: 1px solid var(--kit-border); font-size: var(--kui-font-size-sm); }
 @media (max-width: 640px) {
   .html-editor { flex-direction: column; }
