@@ -39,6 +39,8 @@ pub mod model;
 mod replica_tests;
 #[cfg(test)]
 mod size_tests;
+#[cfg(test)]
+mod stored_values_tests;
 
 use model::{HtmlModel, validate_source, write_source};
 

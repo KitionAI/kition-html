@@ -6,10 +6,34 @@
   "types": {
     "Page": {
       "fields": {
-        "source": { "kind": "text" }
+        "source": { "kind": "text", "description": "The whole HTML file, character for character (a byte order mark and CRLF line ends included); plain text, no marks." }
       }
     },
-    "CommentThread": { "fields": { "anchor": { "kind": "json" }, "resolved": { "kind": "boolean", "optional": true }, "comments": { "kind": "list", "of": "Comment" } }, "batchOps": { "*": { "direct": true } } },
-    "Comment": { "fields": { "author": { "kind": "string" }, "name": { "kind": "string", "optional": true }, "body": { "kind": "text" }, "created": { "kind": "string" } }, "batchOps": { "*": { "direct": true } } }
+    "CommentThread": {
+      "batchOps": { "*": { "direct": true } },
+      "fields": {
+        "anchor": {
+          "kind": "json",
+          "type": "kdm.CommentAnchor",
+          "description": "A point of the rendered page: always the page (`page`) and a point, in CSS pixels from the page's top-left corner, with an optional label.",
+          "members": {
+            "page": { "const": "page", "description": "The page's id; an HTML document has the one page `page`." },
+            "point.x": { "unit": "px", "description": "CSS pixels from the page's left edge." },
+            "point.y": { "unit": "px", "description": "CSS pixels from the page's top edge." }
+          }
+        },
+        "resolved": { "kind": "boolean", "optional": true },
+        "comments": { "kind": "list", "of": "Comment" }
+      }
+    },
+    "Comment": {
+      "batchOps": { "*": { "direct": true } },
+      "fields": {
+        "author": { "kind": "string" },
+        "name": { "kind": "string", "optional": true },
+        "body": { "kind": "text" },
+        "created": { "kind": "string" }
+      }
+    }
   }
 }
