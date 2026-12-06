@@ -5,7 +5,7 @@ use kition_html_engine::{RenderOptions, Rendered, Resources, SessionHandle, defa
 
 /// Adds a font file for every page (Kition platform E9): see [`kition_html_engine::add_font`].
 pub use kition_html_engine::add_font;
-use kition_kit::kdm::{ActorId, Origin, Schema};
+use kition_kit::kdm::{ActorId, Origin, Schema, asset};
 use kition_kit::session::{Damage, KitModel, KitSession, KitSessionDocument, MemoryBlobs, history_scope};
 use kition_kit::{KitCommand, KitDocument, raster};
 use serde_json::{Value, json};
@@ -118,14 +118,58 @@ impl HtmlDocument {
         {
             return Err(format!("resource paths must be under /assets/ or {PAGE_FOLDER}"));
         }
-        let total: usize = self.resources.iter().filter(|(key, _)| *key != &path).map(|(_, v)| v.len()).sum();
+        self.supply(path, bytes)
+    }
+
+    /// Keeps `bytes` for the preview under `key`, within the 64 MiB every supplied file shares,
+    /// and lays the page out again with them.
+    fn supply(&mut self, key: String, bytes: Vec<u8>) -> Result<(), String> {
+        let total: usize = self.resources.iter().filter(|(known, _)| *known != &key).map(|(_, v)| v.len()).sum();
         if total.saturating_add(bytes.len()) > 64 * 1024 * 1024 {
             return Err("resource bundle exceeds 64 MiB".into());
         }
-        self.resources.insert(path, bytes);
+        self.resources.insert(key, bytes);
         self.cache.replace(None);
         self.script.replace(None);
         Ok(())
+    }
+
+    /// Hands the preview the bytes of an asset the page names, `reference` (`kition-asset:<sha256>`,
+    /// `KitModel` M30), as the editor read them from the host's asset store (`asset.get`,
+    /// [`missing_assets`](Self::missing_assets)): not an edit, never saved. Refuses anything but an
+    /// asset reference, and bytes that do not hash to it, so a reference draws only its own bytes.
+    /// Answers whether the preview did not hold them yet.
+    pub fn set_asset(&mut self, reference: &str, bytes: Vec<u8>) -> Result<bool, String> {
+        let Some(hash) = asset::asset_hash_of(reference) else {
+            return Err(format!("invalid-params: `{reference}` is not an asset reference (kition-asset:<sha256>)"));
+        };
+        if asset::sha256_hex(&bytes) != hash {
+            return Err(format!("invalid-params: the bytes do not hash to `{reference}`"));
+        }
+        let key = asset::asset_ref(hash);
+        if self.resources.contains_key(&key) {
+            return Ok(false);
+        }
+        self.supply(key, bytes)?;
+        Ok(true)
+    }
+
+    /// The assets the preview asked for and does not hold: their references
+    /// (`kition-asset:<sha256>`), each once. A malformed reference (`kition-asset:` and
+    /// anything but 64 lower-case hexadecimal characters) names no asset and is not one of them;
+    /// like an asset the host does not hold, it stays reported missing.
+    pub fn missing_assets(&self) -> Vec<String> {
+        let messages = self.with_frame(|frame| frame.diagnostics.clone()).unwrap_or_default();
+        let mut found: Vec<String> = messages
+            .iter()
+            .filter_map(|message| message.split_once("resource-unavailable: ").map(|(_, url)| url))
+            .filter_map(|url| url.split_whitespace().next())
+            .filter(|url| asset::asset_hash_of(url).is_some() && !self.resources.contains_key(*url))
+            .map(str::to_owned)
+            .collect();
+        found.sort();
+        found.dedup();
+        found
     }
 
     /// The files of the page's folder the preview asked for and did not have: their paths under
@@ -739,6 +783,14 @@ mod web {
         #[wasm_bindgen(js_name=missingResources)]
         pub fn missing_resources(&self) -> Vec<String> {
             self.0.missing_resources()
+        }
+        #[wasm_bindgen(js_name=setAsset)]
+        pub fn set_asset(&mut self, reference: &str, bytes: Vec<u8>) -> Result<bool, JsError> {
+            self.0.set_asset(reference, bytes).map_err(|e| JsError::new(&e))
+        }
+        #[wasm_bindgen(js_name=missingAssets)]
+        pub fn missing_assets(&self) -> Vec<String> {
+            self.0.missing_assets()
         }
         #[wasm_bindgen(js_name=setViewport)]
         pub fn set_viewport(&mut self, width: u32, height: u32, dark: bool) -> Result<(), JsError> {

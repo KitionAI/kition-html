@@ -147,3 +147,21 @@ html_check {"path": "title.html"}
 Define the value or replace `missingTitle` with the text (`"Spring concert 2026"`) in the script,
 send the whole source with [`file.setSource`](/kits/html/commands/file.setSource/), and check again:
 `{"diagnostics": []}`.
+
+### Example 3: show a picture the host keeps
+
+A picture a person added in another Kition document (a note, a board) is kept by the host and
+named by the SHA-256 of its bytes, `kition-asset:<64 lower-case hexadecimal characters>`. Name it
+the same way in the page, in `src`, `href` or a CSS `url()`:
+
+```json
+html_run {"path": "poster.html", "steps": [{"command": "file.setSource", "params": {"source":
+  "…<img src=\"kition-asset:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\" alt=\"Poster\" width=\"120\"></body></html>\n"}}]}
+html_check {"path": "poster.html"}
+→ {"diagnostics": [{"code": "html.resource-unavailable", "severity": "error",
+    "message": "The page asks for `kition-asset:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08`, which the kit cannot load, so it is missing."}]}
+```
+
+The kit you run holds no asset, so it reports the reference; the person's editor draws the picture
+from the host's store. A picture that is a file of the workspace keeps its relative path
+(`images/poster.png`); never write a path or a web address as `kition-asset:`.

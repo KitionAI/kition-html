@@ -1,0 +1,15 @@
+format: 1
+id: html.editor.page-assets/named-by-hash
+feature: html.editor.page-assets
+intent: A page that names a picture the host keeps as kition-asset:<sha256> in an img src and a CSS url(), and a font in an @font-face src, draws them once the preview holds the asset's bytes, and the asset is no longer asked for or reported missing; before that it is asked for once and reported missing; a malformed reference (another hash length, upper case, a query, a fragment, a path, an authority, a prefix) is never drawn, even when the preview holds the asset, and is reported missing; the preview refuses bytes that do not hash to the reference; a picture beside the page by its relative path draws as before; the page's source is never changed.
+layer: gate
+dimension: security
+source: { kind: synthetic, from: "a one-colour picture the engine draws and the bundled Lora font", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: page_assets }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-05"
+timeout_s: 180

@@ -118,6 +118,15 @@ features:
     paths: [web/src/pageFiles.ts, web/src/App.tsx, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/tests/page_files.rs, web/tests/page-files.mjs]
     cases: [html.editor.page-files/beside-the-page]
     since: "2026-12-03"
+  - id: html.editor.page-assets
+    title: "The preview draws the bytes the host keeps that a page names as kition-asset:<sha256> (KitModel M30) in src, href, CSS url() and @font-face, read from the host's asset store and checked against their hash; an asset the host does not hold is reported missing like a file, a malformed reference is never resolved, and a relative path to a file beside the page works as before"
+    dimension: [function, security]
+    priority: P1
+    status: partial
+    paths: [crates/kition-html-engine/src/lib.rs, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/tests/page_assets.rs, web/src/pageFiles.ts, kit.json]
+    gap: "The kit edits HTML as text only: no paste, drop or command adds bytes, so it never calls asset.put. The headless kit holds no asset, so an agent's check reports every kition-asset: reference missing. The editor's hand-over (missingAssets, asset.get, setAsset) has no browser test yet."
+    cases: [html.editor.page-assets/named-by-hash]
+    since: "2026-12-05"
   - id: html.editor.viewer
     title: "A page opened read-only (a viewer's, as an embedded viewer or an attachment preview opens it) invites no editing: nothing pops up on opening; the HTML source is text to read, select and copy, with no caret and no focus ring, and typing, Enter, Backspace, Delete, Mod+X and Mod+V change nothing while Mod+C copies; there is no Edit menu (Replace HTML…, Undo, Redo, Replace…), the find bar finds but has no Replace row, and clicking the preview (the page's scripts react) writes nothing"
     dimension: [function]

@@ -1,7 +1,8 @@
 //! Browser-free HTML/CSS rasterization shared by native and wasm32 builds.
 //! The caller supplies every resource. This crate never reads files or the network: the page's
-//! resources come from [`Resources`] (`data:` URLs and `https://kit.invalid/...`), scripts fetch
-//! and import only through the same map, and an SVG image draws only pictures written into it
+//! resources come from [`Resources`] (`data:` URLs, `https://kit.invalid/...`, and the bytes the
+//! host keeps, `kition-asset:<sha256>`, see [`asset_key`]), scripts fetch and import only through
+//! the same map, and an SVG image draws only pictures written into it
 //! (`blitz_dom::util::take_unread_svg_images` lists the others, reported as unavailable).
 
 use anyrender::{PaintScene as _, render_to_buffer};
@@ -73,6 +74,24 @@ impl Rendered {
     }
 }
 
+/// The scheme of a reference to bytes the host keeps (`kition-asset:<sha256>`, `KitModel` M30).
+pub const ASSET_SCHEME: &str = "kition-asset";
+
+/// The key of [`Resources`] that holds the bytes a page names `url`, when `url` is a reference to
+/// bytes the host keeps: exactly `kition-asset:` and 64 lower-case hexadecimal characters, with
+/// no query or fragment. Anything else (another hash length, upper case, a path, `?`, `#`) names
+/// no asset and is never looked up; the other keys of [`Resources`] are paths, which start with
+/// `/`, so an asset's key is never one of them.
+pub fn asset_key(url: &url::Url) -> Option<&str> {
+    let hash = url.as_str().strip_prefix(ASSET_SCHEME)?.strip_prefix(':')?;
+    (hash.len() == 64 && hash.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))).then_some(url.as_str())
+}
+
+/// The bytes of the asset `url` names ([`asset_key`]), when the caller supplied them.
+fn asset_bytes(resources: &Resources, url: &url::Url) -> Option<Vec<u8>> {
+    asset_key(url).and_then(|key| resources.get(key)).cloned()
+}
+
 struct ResourceProvider {
     resources: Resources,
     requests: AtomicUsize,
@@ -87,6 +106,8 @@ impl NetProvider for ResourceProvider {
             data_url::DataUrl::process(&url).ok().and_then(|value| value.decode_to_vec().ok().map(|(bytes, _)| bytes))
         } else if request.url.scheme() == "https" && request.url.host_str() == Some("kit.invalid") {
             self.resources.get(request.url.path()).cloned()
+        } else if request.url.scheme() == ASSET_SCHEME {
+            asset_bytes(&self.resources, &request.url)
         } else {
             None
         };
@@ -489,6 +510,8 @@ impl ScriptFetcher for ScriptResources {
             && url.password().is_none()
         {
             self.0.resources.get(url.path()).cloned()
+        } else if url.scheme() == ASSET_SCHEME {
+            asset_bytes(&self.0.resources, url)
         } else {
             None
         };

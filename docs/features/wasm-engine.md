@@ -3,7 +3,8 @@
 The SDK uses `kition_kit::KitDocument` and `export_kit_document!`. The engine
 contract includes source replacement, undo/redo, exact box-mean downsampling,
 PNG snapshots, diagnostics, and saving that stays dirty until `markSaved()`.
-Fonts and other resource bytes are supplied explicitly through `setResource`.
+Fonts and other resource bytes are supplied explicitly through `setResource`, and the bytes of
+an asset the page names (`kition-asset:<sha256>`) through `setAsset`.
 The browser binding belongs in a Worker.
 
 ```sh

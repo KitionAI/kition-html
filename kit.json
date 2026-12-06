@@ -63,6 +63,19 @@
       "returns": "void",
       "description": "Supply host-read bytes under /assets/."
     },
+    "missingAssets": {
+      "params": [],
+      "returns": "string[]",
+      "description": "The asset references (kition-asset:<sha256>) the preview asked for and does not hold."
+    },
+    "setAsset": {
+      "params": [
+        "reference: string",
+        "bytes: Uint8Array"
+      ],
+      "returns": "boolean",
+      "description": "Gives the preview an asset's bytes read from the host's asset store; not an edit, never saved; refuses bytes that do not hash to the reference."
+    },
     "setViewport": {
       "params": [
         "width: u32",

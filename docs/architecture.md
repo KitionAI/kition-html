@@ -31,8 +31,35 @@ The engine contract is 2: the page is a KDM replica, schema `kit.html` v1 in
 The preview places the page's folder at `/cases/`: the engine answers the files of that folder it
 asked for and lacks (`missingResources`), and the editor reads each from the workspace (`host/read`,
 relative to the page's folder, never above it) and hands it back (`setResource`); the bytes live
-only in the open page's engine (`web/src/pageFiles.ts`). The headless executable reads no linked
-file.
+only in the open page's engine (`web/src/pageFiles.ts`). Assets the page names
+(`kition-asset:<sha256>`, below) go the same way: the engine answers the ones it lacks
+(`missingAssets`), the editor reads each from the host's asset store (`asset.get`) and hands it
+back (`setAsset`). The headless executable reads no linked file and no asset.
+
+## Stored values
+
+- The file is the page's HTML text (`.html`, `.htm`, UTF-8), as the person or the agent wrote it:
+  a text format, so `KitModel`'s container rules (M25 to M27) do not apply, and the kit writes no
+  JSON of its own into it.
+- The document is one `Page` object whose `source` text is the whole file (schema `kit.html` v1,
+  lower camelCase); the DOM, CSS boxes and their order all come from that text, so the replica has
+  no child objects.
+- Bytes the host keeps (a picture, a font, a stylesheet or a script added in another Kition
+  document or by an agent) are named by the bare URL `kition-asset:<sha256>` (`KitModel` M30) in
+  the page's own link syntax: `<img src="kition-asset:…">`, `href`, CSS `url(kition-asset:…)`,
+  an `@font-face` `src`. The page never holds such bytes. The renderer resolves such a URL only to
+  the bytes of that asset that the editor handed over, never to a path or the network: exactly
+  `kition-asset:` and 64 lower-case hexadecimal characters, no query or fragment, and `setAsset`
+  refuses bytes that do not hash to the reference. An asset the host does not hold is reported as
+  `html.resource-unavailable`, like a missing file; a malformed reference is never resolved. The
+  kit has no command or editor gesture that adds bytes (a page is edited as text only), so it
+  never calls `asset.put`.
+- Another file of the workspace stays an ordinary relative link of HTML (`pics/photo.png`,
+  `style.css`), read beside the page as above. The kit does not list `links` in `kit.json` nor
+  answer `linksOf()` or `link.retarget` (KitLinks LK1, LK2) yet, so a host's link index does not
+  hold a page's links.
+- Comment threads (the shared `CommentThread` and `Comment` types) live in the replica beside the
+  file, never in the HTML (Comments, below).
 
 ## Guides
 
