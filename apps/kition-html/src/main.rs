@@ -121,7 +121,7 @@ fn run() -> Result<(), String> {
             println!(
                 "{}",
                 serde_json::json!({
-                    "width":rendered.width, "height":rendered.height, "geometry":rendered.geometry,
+                    "pixelWidth":rendered.width, "pixelHeight":rendered.height, "geometry":rendered.geometry,
                     "engineRevision":kition_html_engine::ENGINE_REVISION, "diagnostics":rendered.diagnostics
                 })
             );

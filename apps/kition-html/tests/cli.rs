@@ -23,7 +23,7 @@ fn stdin_png_exports_preserve_existing_files() -> Result {
     let first = run(&args, b"<style>body{margin:0;background:red}</style>")?;
     assert!(first.status.success(), "{}", String::from_utf8_lossy(&first.stderr));
     let report: serde_json::Value = serde_json::from_slice(&first.stdout)?;
-    assert_eq!((report["width"].as_u64(), report["height"].as_u64()), (Some(8), Some(4)));
+    assert_eq!((report["pixelWidth"].as_u64(), report["pixelHeight"].as_u64()), (Some(8), Some(4)));
     let bytes = fs::read(&png)?;
     assert_eq!(&bytes[..8], b"\x89PNG\r\n\x1a\n");
     assert!(!run(&args, b"<style>body{background:blue}</style>")?.status.success());

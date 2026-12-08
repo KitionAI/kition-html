@@ -11,11 +11,10 @@ fn page() -> Result<HtmlDocument, String> {
     Ok(doc)
 }
 
-/// The text a find answer's `start` and `end` (UTF-16 code units) cover in `source`.
+/// The text a find answer's `start` and `end` (Unicode scalar values) cover in `source`.
 fn shown(source: &str, answer: &Value) -> String {
-    let units: Vec<u16> = source.encode_utf16().collect();
     let (start, end) = (answer["start"].as_u64().unwrap_or(0) as usize, answer["end"].as_u64().unwrap_or(0) as usize);
-    String::from_utf16_lossy(&units[start..end])
+    source.chars().skip(start).take(end.saturating_sub(start)).collect()
 }
 
 #[test]
@@ -34,10 +33,10 @@ fn find_goes_through_the_matches_and_wraps_around() -> Result<(), String> {
     assert_eq!(seen, [1, 2, 3, 4, 5, 1]);
     assert_eq!(doc.execute("edit.find", json!({ "text": "fair", "backward": true }))?["current"], 5);
     assert_eq!(doc.execute("edit.find", json!({ "text": "fair", "backward": true }))?["current"], 4);
-    // The emoji before the last match counts two UTF-16 units.
+    // The emoji before the last match counts one character.
     let last = doc.execute("edit.find", json!({ "text": "fair" }))?;
     assert_eq!((last["current"].as_u64(), shown(PAGE, &last).as_str()), (Some(5), "fair"));
-    assert_eq!(last["end"].as_u64(), PAGE.find(" fair</p>").map(|at| (PAGE[..at].encode_utf16().count() + 5) as u64));
+    assert_eq!(last["end"].as_u64(), PAGE.find(" fair</p>").map(|at| (PAGE[..at].chars().count() + 5) as u64));
     assert!(!doc.dirty());
     Ok(())
 }
@@ -90,7 +89,7 @@ fn inspect_and_properties_read_the_page() -> Result<(), String> {
     assert_eq!(properties["facts"][0], json!({ "label": "Title", "value": "Spring fair" }));
     assert_eq!(properties["facts"][3], json!({ "label": "Lines", "value": "4" }));
     let untitled = HtmlDocument::open("Plain.html", b"<p>No title</p>")?;
-    assert_eq!(untitled.execute_read("file.inspect")?["title"], Value::Null);
+    assert_eq!(untitled.execute_read("file.inspect")?.get("title"), None);
     Ok(())
 }
 
@@ -99,7 +98,7 @@ fn render_draws_the_viewport_within_max_size() -> Result<(), String> {
     let doc = page()?;
     for (params, size) in [(json!({}), (320, 200)), (json!({ "scale": 2 }), (640, 400)), (json!({ "maxSize": 160 }), (160, 100))] {
         let picture = doc.execute_read_with("file.render", params.clone())?;
-        assert_eq!((picture["width"].as_u64(), picture["height"].as_u64()), (Some(size.0), Some(size.1)), "{params}");
+        assert_eq!((picture["pixelWidth"].as_u64(), picture["pixelHeight"].as_u64()), (Some(size.0), Some(size.1)), "{params}");
         let png = base64::engine::general_purpose::STANDARD.decode(picture["png"].as_str().unwrap_or("")).map_err(|error| error.to_string())?;
         assert_eq!(&png[1..4], b"PNG");
     }

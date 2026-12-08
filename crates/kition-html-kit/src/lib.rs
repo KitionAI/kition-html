@@ -465,19 +465,19 @@ impl KitDocument for HtmlDocument {
                 "Click preview",
                 "Clicks the rendered page at `x`, `y` (CSS pixels from the page's top-left) so its scripts react, without changing the saved source; answers whether the rendered page changed.",
                 true,
-                Some("{\"x\":number,\"y\":number}"),
+                Some("{ x: number, y: number }"),
             ),
             (
                 "preview.advance",
                 "Advance preview time",
-                "Runs the page's timers and animations forward by `millis` milliseconds (a whole number), without changing the saved source; answers whether the rendered page changed.",
+                "Runs the page's timers and animations forward by `duration` (a whole number of milliseconds, at most 1000), without changing the saved source; answers whether the rendered page changed.",
                 true,
-                Some("{\"millis\":int}"),
+                Some("{ duration: int }"),
             ),
             (
                 "edit.find",
                 "Find",
-                "Finds `text` in the page's HTML source: the next match after the one shown (the previous with `backward`), wrapping around; `matchCase` and `wholeWord` as in a find bar. Answers `count` (the matches), `current` (the one shown, from 1; 0 for none) and its `start` and `end` in the source, in UTF-16 code units. Changes nothing.",
+                "Finds `text` in the page's HTML source: the next match after the one shown (the previous with `backward`), wrapping around; `matchCase` and `wholeWord` as in a find bar. Answers `count` (the matches), `current` (the one shown, from 1; 0 for none) and its `start` and `end` in the source, in Unicode scalar values (characters). Changes nothing.",
                 true,
                 Some("{ text: string, matchCase?: boolean, wholeWord?: boolean, backward?: boolean }"),
             ),
@@ -491,14 +491,14 @@ impl KitDocument for HtmlDocument {
             (
                 "file.inspect",
                 "Inspect",
-                "Reads the whole page: its HTML source, its title (the text of its first `<title>`, or null), and its size in bytes, characters and lines. Changes nothing.",
+                "Reads the whole page: its HTML source, its title (the text of its first `<title>`, left out when it has none), and its size in bytes, characters and lines. Changes nothing.",
                 true,
                 None,
             ),
             (
                 "file.render",
                 "Preview the page",
-                "Draws the page in its viewport as a PNG for looking at it, with its scripts as they ran: `scale` device pixels per CSS pixel (1 by default, at most 2), smaller when `maxSize` (the longer side in pixels, 16 to 4096) asks for it. Answers `png` (base64), `width`, `height` and `scale`. Changes nothing.",
+                "Draws the page in its viewport as a PNG for looking at it, with its scripts as they ran: `scale` device pixels per CSS pixel (1 by default, at most 2), smaller when `maxSize` (the longer side in pixels, 16 to 4096) asks for it. Answers `png` (base64), `pixelWidth`, `pixelHeight` (the picture's size in its own pixels) and `scale`. Changes nothing.",
                 true,
                 Some("{ scale?: number, maxSize?: int }"),
             ),
@@ -538,6 +538,7 @@ impl KitDocument for HtmlDocument {
                 // `source` is published required, so the editor asks for it (Edit › Replace HTML…)
                 // instead of running the command without it.
                 notation_required: id == "file.setSource",
+                schema: parameter_schema(id),
                 ..Default::default()
             }
             .with_kit_schema()
@@ -573,14 +574,34 @@ impl KitDocument for HtmlDocument {
     }
 }
 
+/// The parameters of the commands whose numbers have a unit: a point of the page in CSS pixels,
+/// a time in whole milliseconds. The others are read from their notation.
+fn parameter_schema(id: &str) -> Option<Value> {
+    match id {
+        "preview.click" => Some(json!({ "type": "object", "additionalProperties": false, "properties": {
+            "x": { "type": "number", "required": true, "unit": "px", "description": "CSS pixels from the page's left edge" },
+            "y": { "type": "number", "required": true, "unit": "px", "description": "CSS pixels from the page's top edge" },
+        } })),
+        "preview.advance" => Some(json!({ "type": "object", "additionalProperties": false, "properties": {
+            "duration": { "type": "integer", "required": true, "unit": "ms", "minimum": 0, "maximum": 1000, "description": "How far to run the page's clock" },
+        } })),
+        _ => None,
+    }
+}
+
+/// A parameter's value as an error names it: its JSON, or `missing`.
+fn shown(value: Option<&Value>) -> String {
+    value.map_or_else(|| "missing".to_owned(), Value::to_string)
+}
+
 /// What a command that reads answers, for an agent (the commands that edit answer `changed`, or
 /// the history's `done`).
 fn output_schema(id: &str) -> Option<Value> {
     let found = json!({
         "count": { "type": "integer", "required": true, "description": "How many matches the source has" },
         "current": { "type": "integer", "required": true, "description": "The match shown, from 1; 0 for none" },
-        "start": { "type": "integer", "description": "Where the match shown starts in the source, in UTF-16 code units" },
-        "end": { "type": "integer", "description": "Where the match shown ends in the source, in UTF-16 code units" },
+        "start": { "type": "integer", "description": "Where the match shown starts in the source, in Unicode scalar values" },
+        "end": { "type": "integer", "description": "Where the match shown ends in the source, in Unicode scalar values" },
     });
     match id {
         "preview.click" | "preview.advance" => Some(
@@ -590,12 +611,12 @@ fn output_schema(id: &str) -> Option<Value> {
         "file.render" => Some(json!({ "type": "object", "additionalProperties": false, "properties": {
             "png": { "type": "string", "required": true, "description": "The picture, base64" },
             "mimeType": { "type": "string", "required": true },
-            "width": { "type": "integer", "required": true },
-            "height": { "type": "integer", "required": true },
+            "pixelWidth": { "type": "integer", "required": true, "unit": "px", "description": "The picture's width in its own pixels" },
+            "pixelHeight": { "type": "integer", "required": true, "unit": "px", "description": "The picture's height in its own pixels" },
             "scale": { "type": "number", "required": true, "description": "Pixels per CSS pixel, after maxSize" },
         } })),
         "file.inspect" => Some(json!({ "type": "object", "additionalProperties": false, "properties": {
-            "title": { "type": "json", "required": true, "description": "The text of the page's first <title>, or null" },
+            "title": { "type": "string", "description": "The text of the page's first <title>; left out when the page has none" },
             "bytes": { "type": "integer", "required": true },
             "characters": { "type": "integer", "required": true },
             "lines": { "type": "integer", "required": true },
@@ -629,11 +650,17 @@ impl KitSessionDocument for HtmlDocument {
         match command {
             "preview.advance" | "preview.click" => {
                 let changed = if command == "preview.advance" {
-                    let millis = params.get("millis").and_then(Value::as_u64).ok_or("millis must be a nonnegative integer")?;
-                    self.with_session(|session| session.advance(millis))?
+                    let duration = params.get("duration").and_then(Value::as_u64).filter(|duration| *duration <= 1000).ok_or_else(|| {
+                        format!("preview.advance: `duration` is {}: a whole number of milliseconds, 0 to 1000", shown(params.get("duration")))
+                    })?;
+                    self.with_session(|session| session.advance(duration))?
                 } else {
-                    let x = params.get("x").and_then(Value::as_f64).ok_or("x must be a number")?;
-                    let y = params.get("y").and_then(Value::as_f64).ok_or("y must be a number")?;
+                    let coordinate = |name: &str| {
+                        params.get(name).and_then(Value::as_f64).filter(|value| value.is_finite()).ok_or_else(|| {
+                            format!("preview.click: `{name}` is {}: a number of CSS pixels from the page's top-left corner", shown(params.get(name)))
+                        })
+                    };
+                    let (x, y) = (coordinate("x")?, coordinate("y")?);
                     self.with_session(|session| session.click(x as f32, y as f32))?
                 };
                 if changed {

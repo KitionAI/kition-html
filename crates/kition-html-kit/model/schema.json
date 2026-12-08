@@ -32,7 +32,7 @@
         "author": { "kind": "string" },
         "name": { "kind": "string", "optional": true },
         "body": { "kind": "text" },
-        "created": { "kind": "string" }
+        "created": { "kind": "string", "optional": true, "description": "When it was written, ISO 8601 UTC; left out when not known." }
       }
     }
   }

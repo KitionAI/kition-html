@@ -138,9 +138,15 @@ pub fn list(replica: &Replica, params: &Value) -> Result<Value> {
                 .comments
                 .iter()
                 .map(|comment| {
-                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body, "created": comment.created });
-                    if let (Some(name), Some(fields)) = (&comment.name, out.as_object_mut()) {
-                        fields.insert("name".into(), json!(name));
+                    let mut out = json!({ "id": comment.id.as_str(), "author": comment.author, "body": comment.body });
+                    if let Some(fields) = out.as_object_mut() {
+                        if let Some(name) = &comment.name {
+                            fields.insert("name".into(), json!(name));
+                        }
+                        // A comment whose time is not known has no `created` (left out, not null).
+                        if let Some(created) = &comment.created {
+                            fields.insert("created".into(), json!(created));
+                        }
                     }
                     out
                 })
@@ -211,16 +217,16 @@ fn new_comment(params: &Value, caller: &Caller<'_>) -> Result<NewComment> {
         Some(name) if !name.trim().is_empty() => Some(name.to_owned()),
         _ => None,
     };
-    let created = text(params, "created")?.unwrap_or(caller.now).to_owned();
+    let created = Some(text(params, "created")?.unwrap_or(caller.now).to_owned());
     Ok(NewComment { author, name, body, created })
 }
 
 /// A coordinate of a point: a finite number within [`MAX_POINT`] of the page's corner.
 fn coordinate(value: Option<&Value>, name: &str) -> Result<f64> {
-    value
-        .and_then(Value::as_f64)
-        .filter(|number| number.is_finite() && number.abs() <= MAX_POINT)
-        .ok_or_else(|| invalid(format!("`anchor.point.{name}` must be a number of CSS pixels within {MAX_POINT} of the page's corner")))
+    value.and_then(Value::as_f64).filter(|number| number.is_finite() && number.abs() <= MAX_POINT).ok_or_else(|| {
+        let got = value.map_or_else(|| "missing".to_owned(), Value::to_string);
+        invalid(format!("`anchor.point.{name}` is {got}: a number of CSS pixels within {MAX_POINT} of the page's corner"))
+    })
 }
 
 /// An HTML anchor (see the module): the page, a point on it, and a label.
@@ -240,9 +246,16 @@ pub fn anchor(value: Option<&Value>) -> Result<CommentAnchor> {
         Some(_) => return Err(invalid("`anchor.page` must be the page's id, `page`")),
     }
     let point = match fields.get("point") {
-        Some(Value::Object(point)) => AnchorPoint { x: coordinate(point.get("x"), "x")?, y: coordinate(point.get("y"), "y")? },
-        Some(Value::Array(pair)) if pair.len() == 2 => AnchorPoint { x: coordinate(pair.first(), "x")?, y: coordinate(pair.get(1), "y")? },
-        _ => return Err(invalid("`anchor.point` must be { x, y } (or [x, y]) in CSS pixels from the page's top-left corner")),
+        Some(Value::Object(point)) => {
+            if let Some(key) = point.keys().find(|key| !matches!(key.as_str(), "x" | "y")) {
+                return Err(invalid(format!("`anchor.point.{key}` is not part of a point; write {{ x, y }}")));
+            }
+            AnchorPoint { x: coordinate(point.get("x"), "x")?, y: coordinate(point.get("y"), "y")? }
+        }
+        other => {
+            let got = other.map_or_else(|| "missing".to_owned(), Value::to_string);
+            return Err(invalid(format!("`anchor.point` is {got}: write {{ x, y }} in CSS pixels from the page's top-left corner")));
+        }
     };
     let label = match fields.get("label") {
         None | Some(Value::Null) => None,
@@ -275,8 +288,8 @@ fn anchor_schema() -> Value {
         "properties": {
             "page": string("The page: `page`, the one page of an HTML document (the default)"),
             "point": required(json!({ "type": "object", "additionalProperties": false, "description": "CSS pixels from the page's top-left corner, as preview.click takes them", "properties": {
-                "x": required(json!({ "type": "number" })),
-                "y": required(json!({ "type": "number" })),
+                "x": required(json!({ "type": "number", "unit": "px" })),
+                "y": required(json!({ "type": "number", "unit": "px" })),
             } })),
             "label": string("A short name of the place, shown with the thread"),
         },
@@ -383,7 +396,7 @@ fn output_schema(id: &str) -> Option<Value> {
         "author": { "type": "string", "required": true, "description": "The principal who wrote it" },
         "name": { "type": "string", "description": "Their display name then" },
         "body": { "type": "string", "required": true },
-        "created": { "type": "string", "required": true, "description": "ISO 8601 UTC" },
+        "created": { "type": "string", "description": "When it was written, ISO 8601 UTC; left out when not known" },
     } });
     match id {
         "comment.list" => Some(json!({ "type": "object", "additionalProperties": false, "properties": {

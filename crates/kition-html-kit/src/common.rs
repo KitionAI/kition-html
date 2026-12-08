@@ -2,7 +2,7 @@
 //! whole file), `file.render` (a picture of the page for an agent), `file.properties` (the file's
 //! facts; a page has no metadata to change), and `edit.find` and `edit.replace` over the page's
 //! HTML source. Find answers `{ count, current }` (section 3.1) and, for the match it shows, where it
-//! is in the source: `start` and `end` in UTF-16 code units, as a text field counts them.
+//! is in the source: `start` and `end` in Unicode scalar values (characters).
 use base64::Engine as _;
 use kition_html_engine::Rendered;
 use kition_kit::raster;
@@ -102,12 +102,12 @@ pub(crate) fn choose(found: &[(usize, usize)], from: usize, again: bool, backwar
 }
 
 /// `{ count, current }` (current from 1, 0 for none) and the shown match's `start` and `end` in
-/// UTF-16 code units.
+/// Unicode scalar values.
 pub(crate) fn answer(source: &str, found: &[(usize, usize)], shown: Option<usize>) -> Value {
     let mut answer = json!({ "count": found.len(), "current": shown.map_or(0, |index| index + 1) });
     if let (Some(index), Some(object)) = (shown, answer.as_object_mut()) {
         let (start, end) = found[index];
-        let units = |byte: usize| source[..byte].encode_utf16().count();
+        let units = |byte: usize| source[..byte].chars().count();
         object.insert("start".into(), json!(units(start)));
         object.insert("end".into(), json!(units(end)));
     }
@@ -125,15 +125,19 @@ pub(crate) fn title(source: &str) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
-/// `file.inspect`: the whole file, which is its source, with its title and size.
+/// `file.inspect`: the whole file, which is its source, with its title (left out when the page
+/// has none) and size.
 pub(crate) fn inspect(source: &str) -> Value {
-    json!({
-        "title": title(source),
+    let mut inspected = json!({
         "bytes": source.len(),
         "characters": source.chars().count(),
         "lines": lines(source),
         "source": source,
-    })
+    });
+    if let (Some(title), Some(fields)) = (title(source), inspected.as_object_mut()) {
+        fields.insert("title".into(), json!(title));
+    }
+    inspected
 }
 
 fn lines(source: &str) -> usize {
@@ -179,13 +183,13 @@ pub(crate) fn render_scale(params: &Value, width: u32, height: u32) -> Result<f6
     Ok(scale)
 }
 
-/// The `file.render` answer for a picture: `{ png, mimeType, width, height, scale }`.
+/// The `file.render` answer for a picture: `{ png, mimeType, pixelWidth, pixelHeight, scale }`.
 pub(crate) fn picture(frame: &Rendered, scale: f64) -> Result<Value, String> {
     Ok(json!({
         "png": base64::engine::general_purpose::STANDARD.encode(frame.png()?),
         "mimeType": "image/png",
-        "width": frame.width,
-        "height": frame.height,
+        "pixelWidth": frame.width,
+        "pixelHeight": frame.height,
         "scale": scale,
     }))
 }

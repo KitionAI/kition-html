@@ -47,7 +47,7 @@ holds the bytes. Another file of the workspace is an ordinary relative link (`pi
 The page has no stored length, angle, ratio or time but one: a comment anchor's `point` is in CSS
 pixels from the page's top-left corner (the unit the page is laid out in, 1 pixel being 0.75
 points), at most 1,000,000 pixels from the corner. A comment's `created` is an ISO 8601 UTC string
-(the kit writes it to the second: `2026-12-06T10:00:00Z`).
+(the kit writes it to the second: `2026-12-06T10:00:00Z`), left out when the time is not known.
 
 ## Kept members
 

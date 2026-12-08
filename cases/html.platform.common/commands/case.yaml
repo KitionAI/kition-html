@@ -5,7 +5,7 @@ intent: >-
   The common commands of KitCommon 1.0 on a page (section 3, CM-S7, CM-S10): edit.find goes
   through the matches of the source in order and wraps around, backward too, honours matchCase and
   wholeWord, keeps the match it is on while the query grows, and answers count, current and the
-  match's place in UTF-16 units without changing the page; edit.replace replaces the match shown
+  match's place in Unicode scalar values (characters) without changing the page; edit.replace replaces the match shown
   (or every match with all) as one undo step; file.inspect and file.properties read the page's
   title and size, with no metadata; file.render draws the viewport as a PNG at a scale up to 2
   within maxSize.

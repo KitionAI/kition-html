@@ -211,8 +211,8 @@ fn act(root: &Path) -> Result<Vec<String>> {
     let op = json!({ "op": "command", "id": "file.setSource", "params": { "source": again } });
     let batch = json!({ "documentId": id, "ops": [op] });
     let _ = kit.model("model.batch", batch);
-    for millis in [16, 500, 1000] {
-        let step = params(json!({ "millis": millis }));
+    for duration in [16, 500, 1000] {
+        let step = params(json!({ "duration": duration }));
         let _ = kit.execute(&id, "preview.advance", step, Origin::Agent);
     }
     let shot = kit

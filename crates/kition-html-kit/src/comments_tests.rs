@@ -42,7 +42,7 @@ fn a_thread_sits_at_a_point_of_the_page_beside_the_source() -> Result<(), String
 #[test]
 fn replies_resolve_move_and_delete_are_each_one_undo_step() -> Result<(), String> {
     let mut doc = HtmlDocument::open("page.html", PAGE.as_bytes())?;
-    let thread = doc.execute("comment.add", json!({ "anchor": { "page": "page", "point": [10, 10] }, "body": "One" }))?["thread"].clone();
+    let thread = doc.execute("comment.add", json!({ "anchor": { "page": "page", "point": { "x": 10, "y": 10 } }, "body": "One" }))?["thread"].clone();
     let reply = doc.execute("comment.reply", json!({ "id": thread, "body": "Two" }))?["comment"].clone();
     assert_eq!(threads(&mut doc)?[0]["comments"].as_array().map(Vec::len), Some(2));
     doc.execute("comment.edit", json!({ "id": thread, "comment": reply, "body": "Two, edited" }))?;
@@ -86,11 +86,24 @@ fn an_anchor_is_a_point_of_the_one_page() -> Result<(), String> {
         json!({ "page": "page" }),
         json!({ "point": { "x": "a", "y": 1 } }),
         json!({ "ids": ["page"], "point": { "x": 1, "y": 1 } }),
+        json!({ "point": [1, 1] }),
+        json!({ "point": { "x": 1, "y": 1, "z": 0 } }),
     ] {
         assert!(doc.execute("comment.add", json!({ "anchor": anchor, "body": "x" })).is_err(), "{anchor} is refused");
     }
     assert!(doc.execute("comment.add", json!({ "anchor": { "point": { "x": 1, "y": 1 } }, "body": "  " })).is_err(), "a blank comment is refused");
     assert!(threads(&mut doc)?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn an_anchor_read_and_written_back_changes_nothing() -> Result<(), String> {
+    let mut doc = HtmlDocument::open("page.html", PAGE.as_bytes())?;
+    let added = doc.execute("comment.add", json!({ "anchor": { "point": { "x": 40.5, "y": 24 }, "label": "Heading" }, "body": "Here" }))?;
+    let before = threads(&mut doc)?;
+    let anchor = before[0]["anchor"].clone();
+    doc.execute("comment.move", json!({ "id": added["thread"], "anchor": anchor }))?;
+    assert_eq!(threads(&mut doc)?, before, "the anchor comment.list gives, written back by comment.move, changes nothing");
     Ok(())
 }
 

@@ -41,7 +41,10 @@ fn every_stored_value() -> Result<HtmlDocument, String> {
     let reply = doc.execute("comment.reply", json!({ "id": added["thread"], "body": "Yes", "name": "Ada" }))?;
     doc.execute("comment.edit", json!({ "id": added["thread"], "comment": reply["comment"], "body": "Yes, 32 px" }))?;
     doc.execute("comment.resolve", json!({ "id": added["thread"] }))?;
-    doc.execute("comment.move", json!({ "id": added["thread"], "anchor": { "page": "page", "point": [12, 300.25], "label": "Poster" } }))?;
+    doc.execute(
+        "comment.move",
+        json!({ "id": added["thread"], "anchor": { "page": "page", "point": { "x": 12, "y": 300.25 }, "label": "Poster" } }),
+    )?;
     doc.execute_as("comment.add", json!({ "anchor": { "point": { "x": 0, "y": 0 } }, "body": "From the agent" }), &Origin::agent("agent:helper"))?;
     Ok(doc)
 }

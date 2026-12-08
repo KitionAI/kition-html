@@ -6,7 +6,7 @@ import {
 } from '@kition/sdk/editor'
 import manifest from '../../kit.json'
 import { SourceBox, type SourceMatch } from './SourceBox'
-import { displayed, inputSource, updateField } from './sourceText'
+import { displayed, inputSource, updateField, utf16Offset } from './sourceText'
 import { PageReplacement } from './PageReplacement'
 import { SourcePresence } from './SourcePresence'
 import { EDIT_TAB, htmlMenus } from './menus'
@@ -212,8 +212,10 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
   const findOptions = useMemo<FindOptionsOfKit>(() => ({
     onMatch: (match) => {
       const { start, end } = match ?? {}
-      setFound(session.doc && typeof start === 'number' && typeof end === 'number'
-        ? { start, end, source: describe(session.doc.info).source } : null)
+      const source = session.doc ? describe(session.doc.info).source : null
+      // The engine counts characters (Unicode scalar values); the source box counts UTF-16 units.
+      setFound(source !== null && typeof start === 'number' && typeof end === 'number'
+        ? { start: utf16Offset(source, start), end: utf16Offset(source, end), source } : null)
     },
     // Mod+F puts the source's selected text in the find field.
     selectionText: () => {
@@ -252,7 +254,7 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
     let timer: ReturnType<typeof setTimeout>
     const tick = async () => {
       try {
-        const result = await session.run('preview.advance', { millis: 100 }, null, { refresh: 'none' })
+        const result = await session.run('preview.advance', { duration: 100 }, null, { refresh: 'none' })
         if (!stopped && result && JSON.parse(result).changed) {
           await canvas.current?.retryRender()
           const items = await session.doc!.check()

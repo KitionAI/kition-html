@@ -3,6 +3,13 @@ import { diffChars } from 'diff'
 
 export const displayed = (raw: string) => raw.replace(/\r\n?/g, '\n')
 
+/** The UTF-16 offset of a position the engine counts in Unicode scalar values (characters). */
+export function utf16Offset(text: string, characters: number) {
+  let at = 0
+  for (let i = 0; i < characters && at < text.length; i++) at += text.codePointAt(at)! > 0xffff ? 2 : 1
+  return at
+}
+
 export function fileOffset(raw: string, offset: number) {
   let at = 0
   for (let i = 0; i < offset && at < raw.length; i++, at++) {
