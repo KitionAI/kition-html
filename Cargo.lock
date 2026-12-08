@@ -1740,7 +1740,7 @@ dependencies = [
 [[package]]
 name = "kition-headless"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "kition-kit",
  "kition-kit-host",
@@ -1806,7 +1806,7 @@ dependencies = [
 [[package]]
 name = "kition-kdm"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "serde",
  "serde_json",
@@ -1818,7 +1818,7 @@ dependencies = [
 [[package]]
 name = "kition-kit"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "js-sys",
  "kition-kdm",
@@ -1832,7 +1832,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-host"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "hex",
  "kition-kit-process-protocol",
@@ -1849,7 +1849,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-process-protocol"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "serde",
  "serde_json",
@@ -1860,7 +1860,7 @@ dependencies = [
 [[package]]
 name = "kition-kit-server"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "kition-kdm",
  "kition-kit-process-protocol",
@@ -1873,7 +1873,7 @@ dependencies = [
 [[package]]
 name = "kition-kits"
 version = "0.1.0"
-source = "git+https://github.com/KitionAI/kition-sdk?rev=108e3509e1566a0ea48cb5518701f72d399af4bc#108e3509e1566a0ea48cb5518701f72d399af4bc"
+source = "git+https://github.com/KitionAI/kition-sdk?rev=6a8f19cee51da22a9e0c124523ce1367ca6b2262#6a8f19cee51da22a9e0c124523ce1367ca6b2262"
 dependencies = [
  "base64 0.22.1",
  "hex",
@@ -1884,6 +1884,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "thiserror",
  "tokio",
  "tracing",
@@ -1930,6 +1931,12 @@ name = "linebender_resource_handle"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4a5ff6bcca6c4867b1c4fd4ef63e4db7436ef363e0ad7531d1558856bae64f4"
+
+[[package]]
+name = "linux-raw-sys"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "litemap"
@@ -2636,6 +2643,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustix"
+version = "1.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+dependencies = [
+ "bitflags 2.13.2",
+ "errno",
+ "libc",
+ "linux-raw-sys",
+ "windows-sys",
+]
+
+[[package]]
 name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3165,6 +3185,19 @@ name = "tap"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "55937e1799185b12863d447f42597ed69d9928686b8d88a1df17376a097d8369"
+
+[[package]]
+name = "tempfile"
+version = "3.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+dependencies = [
+ "fastrand",
+ "getrandom 0.3.4",
+ "once_cell",
+ "rustix",
+ "windows-sys",
+]
 
 [[package]]
 name = "temporal_rs"

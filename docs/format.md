@@ -85,7 +85,7 @@ Generated from the kit's `model/schema.json` (`kit.html`, schema version 1). The
 | --- | --- | --- | --- |
 | `author` | string |  |  |
 | `body` | text | plain text |  |
-| `created` | string |  |  |
+| `created` | string |  | optional, When it was written, ISO 8601 UTC; left out when not known. |
 | `name` | string |  | optional |
 
 ### `CommentThread`
