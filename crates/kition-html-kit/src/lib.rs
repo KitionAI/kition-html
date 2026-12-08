@@ -578,13 +578,13 @@ impl KitDocument for HtmlDocument {
 /// a time in whole milliseconds. The others are read from their notation.
 fn parameter_schema(id: &str) -> Option<Value> {
     match id {
-        "preview.click" => Some(json!({ "type": "object", "additionalProperties": false, "properties": {
+        "preview.click" => Some(json!({
             "x": { "type": "number", "required": true, "unit": "px", "description": "CSS pixels from the page's left edge" },
             "y": { "type": "number", "required": true, "unit": "px", "description": "CSS pixels from the page's top edge" },
-        } })),
-        "preview.advance" => Some(json!({ "type": "object", "additionalProperties": false, "properties": {
+        })),
+        "preview.advance" => Some(json!({
             "duration": { "type": "integer", "required": true, "unit": "ms", "minimum": 0, "maximum": 1000, "description": "How far to run the page's clock" },
-        } })),
+        })),
         _ => None,
     }
 }
