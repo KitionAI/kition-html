@@ -4,6 +4,8 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- Version 0.2.0: Kition's vocabulary unification is an incompatible change, so every Kition
+  package moves from 0.1.x to 0.2.0 together. Protocol and format versions stay 1.
 - The editor saves a page a moment after each change.
 - Comment threads at points of the rendered page: the comments panel, pins over the preview, and
   `comment.*` commands for agents; comments are kept with the page's history, never in the file.

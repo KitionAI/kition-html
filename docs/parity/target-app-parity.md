@@ -8,7 +8,7 @@ kit has with what a page can use in Chrome.
 
 ## Catalogue
 
-[features.yaml](../../features.yaml) has fourteen features for version 0.1.0 (`kit.json`). Twelve
+[features.yaml](../../features.yaml) has fourteen features for version 0.2.0 (`kit.json`). Twelve
 are `has`: the four agent features (observe, act, recover, P0; converse, P1), the page as a KDM
 replica, the page's history kept with the host, editing the page's HTML with undo, save and reopen
 (P0), scrolling the preview, the display modes, the document id a host reads, the faces text draws
