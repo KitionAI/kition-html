@@ -16,6 +16,20 @@ use std::sync::Arc;
 /// `height`), which the editor sets, not the page. kition-headless leaves it out of what an agent
 /// reads (its volatile keys), and `kit.json` declares the same list as `engine.editorState`.
 pub const EDITOR_STATE: &[&str] = &["width", "height"];
+/// The viewport, in CSS pixels, an agent's preview lays every page out in: a page has no size of
+/// its own, and a host without an editor ([`agent_viewport_only`]) sets none.
+pub const AGENT_VIEWPORT: (u32, u32) = (640, 480);
+/// The size kition-headless asks a new page for when its host names none (its `DEFAULT_SIZE`).
+const HOST_DEFAULT_SIZE: (u32, u32) = (1920, 1080);
+static AGENT_VIEWPORT_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Makes every new page of this process lay out in [`AGENT_VIEWPORT`] and refuse another size: the
+/// headless executable calls it, since an agent can neither read nor keep a viewport (it is the
+/// editor's view, not the page), so `html_create {size}` would set what nothing reads back.
+pub fn agent_viewport_only() {
+    AGENT_VIEWPORT_ONLY.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Where the preview places the page's folder (`kition_html_engine`'s base URL is
 /// `https://kit.invalid/cases/document.html`): a file the page links relative to itself, in its
 /// folder or below, is asked for under it.
@@ -381,6 +395,17 @@ impl KitDocument for HtmlDocument {
         Ok(Self::from_session(KitSession::<HtmlModel>::import(name, bytes, Box::new(MemoryBlobs::default()), ActorId::random())?))
     }
     fn create(_name: &str, width: u32, height: u32) -> Result<Self, String> {
+        let (width, height) = if AGENT_VIEWPORT_ONLY.load(std::sync::atomic::Ordering::Relaxed) {
+            if ![AGENT_VIEWPORT, HOST_DEFAULT_SIZE].contains(&(width, height)) {
+                return Err(format!(
+                    "invalid-params: `size` is {width} x {height}: a page has no size, and your preview is always {} x {} CSS pixels; leave `size` out",
+                    AGENT_VIEWPORT.0, AGENT_VIEWPORT.1
+                ));
+            }
+            AGENT_VIEWPORT
+        } else {
+            (width, height)
+        };
         let replica = model::create_replica(NEW_PAGE, ActorId::random(), &Origin::system("create"))?;
         let mut doc = Self::from_session(KitSession::from_replica(replica, Box::new(MemoryBlobs::default()))?);
         doc.set_viewport(width, height, false)?;

@@ -152,8 +152,11 @@ fn run() -> Result<(), String> {
 /// The kit served headless (`--kition-kit`), as `kit.json` declares it, with the object model and
 /// the replica methods over the engine's change exchange, and the identity a file carries
 /// (`file.identity`, `file.fork`): a saved page is its HTML source alone, with no replica
-/// in it, so a file carries no identity and its fork is the same bytes.
+/// in it, so a file carries no identity and its fork is the same bytes. Every page lays out in
+/// the agent's viewport ([`kition_html_kit::AGENT_VIEWPORT`]).
 fn headless() -> ExitCode {
+    // An agent's preview is always the same size: a new page takes no other.
+    kition_html_kit::agent_viewport_only();
     let kit = match kition_headless::KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_html_kit::EDITOR_STATE) {
         Ok(kit) => kit,
         Err(error) => {
