@@ -456,7 +456,7 @@ impl KitDocument for HtmlDocument {
             (
                 "file.setSource",
                 "Replace HTML",
-                "Replaces the whole page with `source` (an HTML document, at most 8 MiB) as one undo step; answers `changed: false` when the source is already the same. The only way to edit the page.",
+                "Replaces the whole page with `source` (an HTML document, at most 8 MiB) as one undo step; answers `changed: false` when the source is already the same. The one way an agent writes the page: send the whole source `html_inspect` read (`details.source`), changed where asked.",
                 true,
                 Some("{source: string, base?: string}"),
             ),
@@ -512,14 +512,14 @@ impl KitDocument for HtmlDocument {
             (
                 "edit.undo",
                 "Undo",
-                "Takes back the caller's last `file.setSource` (the person's or, with `scope: \"agent\"`, the agent's) without touching the other's edits.",
+                "Takes back the caller's own last step (a source or comment write) without touching anyone else's edits.",
                 self.session.can_undo(),
                 Some("{ scope?: \"person\" | \"agent\" }"),
             ),
             (
                 "edit.redo",
                 "Redo",
-                "Applies again the `file.setSource` the caller's last undo took back, in the same scope as `edit.undo`.",
+                "Applies again the step the caller's last undo took back, in the same history as `edit.undo`.",
                 self.session.can_redo(),
                 Some("{ scope?: \"person\" | \"agent\" }"),
             ),
