@@ -589,6 +589,36 @@ impl KitDocument for HtmlDocument {
             self.saved_threads = threads;
         }
     }
+    /// What a whole-page write replaces: the page's `source`, so an agent's `file.setSource`
+    /// with `basis` is refused as a conflict when another writer (another agent, another
+    /// program's edit of the file) changed the source since that revision, instead of writing
+    /// over a change the agent never read. The page has no position to depend on.
+    fn under(&self, command: &str, _params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        if command != "file.setSource" {
+            return Ok(None);
+        }
+        let page = kition_kit::Premise {
+            fields: Some(vec!["source".to_owned()]),
+            positions: Some(Vec::new()),
+            ..kition_kit::Premise::on(json!(model::root_id().as_str()))
+        };
+        Ok(Some(kition_kit::Under { premises: vec![page], ..Default::default() }))
+    }
+    /// A file another program changed under a clean session: its source is written on the
+    /// replica as one `system` import change, as [`HtmlDocument::open_with_replica`] takes a
+    /// changed file, so the undo histories, the comment threads and their ids stay, and an
+    /// agent's next write with an older `basis` is refused as a conflict rather than every call
+    /// failing until the page is closed.
+    fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
+        let incoming = fresh.source().to_owned();
+        let current = self.source().to_owned();
+        if incoming != current {
+            let (_, damage) = self.session.execute(&Origin::system("import"), |_, tx| write_source(tx, &current, &incoming))?;
+            self.changed(&damage);
+        }
+        self.saved = incoming;
+        Ok(true)
+    }
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
         match self.with_frame(|frame| frame.diagnostics.clone()) {
             Ok(messages) => check::diagnostics(messages),
