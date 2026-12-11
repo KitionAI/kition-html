@@ -49,6 +49,13 @@ target/debug/kition-html render conformance/basic.html \
   --assets conformance/assets --width 640 --height 480 --output preview.png
 ```
 
+## Pages
+
+`pages/` holds four small pages written for the tests (a bakery menu, a club newsletter, a trail
+status page with a script, a sign-up form with a script): the corpus the agent tests of
+`apps/kition-html/tests/one_way.rs` read, write back, edit with `basis` and save unchanged. They
+are the project's own, under the repository's licence.
+
 ## Other tools
 
 `python3 tools/generate-glyph-coverage.py [--check]` writes the grayscale glyph coverage tables

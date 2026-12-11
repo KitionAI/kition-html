@@ -1,0 +1,24 @@
+format: 1
+id: html.agent.one-way/read-write
+feature: html.agent.one-way
+intent: >-
+  The source html_inspect reads (details.source) is the word file.setSource writes: written back
+  unchanged on each page of the corpus it answers changed false, leaves the same bytes and records
+  no undo step.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-html/tests/one_way.rs
+  license: Apache-2.0
+input:
+  - "repo:conformance/pages/bakery-menu.html"
+  - "repo:conformance/pages/club-newsletter.html"
+  - "repo:conformance/pages/trail-status.html"
+  - "repo:conformance/pages/workshop-signup.html"
+steps:
+  - cargo-test: { package: kition-html, test: one_way, filter: "the_source_read_written_back_changes_nothing" }
+expected:
+  - actual: out:exit
+    compare: exit
+tags: [headless]
+since: "2026-12-10"

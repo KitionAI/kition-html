@@ -1,0 +1,21 @@
+format: 1
+id: html.agent.one-way/outside-change
+feature: html.agent.one-way
+intent: >-
+  After another program changes a page the agent wrote, the agent's whole-page write with the old
+  basis is refused as a conflict and runs nothing; reading again gives the other program's page
+  with the agent's comment kept beside it, and a write with the new revision runs.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-html/tests/one_way.rs
+  license: Apache-2.0
+input:
+  - "repo:conformance/pages/trail-status.html"
+steps:
+  - cargo-test: { package: kition-html, test: one_way, filter: "a_change_another_program_made_is_read_again_and_written_over_with_the_new_revision" }
+expected:
+  - actual: out:exit
+    compare: exit
+tags: [headless]
+since: "2026-12-10"

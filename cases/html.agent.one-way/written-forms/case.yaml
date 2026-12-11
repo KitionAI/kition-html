@@ -1,0 +1,20 @@
+format: 1
+id: html.agent.one-way/written-forms
+feature: html.agent.one-way
+intent: >-
+  An agent is offered exactly the ten commands the kit offers it, each listing exactly the
+  members it takes: every listed member is taken through the agent tools, a member no command
+  lists is refused by name and nothing runs, and a comment anchor reads back as written.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-html/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-html, test: one_way, filter: "each_command_offered_lists_exactly_the_members_it_takes" }
+expected:
+  - actual: out:exit
+    compare: exit
+tags: [headless]
+since: "2026-12-10"

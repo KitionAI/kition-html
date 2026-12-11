@@ -1,0 +1,21 @@
+format: 1
+id: html.agent.one-way/start-example
+feature: html.agent.one-way
+intent: >-
+  The start section of the agent guide stays within 3,500 characters, and every example in the
+  guide runs as written through the agent tools on the headless executable: each call succeeds, a
+  click reaches the page's script, and each answer the guide shows is the answer given (the source
+  read, the diagnostics' codes).
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-html/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-html, test: one_way, filter: "every_example_in_the_guide_runs_as_written" }
+expected:
+  - actual: out:exit
+    compare: exit
+tags: [headless]
+since: "2026-12-10"

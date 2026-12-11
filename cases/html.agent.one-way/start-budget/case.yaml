@@ -1,0 +1,20 @@
+format: 1
+id: html.agent.one-way/start-budget
+feature: html.agent.one-way
+intent: >-
+  The start section an agent reads first is at most 3,500 characters, names the one write
+  (`file.setSource`), the read it comes from (`details.source`), `basis` and the 640 x 480
+  preview, and no example elides a source.
+layer: unit
+source:
+  kind: synthetic
+  from: apps/kition-html/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-html, test: one_way, filter: "the_start_section_stays_within_its_budget" }
+expected:
+  - actual: out:exit
+    compare: exit
+tags: [headless]
+since: "2026-12-10"

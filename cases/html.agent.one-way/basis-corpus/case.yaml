@@ -1,0 +1,24 @@
+format: 1
+id: html.agent.one-way/basis-corpus
+feature: html.agent.one-way
+intent: >-
+  On each page of the corpus, two html_run calls of two steps each (a source write with a comment,
+  then a source write with a click), each with the revision of the last answer as basis, are not
+  refused and leave the page they wrote.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-html/tests/one_way.rs
+  license: Apache-2.0
+input:
+  - "repo:conformance/pages/bakery-menu.html"
+  - "repo:conformance/pages/club-newsletter.html"
+  - "repo:conformance/pages/trail-status.html"
+  - "repo:conformance/pages/workshop-signup.html"
+steps:
+  - cargo-test: { package: kition-html, test: one_way, filter: "two_runs_of_two_steps_with_basis_are_not_refused_on_the_corpus" }
+expected:
+  - actual: out:exit
+    compare: exit
+tags: [headless]
+since: "2026-12-10"

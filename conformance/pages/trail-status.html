@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ridge trails: conditions</title>
+<style>
+  body { margin: 0; font: 15px/1.5 Inter, sans-serif; color: #1f2a1f; background: #f4f7f2; }
+  .wrap { max-width: 600px; margin: 0 auto; padding: 16px 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .updated { color: #5d6b5d; margin: 0 0 12px; font-size: 13px; }
+  .trail { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .open .dot { background: #2f9e44; }
+  .muddy .dot { background: #e8a317; }
+  .closed .dot { background: #c92a2a; }
+  .name { flex: 1; font-weight: 600; }
+  .note { color: #5d6b5d; font-size: 13px; }
+  button { margin-top: 8px; font: inherit; padding: 6px 12px; border: 1px solid #2f6f3e; border-radius: 4px; background: #fff; color: #2f6f3e; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Ridge trails</h1>
+  <p class="updated">Checked by the rangers this morning.</p>
+  <div class="trail open"><span class="dot"></span><span class="name">Lakeside loop</span><span class="note">4.2 km, easy</span></div>
+  <div class="trail muddy"><span class="dot"></span><span class="name">Beech hollow</span><span class="note">Muddy after the bridge</span></div>
+  <div class="trail open"><span class="dot"></span><span class="name">Fire tower climb</span><span class="note">6.8 km, steep</span></div>
+  <div class="trail closed"><span class="dot"></span><span class="name">North ridge</span><span class="note">Closed: fallen trees</span></div>
+  <button id="toggle">Show open trails only</button>
+</div>
+<script>
+  const button = document.getElementById("toggle");
+  let onlyOpen = false;
+  button.addEventListener("click", () => {
+    onlyOpen = !onlyOpen;
+    for (const trail of document.querySelectorAll(".trail")) {
+      trail.classList.toggle("hidden", onlyOpen && !trail.classList.contains("open"));
+    }
+    button.textContent = onlyOpen ? "Show every trail" : "Show open trails only";
+  });
+</script>
+</body>
+</html>

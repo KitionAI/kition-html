@@ -1,0 +1,23 @@
+format: 1
+id: html.agent.one-way/save-unchanged
+feature: html.agent.one-way
+intent: >-
+  A page another program made saves as the same bytes, opened by the kit and saved by an agent's
+  call that adds a comment: the comment is kept beside the page and nothing is added to its file.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-html/tests/one_way.rs
+  license: Apache-2.0
+input:
+  - "repo:conformance/pages/bakery-menu.html"
+  - "repo:conformance/pages/club-newsletter.html"
+  - "repo:conformance/pages/trail-status.html"
+  - "repo:conformance/pages/workshop-signup.html"
+steps:
+  - cargo-test: { package: kition-html, test: one_way, filter: "a_page_another_program_made_saves_unchanged" }
+expected:
+  - actual: out:exit
+    compare: exit
+tags: [headless]
+since: "2026-12-10"

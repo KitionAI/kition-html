@@ -1,0 +1,19 @@
+format: 1
+id: html.agent.one-way/viewport
+feature: html.agent.one-way
+intent: >-
+  An agent's preview is 640 x 480 CSS pixels, of a page it made and of one it opened, and does not
+  read a viewport; html_create with a size is refused saying why, and makes no file.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-html/tests/one_way.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-html, test: one_way, filter: "an_agents_preview_is_640_by_480_and_create_takes_no_size" }
+expected:
+  - actual: out:exit
+    compare: exit
+tags: [headless]
+since: "2026-12-10"
