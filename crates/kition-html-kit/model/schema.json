@@ -10,6 +10,7 @@
       }
     },
     "CommentThread": {
+      "toolId": { "field": "$id", "prefix": "thread:" },
       "batchOps": { "*": { "direct": true } },
       "fields": {
         "anchor": {
@@ -27,6 +28,7 @@
       }
     },
     "Comment": {
+      "toolId": { "field": "$id", "prefix": "comment:" },
       "batchOps": { "*": { "direct": true } },
       "fields": {
         "author": { "kind": "string" },

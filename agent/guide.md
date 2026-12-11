@@ -32,10 +32,10 @@ html_run {"path": "Hours.html", "preview": true, "steps": [
 ]}
 ```
 
-Comments are kept beside the page, never in its file: `comment.list {}` reads the threads and
-their `id`s; `comment.add {"anchor": {"page": "page", "point": {"x", "y"}}, "body"}` starts one at
-a point of the preview; `comment.reply {"id", "body"}` and `comment.resolve {"id"}` take a
-thread's `id`.
+Comments are kept beside the page, never in its file: `comment.list {}` reads the threads
+(`thread:…`) and their comments (`comment:…`); `comment.add {"anchor": {"page": "page", "point":
+{"x", "y"}}, "body"}` starts one at a point of the preview, the anchor as `comment.list` reads it;
+`comment.reply {"id", "body"}` and `comment.resolve {"id"}` take a thread's `id`.
 
 ### When something is wrong
 
@@ -101,10 +101,10 @@ The kit has no object model, so it has no `html_query` or `html_batch`, and it h
 | [`preview.click`](/kits/html/commands/preview.click/) | `{x, y}` | Clicks the preview at those pixels (runs the page's handlers; the source is unchanged) |
 | [`preview.advance`](/kits/html/commands/preview.advance/) | `{duration}` | Moves the preview's clock (timers, animations; the source is unchanged) |
 | [`edit.undo`](/kits/html/commands/edit.undo/), [`edit.redo`](/kits/html/commands/edit.redo/) | `{}` | Takes back or redoes your own last step |
-| [`comment.list`](/kits/html/commands/comment.list/) | `{}` | The comment threads, each with its `id` and its comments' `id`s |
-| [`comment.add`](/kits/html/commands/comment.add/) | `{anchor: {page: "page", point: {x, y}}, body}` | Starts a comment thread at a point of the rendered page (CSS pixels, as `preview.click`), with the anchor as `comment.list` reads it; comments are kept with the page's history, never in the HTML file |
-| [`comment.reply`](/kits/html/commands/comment.reply/) | `{id, body}` | Replies in the thread `id` |
-| [`comment.edit`](/kits/html/commands/comment.edit/) | `{id, comment, body}` | Changes the text of your comment `comment` in the thread `id` |
+| [`comment.list`](/kits/html/commands/comment.list/) | `{}` | The comment threads, each with its `id` (`thread:…`) and its comments' `id`s (`comment:…`) |
+| [`comment.add`](/kits/html/commands/comment.add/) | `{anchor: {page: "page", point: {x, y}}, body}` | Starts a comment thread at a point of the rendered page (CSS pixels, as `preview.click`), with the anchor as `comment.list` reads it, and answers its `id`; comments are kept with the page's history, never in the HTML file |
+| [`comment.reply`](/kits/html/commands/comment.reply/) | `{id, body}` | Replies in the thread `id` and answers the reply's `id` |
+| [`comment.edit`](/kits/html/commands/comment.edit/) | `{id, body}` | Changes the text of your comment `id` (`comment:…`) |
 | [`comment.resolve`](/kits/html/commands/comment.resolve/) | `{id}` | Marks the thread `id` resolved (`resolved: false` opens it again) |
 
 ## Example 1: add a link under the date

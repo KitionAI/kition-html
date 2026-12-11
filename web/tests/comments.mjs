@@ -95,7 +95,7 @@ try {
   step('the source is unchanged', (await kit.getByTestId('html-source').inputValue()) === source)
 
   // An agent's thread at a point of its own: the pin follows the view as it scrolls.
-  await ai([{ command: 'comment.add', params: { anchor: { point: { x: 30, y: 40 }, label: 'Heading' }, body: 'From the agent' } }])
+  await ai([{ command: 'comment.add', params: { anchor: { page: 'page', point: { x: 30, y: 40 }, label: 'Heading' }, body: 'From the agent' } }])
   const agents = (await threads()).find((item) => item.comments[0]?.body === 'From the agent')
   step('an agent adds a thread at a point', agents?.anchor.point.x === 30 && agents?.anchor.point.y === 40, JSON.stringify(agents?.anchor))
   step('its pin is at that point', await until(async () => {

@@ -14,9 +14,9 @@ fn a_thread_sits_at_a_point_of_the_page_beside_the_source() -> Result<(), String
     let mut doc = HtmlDocument::open("page.html", PAGE.as_bytes())?;
     let added = doc.execute(
         "comment.add",
-        json!({ "anchor": { "point": { "x": 40, "y": 24 }, "label": "Heading" }, "body": "Bigger?", "author": "person:ada", "name": "Ada", "created": "2026-12-03T10:00:00Z" }),
+        json!({ "anchor": { "page": "page", "point": { "x": 40, "y": 24 }, "label": "Heading" }, "body": "Bigger?", "author": "person:ada", "name": "Ada", "created": "2026-12-03T10:00:00Z" }),
     )?;
-    let thread = added["thread"].as_str().ok_or("comment.add answers the thread")?.to_owned();
+    let thread = added["id"].as_str().ok_or("comment.add answers the thread")?.to_owned();
     let listed = threads(&mut doc)?;
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0]["id"], thread.as_str());
@@ -42,18 +42,18 @@ fn a_thread_sits_at_a_point_of_the_page_beside_the_source() -> Result<(), String
 #[test]
 fn replies_resolve_move_and_delete_are_each_one_undo_step() -> Result<(), String> {
     let mut doc = HtmlDocument::open("page.html", PAGE.as_bytes())?;
-    let thread = doc.execute("comment.add", json!({ "anchor": { "page": "page", "point": { "x": 10, "y": 10 } }, "body": "One" }))?["thread"].clone();
-    let reply = doc.execute("comment.reply", json!({ "id": thread, "body": "Two" }))?["comment"].clone();
+    let thread = doc.execute("comment.add", json!({ "anchor": { "page": "page", "point": { "x": 10, "y": 10 } }, "body": "One" }))?["id"].clone();
+    let reply = doc.execute("comment.reply", json!({ "id": thread, "body": "Two" }))?["id"].clone();
     assert_eq!(threads(&mut doc)?[0]["comments"].as_array().map(Vec::len), Some(2));
-    doc.execute("comment.edit", json!({ "id": thread, "comment": reply, "body": "Two, edited" }))?;
+    doc.execute("comment.edit", json!({ "id": reply, "body": "Two, edited" }))?;
     assert_eq!(threads(&mut doc)?[0]["comments"][1]["body"], "Two, edited");
     doc.execute("comment.resolve", json!({ "id": thread }))?;
     assert_eq!(threads(&mut doc)?[0]["resolved"], true);
-    doc.execute("comment.move", json!({ "id": thread, "anchor": { "point": { "x": 99, "y": 5 } } }))?;
+    doc.execute("comment.move", json!({ "id": thread, "anchor": { "page": "page", "point": { "x": 99, "y": 5 } } }))?;
     assert_eq!(threads(&mut doc)?[0]["anchor"]["point"], json!({ "x": 99, "y": 5 }));
     doc.execute("edit.undo", json!({}))?;
     assert_eq!(threads(&mut doc)?[0]["anchor"]["point"], json!({ "x": 10, "y": 10 }), "undo takes the move back");
-    doc.execute("comment.delete", json!({ "id": thread, "comment": reply }))?;
+    doc.execute("comment.delete", json!({ "id": reply }))?;
     assert_eq!(threads(&mut doc)?[0]["comments"].as_array().map(Vec::len), Some(1));
     doc.execute("comment.delete", json!({ "id": thread }))?;
     assert!(threads(&mut doc)?.is_empty());
@@ -68,12 +68,16 @@ fn replies_resolve_move_and_delete_are_each_one_undo_step() -> Result<(), String
 fn a_comment_is_written_as_its_caller_and_changed_by_its_author_only() -> Result<(), String> {
     let mut doc = HtmlDocument::open("page.html", PAGE.as_bytes())?;
     let agent = Origin::agent("agent:helper");
-    let added = doc.execute_as("comment.add", json!({ "anchor": { "point": { "x": 1, "y": 1 } }, "body": "From the agent" }), &agent)?;
+    doc.execute_as("comment.add", json!({ "anchor": { "page": "page", "point": { "x": 1, "y": 1 } }, "body": "From the agent" }), &agent)?;
     assert_eq!(threads(&mut doc)?[0]["comments"][0]["author"], agent.principal.as_str());
-    let refused =
-        doc.execute_as("comment.add", json!({ "anchor": { "point": { "x": 1, "y": 1 } }, "body": "As Bob", "author": "person:bob" }), &agent);
+    let refused = doc.execute_as(
+        "comment.add",
+        json!({ "anchor": { "page": "page", "point": { "x": 1, "y": 1 } }, "body": "As Bob", "author": "person:bob" }),
+        &agent,
+    );
     assert!(refused.is_err(), "an agent cannot write as someone else");
-    let edit = doc.execute("comment.edit", json!({ "id": added["thread"], "comment": added["comment"], "body": "Changed", "author": "person:bob" }));
+    let comment = threads(&mut doc)?[0]["comments"][0]["id"].clone();
+    let edit = doc.execute("comment.edit", json!({ "id": comment, "body": "Changed", "author": "person:bob" }));
     assert!(edit.is_err(), "only the author changes a comment");
     Ok(())
 }
@@ -91,7 +95,10 @@ fn an_anchor_is_a_point_of_the_one_page() -> Result<(), String> {
     ] {
         assert!(doc.execute("comment.add", json!({ "anchor": anchor, "body": "x" })).is_err(), "{anchor} is refused");
     }
-    assert!(doc.execute("comment.add", json!({ "anchor": { "point": { "x": 1, "y": 1 } }, "body": "  " })).is_err(), "a blank comment is refused");
+    assert!(
+        doc.execute("comment.add", json!({ "anchor": { "page": "page", "point": { "x": 1, "y": 1 } }, "body": "  " })).is_err(),
+        "a blank comment is refused"
+    );
     assert!(threads(&mut doc)?.is_empty());
     Ok(())
 }
@@ -99,10 +106,11 @@ fn an_anchor_is_a_point_of_the_one_page() -> Result<(), String> {
 #[test]
 fn an_anchor_read_and_written_back_changes_nothing() -> Result<(), String> {
     let mut doc = HtmlDocument::open("page.html", PAGE.as_bytes())?;
-    let added = doc.execute("comment.add", json!({ "anchor": { "point": { "x": 40.5, "y": 24 }, "label": "Heading" }, "body": "Here" }))?;
+    let added =
+        doc.execute("comment.add", json!({ "anchor": { "page": "page", "point": { "x": 40.5, "y": 24 }, "label": "Heading" }, "body": "Here" }))?;
     let before = threads(&mut doc)?;
     let anchor = before[0]["anchor"].clone();
-    doc.execute("comment.move", json!({ "id": added["thread"], "anchor": anchor }))?;
+    doc.execute("comment.move", json!({ "id": added["id"], "anchor": anchor }))?;
     assert_eq!(threads(&mut doc)?, before, "the anchor comment.list gives, written back by comment.move, changes nothing");
     Ok(())
 }
@@ -113,7 +121,16 @@ fn a_comment_keeps_the_preview_and_its_scripts_state() -> Result<(), String> {
     let mut doc = HtmlDocument::open("script.html", source)?;
     doc.execute("preview.click", json!({"x":4,"y":4}))?;
     assert_eq!(&doc.render(0.0, 0.0, 1.0, 32, 32)?[..4], &[86, 69, 212, 255]);
-    doc.execute("comment.add", json!({ "anchor": { "point": { "x": 4, "y": 4 } }, "body": "Clicked" }))?;
+    doc.execute("comment.add", json!({ "anchor": { "page": "page", "point": { "x": 4, "y": 4 } }, "body": "Clicked" }))?;
     assert_eq!(&doc.render(0.0, 0.0, 1.0, 32, 32)?[..4], &[86, 69, 212, 255], "the clicked state stays");
     Ok(())
+}
+
+/// A comment written without `created` is dated now, ISO 8601 UTC to the second, by kition-sdk's
+/// clock (`kition_kit::comments`), which the page's comments use.
+#[test]
+fn writes_utc_to_the_second() {
+    assert_eq!(kition_kit::comments::iso(0), "1970-01-01T00:00:00Z");
+    assert_eq!(kition_kit::comments::iso(1_764_720_000_000), "2025-12-03T00:00:00Z");
+    assert_eq!(kition_kit::comments::iso(951_782_400_000 + 3_723_000), "2000-02-29T01:02:03Z");
 }

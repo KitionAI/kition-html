@@ -18,7 +18,7 @@ const output = () => page.evaluate(async () => {
   await conn.save()
   return {
     file: [...new Uint8Array(host.files.get('Sample.htm').bytes)],
-    picture: (await conn.ai.run([{ command: 'file.render', params: { maxSize: 256 } }], false)).completed[0].result.png,
+    picture: (await conn.ai.preview(256)).png,
     thumbnail: (await conn.ai.preview(160)).png,
   }
 })

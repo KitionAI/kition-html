@@ -57,8 +57,8 @@ that an editor or an agent does not read.
 ## What can be linked to
 
 A link to a page names the file only: the kit reads no `view` members (`KitLinks`), does not list
-`links` in `kit.json`, and gives its objects no tool ids. The comment commands name a thread by its
-object id.
+`links` in `kit.json`. Its comment threads and comments have tool ids, `thread:<object id>` and
+`comment:<object id>`, as the comment commands name them.
 
 ## Round trip
 

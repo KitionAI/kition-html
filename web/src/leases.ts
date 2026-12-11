@@ -19,7 +19,11 @@ const NONE: LeasePlan = { scope: null }
 /** The commands that read: they take no lease. */
 const READS = new Set(['preview.click', 'preview.advance', 'edit.find', 'file.inspect', 'file.render', 'file.properties', 'comment.list'])
 
-/** The comment commands on a thread: they hold `thread:<id>`, taken with the `comment` permission. */
+/**
+ * The comment commands that name a thread or a comment by `id` (kition-sdk's comment commands): on
+ * a thread (`thread:<id>`, as comment.list reads it) they hold it, taken with the `comment`
+ * permission; on one comment (`comment:<id>`) they hold nothing, since only its author changes it.
+ */
 const THREAD_COMMANDS = new Set(['comment.reply', 'comment.edit', 'comment.resolve', 'comment.move', 'comment.delete'])
 
 /**
@@ -42,7 +46,12 @@ export function planLease(command: string, params: Record<string, unknown>, muta
       return { scope: null, permission: 'comment' }
   }
   // A thread's commands hold the thread, never the page.
-  if (THREAD_COMMANDS.has(command)) return typeof params.id === 'string' ? { scope: `thread:${params.id}`, permission: 'comment' } : null
+  if (THREAD_COMMANDS.has(command)) {
+    const id = typeof params.id === 'string' ? params.id : ''
+    if (id.startsWith('thread:')) return { scope: id, permission: 'comment' }
+    if (id.startsWith('comment:')) return { scope: null, permission: 'comment' }
+    return null
+  }
   return mutates(command) === false ? NONE : null
 }
 

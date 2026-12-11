@@ -1,0 +1,19 @@
+format: 1
+id: html.agent.one-way/allow-list
+feature: html.agent.one-way
+intent: >-
+  The kit's own check is an allow-list: every command of the catalogue is offered to an agent or
+  kept for a person (agent.editorOnly), exactly once, and the kit itself refuses an agent's call of
+  any other command before it runs, naming the kept way, or saying it is not offered.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-html/tests/one_way.rs
+  license: Apache-2.0
+steps:
+  - cargo-test: { package: kition-html, test: one_way, filter: "every_command_is_offered_to_an_agent_or_kept_for_a_person_exactly_once" }
+expected:
+  - actual: out:exit
+    compare: exit
+tags: [headless]
+since: "2026-12-11"

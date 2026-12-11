@@ -14,6 +14,11 @@
 //! - An agent's preview is 640 x 480, and `html_create` takes no `size`.
 //! - After another program changes the page, a write with the old `basis` is refused as a
 //!   conflict, and reading again and writing with the new revision works.
+//! - The kit's own check is an allow-list: every command is offered to an agent or kept for a
+//!   person, exactly once, and the kit refuses an agent's call of any command not offered.
+//! - Concurrency protection holds by the typed id: for each kept write family, through the tools
+//!   with `basis`, another writer's change of what the write reads refuses it as a conflict naming
+//!   the object (`page`, `thread:…`), and a change of another object lets it apply.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::collections::BTreeSet;
@@ -28,6 +33,8 @@ use serde_json::{Value, json};
 const GUIDE: &str = include_str!("../../../agent/guide.md");
 const MANIFEST: &str = include_str!("../../../kit.json");
 const AGENT: &str = "agent-one-way";
+/// Another writer of the same files: another agent's connection.
+const OTHER: &str = "agent-other";
 
 /// Pages written for these tests, with their CSS and scripts.
 const CORPUS: &[(&str, &str)] = &[
@@ -89,6 +96,15 @@ impl Workspace {
 
     async fn call(&self, tool: &str, input: &Value) -> Result<KitToolOutput, KitToolError> {
         tools::call_as(&self.kits, tool, input, CallOptions::default(), AGENT).await.unwrap_or_else(|| panic!("{tool} is no tool"))
+    }
+
+    /// The other writer's call, which must succeed.
+    async fn other(&self, tool: &str, input: Value) -> Value {
+        tools::call_as(&self.kits, tool, &input, CallOptions::default(), OTHER)
+            .await
+            .unwrap_or_else(|| panic!("{tool} is no tool"))
+            .map(|output| output.output)
+            .unwrap_or_else(|error| panic!("the other writer's {tool} {input}: {}", error.structured()))
     }
 
     async fn ok(&self, tool: &str, input: Value) -> Value {
@@ -284,7 +300,7 @@ async fn each_command_offered_lists_exactly_the_members_it_takes() {
     written = vec![
         ("comment.list", json!({ "resolved": false, "author": "nobody" })),
         ("comment.reply", json!({ "id": thread, "body": "Doors open at eight.", "name": "Reviewer" })),
-        ("comment.edit", json!({ "id": thread, "comment": comment, "body": "Is eight right?" })),
+        ("comment.edit", json!({ "id": comment, "body": "Is eight right?" })),
         ("comment.resolve", json!({ "id": thread, "resolved": true })),
         ("edit.undo", json!({})),
         ("edit.redo", json!({})),
@@ -306,7 +322,7 @@ async fn each_command_offered_lists_exactly_the_members_it_takes() {
         ("comment.list", json!({})),
         ("comment.add", json!({ "anchor": { "page": "page", "point": { "x": 1, "y": 1 } }, "body": "x" })),
         ("comment.reply", json!({ "id": thread, "body": "x" })),
-        ("comment.edit", json!({ "id": thread, "comment": comment, "body": "x" })),
+        ("comment.edit", json!({ "id": comment, "body": "x" })),
         ("comment.resolve", json!({ "id": thread })),
     ] {
         params["colour"] = json!("red");
@@ -341,7 +357,7 @@ fn closed_step(key: &str, thread: &str, comment: &str, author: &str) -> (String,
         "comment.add#created" => json!({ "anchor": anchor, "body": "Mine", "created": "2026-01-01T00:00:00Z" }),
         "comment.reply#author" => json!({ "id": thread, "body": "Mine", "author": author }),
         "comment.reply#created" => json!({ "id": thread, "body": "Mine", "created": "2026-01-01T00:00:00Z" }),
-        "comment.edit#author" => json!({ "id": thread, "comment": comment, "body": "Mine", "author": author }),
+        "comment.edit#author" => json!({ "id": comment, "body": "Mine", "author": author }),
         other => panic!("no step for `{other}`"),
     };
     (key.split('#').next().unwrap().to_owned(), params)
@@ -374,7 +390,8 @@ async fn each_command_kept_for_a_person_is_refused_naming_the_kept_way() {
     // The person's editor runs each of them.
     let mut doc = HtmlDocument::open("Plan.html", PAGE.as_bytes()).unwrap();
     let added = doc.execute("comment.add", json!({ "anchor": { "page": "page", "point": { "x": 1, "y": 1 } }, "body": "First" })).unwrap();
-    let (thread, comment) = (added["thread"].as_str().unwrap().to_owned(), added["comment"].as_str().unwrap().to_owned());
+    let thread = added["id"].as_str().unwrap().to_owned();
+    let comment = doc.execute("comment.list", json!({})).unwrap()["threads"][0]["comments"][0]["id"].as_str().unwrap().to_owned();
     // The comment's deletion last: it removes the thread the others name.
     let mut keys: Vec<&String> = closed.iter().map(|(key, _)| key).collect();
     keys.sort_by_key(|key| *key == "comment.delete");
@@ -467,8 +484,11 @@ async fn an_agents_preview_is_640_by_480_and_create_takes_no_size() {
         assert_eq!(png_size(&preview.png), (640, 480), "{path}");
         assert!(seen.output["details"].get("width").is_none(), "the viewport is not read: {}", seen.output);
     }
+    // `agent.createSize: false`: html_create lists no `size`, and refuses one saying why.
+    let create = tools::offered(&ws.kits).into_iter().find(|tool| tool.name == "html_create").unwrap();
+    assert!(create.input_schema["properties"].get("size").is_none(), "{}", create.input_schema);
     let refused = ws.refused("html_create", json!({ "path": "Wide.html", "size": { "width": 1280, "height": 720 } })).await;
-    assert!(refused.contains("640 x 480") && refused.contains("size"), "{refused}");
+    assert!(refused.contains("no size of their own") && refused.contains("size"), "{refused}");
     assert!(!ws.dir.join("Wide.html").exists());
     ws.close().await;
 }
@@ -513,5 +533,170 @@ async fn a_change_another_program_made_is_read_again_and_written_over_with_the_n
     ws.ok("html_run", json!({ "path": name, "basis": read["revision"], "steps": [{ "command": "file.setSource", "params": { "source": both } }] }))
         .await;
     assert_eq!(ws.read(name), both);
+    ws.close().await;
+}
+
+// The kit's own check.
+
+/// Section 4 of the standard: the kit's agent check is an allow-list. Every command of the
+/// catalogue is offered to an agent (`AGENT_COMMANDS`) or kept for a person (`agent.editorOnly`),
+/// exactly once, and the kit itself refuses an agent's call of any other command before it runs,
+/// naming the kept way, so a command new to the kit is a person's until it is listed.
+#[test]
+fn every_command_is_offered_to_an_agent_or_kept_for_a_person_exactly_once() {
+    use kition_kit::kdm::Origin;
+    use kition_kit::session::KitSessionDocument;
+
+    let offered = names(kition_html_kit::AGENT_COMMANDS);
+    assert_eq!(offered, names(OFFERED));
+    let kept: BTreeSet<String> = closed().into_iter().map(|(key, _)| key).filter(|key| !key.contains('#')).collect();
+    let mut doc = HtmlDocument::open("Plan.html", PAGE.as_bytes()).unwrap();
+    let all: BTreeSet<String> = doc.commands().into_iter().map(|command| command.id).collect();
+    for id in &all {
+        let lists = [offered.contains(id), kept.contains(id)];
+        assert_eq!(lists.iter().filter(|listed| **listed).count(), 1, "{id}: offered to an agent, kept for a person: {lists:?}");
+    }
+    for listed in offered.iter().chain(&kept) {
+        assert!(all.contains(listed), "{listed} is no command of the kit");
+    }
+
+    let agent = Origin::agent("agent:test");
+    for (key, instead) in closed().iter().filter(|(key, _)| !key.contains('#')) {
+        let (command, params) = closed_step(key, "thread:x", "comment:x", "agent:test");
+        let refused = doc.execute_as(&command, params, &agent).unwrap_err();
+        assert!(refused.contains("is the editor's, not an agent's") && refused.contains(instead.as_str()), "{key}: {refused}");
+    }
+    let refused = doc.execute_as("preview.notInTheKit", json!({}), &agent).unwrap_err();
+    assert!(refused.contains("not offered to agents"), "{refused}");
+    assert_eq!(doc.source(), PAGE, "nothing ran");
+    assert!(doc.execute("comment.list", json!({})).unwrap()["threads"].as_array().is_some_and(Vec::is_empty));
+}
+
+// Concurrency protection by the typed id.
+
+/// The ids a refused write's conflicts name; the refusal must be a conflict.
+fn conflicts(error: &KitToolError) -> Vec<String> {
+    let refused = error.structured();
+    assert_eq!(refused["error"]["code"], "conflict", "{refused}");
+    refused["conflicts"]
+        .as_array()
+        .unwrap_or_else(|| panic!("conflicts: {refused}"))
+        .iter()
+        .map(|c| c["id"].as_str().unwrap_or_default().to_owned())
+        .collect()
+}
+
+/// The thread `id` as `comment.list` reads it.
+async fn thread(ws: &Workspace, path: &str, id: &str) -> Value {
+    let threads = ws.step(path, "comment.list", json!({})).await;
+    threads["threads"].as_array().unwrap().iter().find(|thread| thread["id"] == id).cloned().unwrap_or_else(|| panic!("no {id}: {threads}"))
+}
+
+/// The bodies of the thread `id`'s comments, in order.
+async fn bodies(ws: &Workspace, path: &str, id: &str) -> Vec<String> {
+    thread(ws, path, id).await["comments"].as_array().unwrap().iter().map(|comment| comment["body"].as_str().unwrap().to_owned()).collect()
+}
+
+/// For each kept write family, through the real tools with `basis`: another writer's change of
+/// what the write reads refuses it as a conflict that names the object by the id the tools use
+/// (`page` for the page's source, `thread:…` for a thread), nothing of it written; another
+/// writer's change of another object lets it apply, and both changes are kept. `comment.add`
+/// makes a new thread and reads no object another writer can change, so it applies beside
+/// another writer's change of the source and of another thread. The comment
+/// commands are one handler (kition-sdk's `comments::write`, ids typed by the schema's tool ids):
+/// `comment.reply` and `comment.resolve` on a thread another writer resolved or reopened, and
+/// `comment.edit`, whose comment no other writer may change, beside a change of another thread.
+/// `preview.click` and `preview.advance` store nothing; `edit.undo` and `edit.redo` take back the
+/// caller's own steps.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_kept_write_family_holds_what_it_reads_by_the_typed_id() {
+    let ws = Workspace::new("guard");
+    let revision = |read: &Value| read["revision"].as_str().unwrap_or_else(|| panic!("a revision: {read}")).to_owned();
+    let anchor = json!({ "page": "page", "point": { "x": 20, "y": 20 } });
+
+    // file.setSource: the page's source.
+    let path = "Source.html";
+    ws.write(path, PAGE);
+    let basis = revision(&ws.ok("html_inspect", json!({ "path": path })).await);
+    let theirs = PAGE.replace("Concert day", "Concert night");
+    ws.other("html_run", json!({ "path": path, "steps": [{ "command": "file.setSource", "params": { "source": theirs } }] })).await;
+    let mine = PAGE.replace("seven", "eight");
+    let refused =
+        ws.call("html_run", &json!({ "path": path, "basis": basis, "steps": [{ "command": "file.setSource", "params": { "source": mine } }] })).await;
+    let named = conflicts(&refused.err().unwrap_or_else(|| panic!("file.setSource over another writer's source is refused")));
+    assert!(named.iter().any(|id| id == "page"), "the page: {named:?}");
+    assert_eq!(ws.read(path), theirs, "nothing written");
+    let basis = revision(&ws.ok("html_inspect", json!({ "path": path })).await);
+    let added = ws
+        .other("html_run", json!({ "path": path, "steps": [{ "command": "comment.add", "params": { "anchor": anchor, "body": "Theirs" } }] }))
+        .await;
+    let their_thread = added["completed"][0]["result"]["id"].as_str().unwrap().to_owned();
+    let mine = theirs.replace("seven", "eight");
+    ws.ok("html_run", json!({ "path": path, "basis": basis, "steps": [{ "command": "file.setSource", "params": { "source": mine } }] })).await;
+    assert_eq!(ws.read(path), mine, "the write applies beside another writer's thread");
+    assert_eq!(bodies(&ws, path, &their_thread).await, ["Theirs"], "and the thread is kept");
+
+    // comment.add: a new thread reads no object others can change (the page is fixed, `page`), so
+    // another writer's change of the source or of another thread lets it apply, both kept.
+    let basis = revision(&ws.ok("html_inspect", json!({ "path": path })).await);
+    let theirs = mine.replace("Doors", "Gates");
+    ws.other("html_run", json!({ "path": path, "steps": [{ "command": "file.setSource", "params": { "source": theirs } }] })).await;
+    ws.other(
+        "html_run",
+        json!({ "path": path, "steps": [{ "command": "comment.reply", "params": { "id": their_thread, "body": "Theirs again" } }] }),
+    )
+    .await;
+    let ran = ws
+        .ok(
+            "html_run",
+            json!({ "path": path, "basis": basis, "steps": [{ "command": "comment.add", "params": { "anchor": anchor, "body": "Mine" } }] }),
+        )
+        .await;
+    let my_thread = ran["completed"][0]["result"]["id"].as_str().unwrap().to_owned();
+    assert!(my_thread.starts_with("thread:"), "{ran}");
+    assert_eq!(bodies(&ws, path, &my_thread).await, ["Mine"]);
+    assert_eq!(bodies(&ws, path, &their_thread).await, ["Theirs", "Theirs again"]);
+    assert_eq!(ws.read(path), theirs, "their source is kept");
+
+    // comment.reply and comment.resolve: the thread they name. Another writer resolves or reopens
+    // it (its `resolved`); a reply of theirs is a new comment, which never refuses a write.
+    for (command, params, their_resolved) in [
+        ("comment.reply", json!({ "id": my_thread, "body": "Done." }), true),
+        ("comment.resolve", json!({ "id": my_thread, "resolved": true }), false),
+    ] {
+        let basis = revision(&ws.ok("html_inspect", json!({ "path": path })).await);
+        ws.other(
+            "html_run",
+            json!({ "path": path, "steps": [{ "command": "comment.resolve", "params": { "id": my_thread, "resolved": their_resolved } }] }),
+        )
+        .await;
+        let before = thread(&ws, path, &my_thread).await;
+        let refused = ws.call("html_run", &json!({ "path": path, "basis": basis, "steps": [{ "command": command, "params": params }] })).await;
+        let named = conflicts(&refused.err().unwrap_or_else(|| panic!("{command} on a thread another writer changed is refused")));
+        assert!(named.contains(&my_thread), "{command}: the thread by its typed id {my_thread}: {named:?}");
+        assert_eq!(thread(&ws, path, &my_thread).await, before, "{command}: nothing written");
+        let basis = revision(&ws.ok("html_inspect", json!({ "path": path })).await);
+        ws.other("html_run", json!({ "path": path, "steps": [{ "command": "comment.reply", "params": { "id": their_thread, "body": command } }] }))
+            .await;
+        ws.ok("html_run", json!({ "path": path, "basis": basis, "steps": [{ "command": command, "params": params }] })).await;
+        assert_eq!(bodies(&ws, path, &their_thread).await.last().map(String::as_str), Some(command), "{command}: theirs is kept");
+    }
+    let mine_now = thread(&ws, path, &my_thread).await;
+    assert_eq!(mine_now["resolved"], true);
+    assert!(mine_now["comments"].as_array().unwrap().iter().any(|comment| comment["body"] == "Done."), "{mine_now}");
+
+    // comment.edit: the comment it names, by its typed id, beside another writer's change.
+    let comment = mine_now["comments"][0]["id"].as_str().unwrap().to_owned();
+    assert!(comment.starts_with("comment:"), "{mine_now}");
+    let basis = revision(&ws.ok("html_inspect", json!({ "path": path })).await);
+    ws.other("html_run", json!({ "path": path, "steps": [{ "command": "comment.resolve", "params": { "id": their_thread } }] })).await;
+    ws.ok(
+        "html_run",
+        json!({ "path": path, "basis": basis, "steps": [{ "command": "comment.edit", "params": { "id": comment, "body": "Mine, edited" } }] }),
+    )
+    .await;
+    assert_eq!(bodies(&ws, path, &my_thread).await[0], "Mine, edited");
+    assert_eq!(thread(&ws, path, &their_thread).await["resolved"], true, "theirs is kept");
+    assert_eq!(ws.read(path), theirs, "comments are never in the file");
     ws.close().await;
 }

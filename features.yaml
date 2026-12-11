@@ -42,7 +42,7 @@ features:
     priority: P1
     status: has
     paths: [kit.json, agent/guide.md, apps/kition-html/tests/one_way.rs, conformance/pages/*.html, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/comments.rs]
-    cases: [html.agent.one-way/start-example, html.agent.one-way/start-budget, html.agent.one-way/written-forms, html.agent.one-way/closed-commands, html.agent.one-way/read-write, html.agent.one-way/basis-corpus, html.agent.one-way/save-unchanged, html.agent.one-way/viewport, html.agent.one-way/outside-change]
+    cases: [html.agent.one-way/start-example, html.agent.one-way/start-budget, html.agent.one-way/written-forms, html.agent.one-way/closed-commands, html.agent.one-way/read-write, html.agent.one-way/basis-corpus, html.agent.one-way/save-unchanged, html.agent.one-way/viewport, html.agent.one-way/outside-change, html.agent.one-way/allow-list, html.agent.one-way/guard-typed-id]
     since: "2026-12-10"
   - id: html.collab.replica
     title: "The page is a KDM replica: byte-exact round trip, changes exchanged in order, undo per person and agent"

@@ -36,7 +36,6 @@ pub fn agent_viewport_only() {
 pub const PAGE_FOLDER: &str = "/cases/";
 
 pub mod check;
-mod clock;
 pub mod comments;
 #[cfg(test)]
 mod comments_tests;
@@ -57,6 +56,51 @@ mod size_tests;
 mod stored_values_tests;
 
 use model::{HtmlModel, validate_source, write_source};
+
+/// The commands an agent runs (agent-interface standard, section 4: the kit's own check is an
+/// allow-list). With the commands `kit.json` keeps for a person (`agent.editorOnly`) they hold
+/// every command of the catalogue exactly once; a command new to the kit is a person's until it is
+/// listed here.
+pub const AGENT_COMMANDS: &[&str] = &[
+    "file.setSource",
+    "preview.click",
+    "preview.advance",
+    "edit.undo",
+    "edit.redo",
+    "comment.list",
+    "comment.add",
+    "comment.reply",
+    "comment.edit",
+    "comment.resolve",
+];
+
+/// `kit.json`'s `agent.editorOnly`: each command (or `command#parameter`) kept for a person, with
+/// what an agent uses instead.
+pub fn editor_only() -> &'static [(String, String)] {
+    static EDITOR_ONLY: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+    EDITOR_ONLY.get_or_init(|| {
+        let manifest: Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap_or(Value::Null);
+        manifest
+            .pointer("/agent/editorOnly")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .map(|(key, instead)| (key.clone(), instead.as_str().unwrap_or_default().to_owned()))
+            .collect()
+    })
+}
+
+/// Refuses an agent's call of a command not offered to agents ([`AGENT_COMMANDS`]), naming what an
+/// agent uses instead when `agent.editorOnly` says it. Runs before the command.
+fn refuse_unoffered(command: &str) -> Result<(), String> {
+    if AGENT_COMMANDS.contains(&command) {
+        return Ok(());
+    }
+    match editor_only().iter().find(|(key, _)| key == command) {
+        Some((_, instead)) => Err(format!("`{command}` is the editor's, not an agent's command: use {instead}")),
+        None => Err(format!("`{command}` is not offered to agents: html_commands lists the commands an agent runs")),
+    }
+}
 
 /// The person a command from the in-page editor runs for when the host names none.
 fn local_person() -> Origin {
@@ -334,12 +378,14 @@ impl HtmlDocument {
         }
     }
 
-    /// A comment command (`comments`): one transaction of the caller, written as them, at the time
-    /// of the page's clock unless `created` says otherwise.
+    /// A comment write through kition-sdk's comment commands (`kition_kit::comments`, with the
+    /// page's anchor): one transaction of the caller, written as them and dated now. Only the
+    /// page's own person names another author or a time (an import, the host naming its person).
     fn comment_write(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
-        let now = clock::now();
-        let caller = comments::Caller { principal: &origin.principal, local: *origin == local_person(), now: &now };
-        let (value, damage) = self.session.execute(origin, |_, tx| comments::write(tx, command, params, &caller))?;
+        let mut caller = kition_kit::comments::Caller::of(origin);
+        caller.person = *origin == local_person();
+        let (value, damage) =
+            self.session.execute(origin, |_, tx| kition_kit::comments::write(tx, command, params, &caller, &comments::PageAnchors))?;
         self.changed(&damage);
         Ok(value)
     }
@@ -593,7 +639,28 @@ impl KitDocument for HtmlDocument {
     /// with `basis` is refused as a conflict when another writer (another agent, another
     /// program's edit of the file) changed the source since that revision, instead of writing
     /// over a change the agent never read. The page has no position to depend on.
-    fn under(&self, command: &str, _params: &Value) -> Result<Option<kition_kit::Under>, String> {
+    ///
+    /// A comment write that names a thread or a comment by `id` holds that object by the same typed
+    /// id the guard reads in others' changes (`thread:…`, `comment:…`, the schema's tool ids): a
+    /// thread's `resolved` and `anchor`, a comment's `body`. Another writer's reply to the thread is
+    /// a new comment and refuses nothing; `comment.add` makes a new thread and holds nothing.
+    fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
+        if kition_kit::comments::WRITES.contains(&command) {
+            let Some(id) = params.get("id").and_then(Value::as_str) else { return Ok(None) };
+            let fields: &[&str] = if id.starts_with(kition_kit::comments::COMMENT) {
+                &["body"]
+            } else if id.starts_with(kition_kit::comments::THREAD) {
+                &["resolved", "anchor"]
+            } else {
+                return Ok(None);
+            };
+            let premise = kition_kit::Premise {
+                fields: Some(fields.iter().map(|field| (*field).to_owned()).collect()),
+                positions: Some(Vec::new()),
+                ..kition_kit::Premise::on(json!(id))
+            };
+            return Ok(Some(kition_kit::Under { premises: vec![premise], ..Default::default() }));
+        }
         if command != "file.setSource" {
             return Ok(None);
         }
@@ -698,6 +765,10 @@ impl KitSessionDocument for HtmlDocument {
     }
 
     fn execute_as(&mut self, command: &str, params: Value, origin: &Origin) -> Result<Value, String> {
+        // An agent runs only the commands offered to it: the kit's own check is an allow-list.
+        if origin.kind == kition_kit::kdm::OriginKind::Agent {
+            refuse_unoffered(command)?;
+        }
         // A key the command's schema does not name is refused, not ignored (platform rule E7a).
         if let Some(schema) = self.parameter_schemas().get(command) {
             kition_kit::schema::refuse_unknown(command, schema, &params)?;
@@ -756,7 +827,7 @@ impl KitSessionDocument for HtmlDocument {
             "file.render" => self.render_picture(&params),
             "file.properties" => Ok(common::properties(self.source())),
             "comment.list" => Ok(comments::list(self.session.replica(), &params)?),
-            _ if comments::WRITES.contains(&command) => self.comment_write(command, &params, origin),
+            _ if kition_kit::comments::WRITES.contains(&command) => self.comment_write(command, &params, origin),
             // In the scope its `scope` parameter names, else the origin's (E14a, M12a).
             "edit.undo" => {
                 let (done, damage) = KitSessionDocument::undo_in(self, history_scope(&params, origin)?)?;

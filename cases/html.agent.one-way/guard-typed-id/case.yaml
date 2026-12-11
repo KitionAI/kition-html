@@ -1,0 +1,21 @@
+format: 1
+id: html.agent.one-way/guard-typed-id
+feature: html.agent.one-way
+intent: >-
+  Concurrency protection holds by the typed id: for each kept write family (file.setSource,
+  comment.add, comment.reply, comment.resolve, comment.edit), through the tools with basis, another
+  writer's change of what the write reads refuses it as a conflict naming the object (`page`,
+  `thread:…`) and writes nothing; another writer's change of another object lets it apply, and
+  both changes are kept.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-html/tests/one_way.rs
+  license: Apache-2.0
+steps:
+  - cargo-test: { package: kition-html, test: one_way, filter: "every_kept_write_family_holds_what_it_reads_by_the_typed_id" }
+expected:
+  - actual: out:exit
+    compare: exit
+tags: [headless]
+since: "2026-12-11"

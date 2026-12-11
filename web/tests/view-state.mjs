@@ -63,7 +63,7 @@ try {
     return near(z2, zoom, 1e-6) && near(x2, x) && near(y2, y)
   }, 100), JSON.stringify({ now: await viewOf(), was: [zoom, x, y] }))
   // An edit saves itself (autosave) with the view kept beside it.
-  await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'comment.add', params: { anchor: { point: { x: 10, y: 10 } }, body: 'Here' } }], false))
+  await page.evaluate(() => window.devHost.connection().ai.run([{ command: 'comment.add', params: { anchor: { page: 'page', point: { x: 10, y: 10 } }, body: 'Here' } }], false))
   step('the page saves with its view kept', await until(async () => (await kept())?.camera !== undefined && page.evaluate(() => window.devHost.changes.at(-1)?.dirty === false)))
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {

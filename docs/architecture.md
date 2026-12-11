@@ -83,11 +83,13 @@ the view rests, when the page goes away, and with each save. A read-only person'
 
 ## Comments
 
-Comment threads use the shared `CommentThread` and `Comment` types of the schema
-(`crates/kition-html-kit/src/comments.rs`): `comment.list`, `comment.add`, `comment.reply`,
-`comment.edit`, `comment.resolve`, `comment.move` and `comment.delete`. A thread is anchored at a
-point of the rendered page, `{ page: "page", point: { x, y }, label? }` in CSS pixels from its
-top-left corner (as `preview.click` takes them). Threads live in the replica, beside the source:
+Comment threads use the shared `CommentThread` and `Comment` types of the schema and kition-sdk's
+comment commands (`kition_kit::comments`): `comment.list`, `comment.add`, `comment.reply`,
+`comment.edit`, `comment.resolve`, `comment.move` and `comment.delete`, which name a thread
+`thread:<id>` and a comment `comment:<id>` (the schema's tool ids, so receipts and conflicts name
+them the same way). The kit gives only the anchor (`crates/kition-html-kit/src/comments.rs`): a
+point of the rendered page, written as `comment.list` reads it, `{ page: "page", point: { x, y },
+label? }` in CSS pixels from its top-left corner (as `preview.click` takes them). Threads live in the replica, beside the source:
 the HTML file never holds them, and a new comment makes the page dirty so that its save writes
 the replica. A comment is written as its caller and changed by its author only; each write is one
 undo step of its writer, and it leaves the preview and its scripts' state as they were. The editor
@@ -108,7 +110,8 @@ zero live bytes until a person edits. An outside change to a nonempty file becom
 | Replace HTML dialog | `page` | From the grant before the dialog opens until cancellation, close or completion of the command. Apply confirms the lease first: when another editor holds it now, or it expired and the host cannot be reached, nothing is written and the person is told why. |
 | Explicit whole-page replacement by command or a live agent | `page` | Request before executing and release when the command settles. |
 | Add a comment thread | None | A new thread is a new object. |
-| Reply to, edit, resolve, move or delete a comment | `thread:<id>` | One command, taken with the `comment` permission. |
+| Reply to, resolve, move or delete a thread (`id` is `thread:<id>`) | `thread:<id>` | One command, taken with the `comment` permission. |
+| Edit or delete one comment (`id` is `comment:<id>`) | None | Only its author changes a comment; taken with the `comment` permission. |
 | Click or advance the preview, pan, zoom, select source text | None | These are personal interactions. |
 
 Every command that writes has a plan in `web/src/leases.ts`: the scope above, or none. While a host

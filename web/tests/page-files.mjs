@@ -38,10 +38,9 @@ const GREEN = [23, 211, 97]
 const PAGE = '<!doctype html><html><head><title>Files</title><style>body{margin:0;display:flex}img{width:40px;height:40px;display:block}</style></head>'
   + '<body><img src="pics/dot.png"><img src="../dot.png"><img src="missing.png"></body></html>'
 const diagnostics = () => kit.getByTestId('html-diagnostics').textContent().catch(() => '')
-/** The page's pixel at (x, y), from the engine's picture of it (`file.render`). */
+/** The page's pixel at (x, y), from the engine's picture of it at full size (the agent's preview). */
 const pixelAt = (x, y) => page.evaluate(async ([x, y]) => {
-  const answer = await window.devHost.connection().ai.run([{ command: 'file.render', params: {} }], false)
-  const png = answer.completed[0].result.png
+  const png = (await window.devHost.connection().ai.preview(1_000_000)).png
   const image = new Image()
   image.src = `data:image/png;base64,${png}`
   await image.decode()

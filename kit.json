@@ -26,7 +26,8 @@
     "leases": ["page", "thread:{objectId}"],
     "serverValidation": false,
     "comments": {
-      "commands": ["comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"]
+      "commands": ["comment.add", "comment.reply", "comment.edit", "comment.resolve", "comment.move", "comment.delete"],
+      "shared": true
     }
   },
   "objectModel": {
@@ -110,6 +111,8 @@
     "drafts": true,
     "objectModel": false,
     "layout": false,
+    "createSize": false,
+    "on": "none",
     "editorOnly": {
       "file.inspect": "html_inspect {path}: details.source is the page's whole HTML source",
       "file.properties": "html_inspect {path}: details.source is the page's whole HTML source (its title is the <title> in it)",
@@ -125,7 +128,7 @@
       "comment.add#created": "comment.add {anchor, body} without it: a comment is dated when it is written",
       "comment.reply#author": "comment.reply {id, body} without it: a reply is written as its caller",
       "comment.reply#created": "comment.reply {id, body} without it: a reply is dated when it is written",
-      "comment.edit#author": "comment.edit {id, comment, body} without it: an agent changes only its own comments"
+      "comment.edit#author": "comment.edit {id, body} without it: an agent changes only its own comments"
     },
     "describe": {
       "noun": "HTML document",

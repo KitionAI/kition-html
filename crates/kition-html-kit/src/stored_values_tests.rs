@@ -36,16 +36,17 @@ fn every_stored_value() -> Result<HtmlDocument, String> {
     doc.execute("file.setSource", json!({ "source": page.replace("Caf\u{e9}", "Caf\u{e9} cr\u{e8}me") }))?;
     let added = doc.execute(
         "comment.add",
-        json!({ "anchor": { "point": { "x": 40.5, "y": 24 }, "label": "Heading" }, "body": "Bigger?", "author": "person:ada", "name": "Ada", "created": "2026-12-06T10:00:00Z" }),
+        json!({ "anchor": { "page": "page", "point": { "x": 40.5, "y": 24 }, "label": "Heading" }, "body": "Bigger?", "author": "person:ada", "name": "Ada", "created": "2026-12-06T10:00:00Z" }),
     )?;
-    let reply = doc.execute("comment.reply", json!({ "id": added["thread"], "body": "Yes", "name": "Ada" }))?;
-    doc.execute("comment.edit", json!({ "id": added["thread"], "comment": reply["comment"], "body": "Yes, 32 px" }))?;
-    doc.execute("comment.resolve", json!({ "id": added["thread"] }))?;
-    doc.execute(
-        "comment.move",
-        json!({ "id": added["thread"], "anchor": { "page": "page", "point": { "x": 12, "y": 300.25 }, "label": "Poster" } }),
+    let reply = doc.execute("comment.reply", json!({ "id": added["id"], "body": "Yes", "name": "Ada" }))?;
+    doc.execute("comment.edit", json!({ "id": reply["id"], "body": "Yes, 32 px" }))?;
+    doc.execute("comment.resolve", json!({ "id": added["id"] }))?;
+    doc.execute("comment.move", json!({ "id": added["id"], "anchor": { "page": "page", "point": { "x": 12, "y": 300.25 }, "label": "Poster" } }))?;
+    doc.execute_as(
+        "comment.add",
+        json!({ "anchor": { "page": "page", "point": { "x": 0, "y": 0 } }, "body": "From the agent" }),
+        &Origin::agent("agent:helper"),
     )?;
-    doc.execute_as("comment.add", json!({ "anchor": { "point": { "x": 0, "y": 0 } }, "body": "From the agent" }), &Origin::agent("agent:helper"))?;
     Ok(doc)
 }
 
@@ -128,7 +129,7 @@ fn the_minimal_file_on_the_format_page_is_what_the_kit_stores() -> Result<(), St
     let mut doc = HtmlDocument::create("Untitled HTML.html", 640, 480)?;
     doc.execute(
         "comment.add",
-        json!({ "anchor": { "point": { "x": 40, "y": 24 }, "label": "Heading" }, "body": "Bigger?", "author": "person:ada", "name": "Ada", "created": "2026-12-06T10:00:00Z" }),
+        json!({ "anchor": { "page": "page", "point": { "x": 40, "y": 24 }, "label": "Heading" }, "body": "Bigger?", "author": "person:ada", "name": "Ada", "created": "2026-12-06T10:00:00Z" }),
     )?;
     let replica = doc.session().replica();
     let stored = content(replica);

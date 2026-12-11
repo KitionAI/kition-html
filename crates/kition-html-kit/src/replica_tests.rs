@@ -212,11 +212,13 @@ fn a_restored_state_is_one_undo_step_and_undoes_exactly() -> Result<(), String> 
 }
 
 #[test]
-fn an_agents_reply_comes_back_unchanged_as_the_schema_has_no_tool_ids() -> Result<(), String> {
-    // `kit.html` declares no tool ids: `modelReply` answers every reply as it is, the page's own
-    // object id included, without reading the document.
+fn an_agents_reply_about_the_page_comes_back_unchanged_as_the_page_has_no_tool_id() -> Result<(), String> {
+    // The page declares no tool id (only comment threads and comments do, `thread:…` and
+    // `comment:…`, as kition-sdk's comment commands name them): `modelReply` answers a reply
+    // about the page as it is, the page's own object id included.
     let doc = HtmlDocument::open("page.html", PAGE.as_bytes())?;
-    assert!(!model::schema().has_tool_ids());
+    let schema = model::schema();
+    assert!(schema.type_def("Page").map_err(|error| error.to_string())?.tool_id.is_none());
     let page = doc.session().replica().objects_of_type("Page").first().map(ToString::to_string).ok_or("no page")?;
     let mut keyed = serde_json::Map::new();
     keyed.insert(page.clone(), json!({ "source": "<p>x</p>" }));
