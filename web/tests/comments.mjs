@@ -134,8 +134,10 @@ try {
   step('reopened, its pin shows', await until(async () => (await pinAt(thread.id)) !== null, 200))
   step('reopened, the panel shows the thread', (await openPanel()) && (await until(async () => (await panel().textContent()).includes('Is the heading big enough?'))))
 
-  // Delete: the agent's thread whole, then the reply, then the thread with its last comment.
-  await ai([{ command: 'comment.delete', params: { id: agents.id } }])
+  // Delete: the agent's thread whole, then the reply, then the thread with its last comment. A
+  // whole thread is deleted through the editor (the host's `origin: 'system'`), as the person's
+  // editor deletes it: comment.delete is the editor's command, closed to agents.
+  await page.evaluate(async (id) => window.devHost.connection().ai.run([{ command: 'comment.delete', params: { id } }], false, { origin: 'system' }), agents.id)
   step('a thread is deleted whole', await until(async () => (await threads()).length === 1))
   await kit.getByTestId('html-comments-panel-thread-body').first().click()
   const deletes = kit.getByTestId('html-comments-panel-thread-delete')
