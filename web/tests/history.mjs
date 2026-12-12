@@ -49,7 +49,7 @@ const kit = page.frameLocator('#kit')
 const source = kit.getByTestId('html-source')
 /** The engine's page source, as the editor's session holds it. */
 const engineSource = () => page.evaluate(async () => {
-  const answer = await window.devHost.connection().ai.inspect()
+  const answer = await window.devHost.connection().ai.inspect({ origin: 'system' })
   return String((answer.details ?? answer).source ?? '')
 })
 /** The replica's own id, as the editor answers it. */

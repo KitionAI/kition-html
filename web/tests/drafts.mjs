@@ -34,7 +34,7 @@ const until = async (check, message) => {
 }
 /** The page's source as the engine answers it, in the document or (`draft`) in the agent's draft. */
 const engineSource = (draft = false) => page.evaluate(async (draft) => {
-  const answer = await window.devHost.connection().ai.inspect(draft ? { draft: true } : {})
+  const answer = await window.devHost.connection().ai.inspect(draft ? { draft: true } : { origin: 'system' })
   return String((answer.details ?? answer).source ?? '')
 }, draft)
 /** The source the editor shows and the engine holds are both `text`. */

@@ -117,7 +117,7 @@ try {
   }
   // The same-page replacement cannot start. The holder, version and personal undo stay intact.
   const state = () => page.evaluate(async () => {
-    const c = window.devHost.connection(), inspected = await c.ai.inspect()
+    const c = window.devHost.connection(), inspected = await c.ai.inspect({ origin: 'system' })
     return [[...new Uint8Array(await c.replica.version())], (inspected.details ?? inspected).canUndo]
   })
   const before = await state()

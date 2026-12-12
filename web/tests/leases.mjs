@@ -64,7 +64,7 @@ try {
   // What the kit hears as the document's leases (the host's own list is unchanged).
   const heard = (leases) => page.evaluate((leases) => window.devHost.connection().leasesChanged(leases), leases)
   const engineSource = () => page.evaluate(async () => {
-    const answer = await window.devHost.connection().ai.inspect()
+    const answer = await window.devHost.connection().ai.inspect({ origin: 'system' })
     return String((answer.details ?? answer).source ?? '')
   })
   /** Opens Replace HTML…, lets `meanwhile` happen while the dialog holds the lease, then applies `text`. */
