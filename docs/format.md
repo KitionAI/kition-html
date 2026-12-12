@@ -81,6 +81,8 @@ Generated from the kit's `model/schema.json` (`kit.html`, schema version 1). The
 
 ### `Comment`
 
+tool id `comment:` + `$id`.
+
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
 | `author` | string |  |  |
@@ -89,6 +91,8 @@ Generated from the kit's `model/schema.json` (`kit.html`, schema version 1). The
 | `name` | string |  | optional |
 
 ### `CommentThread`
+
+tool id `thread:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
