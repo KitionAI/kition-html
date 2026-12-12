@@ -27,7 +27,7 @@
     "test:viewer": "node tests/viewer.mjs chromium && node tests/viewer.mjs webkit"
   },
   "dependencies": {
-    "@kition/sdk": "npm:@kitionstage/sdk@0.2.0-stage.23",
+    "@kition/sdk": "0.2.2",
     "@kition/tessera": "0.2.0",
     "diff": "^8.0.2",
     "react": "^19.3.1",
