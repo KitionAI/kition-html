@@ -522,6 +522,18 @@ impl KitDocument for HtmlDocument {
         Ok(json!({"canUndo":self.session.can_undo(),"canRedo":self.session.can_redo(),
         "width":self.width(),"height":self.height(),"source":self.source(),"javascript":true,"engine":"Blitz CPU"}))
     }
+    /// What an agent reads through the person's editor (`ai/inspect`), as `html_inspect` answers it:
+    /// [`KitDocument::inspect`] without the editor's state ([`EDITOR_STATE`], the person's viewport),
+    /// which kition-headless leaves out of what an agent reads.
+    fn agent_inspect(&self) -> Result<Value, String> {
+        Ok(kition_kit::document_content(self.inspect()?, EDITOR_STATE))
+    }
+    /// The commands an agent is offered through the person's editor (`ai/commands`), as the
+    /// headless kit lists them to `html_commands`: those of the allow-list ([`AGENT_COMMANDS`]),
+    /// none of those kit.json keeps for a person (`agent.editorOnly`).
+    fn agent_commands(&self) -> Vec<KitCommand> {
+        self.commands().into_iter().filter(|command| AGENT_COMMANDS.contains(&command.id.as_str())).collect()
+    }
     fn commands(&self) -> Vec<KitCommand> {
         let mut commands = [
             (

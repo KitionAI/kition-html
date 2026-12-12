@@ -700,3 +700,47 @@ async fn every_kept_write_family_holds_what_it_reads_by_the_typed_id() {
     assert_eq!(ws.read(path), theirs, "comments are never in the file");
     ws.close().await;
 }
+
+// The agent's face through the person's editor.
+
+/// An agent working through the open editor (`ai/commands`, `ai/inspect`: the page's
+/// `agentCommands()` and `agentInspect()`) is offered what the headless kit offers it: the
+/// commands `html_commands` lists, each as the catalogue declares it, none kept for a person, and
+/// the details `html_inspect` reads, without the person's viewport. The editor's own `commands()`
+/// and `inspect()` keep the person's.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_editor_offers_an_agent_the_commands_and_reads_of_the_headless_kit() {
+    let doc = HtmlDocument::open("Plan.html", PAGE.as_bytes()).unwrap();
+    let offered: BTreeSet<String> = doc.agent_commands().into_iter().map(|command| command.id).collect();
+    assert_eq!(offered, names(OFFERED));
+    let person = doc.commands();
+    for command in doc.agent_commands() {
+        let theirs = person.iter().find(|candidate| candidate.id == command.id).unwrap();
+        assert_eq!(command.schema, theirs.schema, "{}", command.id);
+    }
+    for (key, _) in closed().iter().filter(|(key, _)| !key.contains('#')) {
+        assert!(!offered.contains(key), "{key} is offered to an agent through the editor");
+        assert!(person.iter().any(|command| &command.id == key), "{key} left the person's catalogue");
+    }
+
+    let ws = Workspace::new("editor-face");
+    ws.write("Plan.html", PAGE);
+    let headless: BTreeSet<String> = ws.ok("html_commands", json!({ "path": "Plan.html" })).await["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|listed| listed["id"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(offered, headless, "the editor and html_commands offer one list");
+    let read = ws.ok("html_inspect", json!({ "path": "Plan.html" })).await;
+    let face = doc.agent_inspect().unwrap();
+    for key in kition_html_kit::EDITOR_STATE {
+        assert!(face.get(key).is_none(), "the agent reads the person's viewport `{key}`: {face}");
+        assert!(read["details"].get(key).is_none(), "html_inspect reads `{key}`: {read}");
+        assert!(doc.inspect().unwrap().get(key).is_some(), "the editor keeps `{key}`");
+    }
+    for (key, value) in face.as_object().unwrap() {
+        assert_eq!(read["details"].get(key), Some(value), "`{key}`: the editor's agent face and html_inspect differ: {read}");
+    }
+    ws.close().await;
+}
