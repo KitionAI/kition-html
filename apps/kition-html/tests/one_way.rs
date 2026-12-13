@@ -352,6 +352,7 @@ fn closed_step(key: &str, thread: &str, comment: &str, author: &str) -> (String,
         "file.setSource#base" => json!({ "source": PAGE.replace("Plan", "Plans"), "base": PAGE }),
         "edit.undo#scope" | "edit.redo#scope" => json!({ "scope": "person" }),
         "comment.move" => json!({ "id": thread, "anchor": anchor }),
+        "comment.goto" | "comment.next" | "comment.previous" => json!({ "id": thread }),
         "comment.delete" => json!({ "id": thread }),
         "comment.add#author" => json!({ "anchor": anchor, "body": "Mine", "author": author }),
         "comment.add#created" => json!({ "anchor": anchor, "body": "Mine", "created": "2026-01-01T00:00:00Z" }),
@@ -367,8 +368,15 @@ fn closed_step(key: &str, thread: &str, comment: &str, author: &str) -> (String,
 async fn each_command_kept_for_a_person_is_refused_naming_the_kept_way() {
     let ws = Workspace::new("closed");
     ws.write("Plan.html", PAGE);
-    let closed = closed();
+    let navigation = ["comment.goto", "comment.next", "comment.previous"];
+    let (visits, mut closed): (Vec<_>, Vec<_>) = closed().into_iter().partition(|(key, _)| navigation.contains(&key.as_str()));
     assert_eq!(closed.len(), 15, "{closed:?}");
+    assert_eq!(visits.len(), 3, "{visits:?}");
+    for id in navigation {
+        assert!(visits.iter().any(|(key, instead)| key == id && instead.starts_with("comment.list")), "{visits:?}");
+    }
+    closed.extend(visits);
+    assert_eq!(closed.len(), 18, "{closed:?}");
     for (key, instead) in &closed {
         let (command, params) = closed_step(key, "thread-id", "comment-id", "someone-else");
         let refused = ws.refused("html_run", json!({ "path": "Plan.html", "steps": [{ "command": command, "params": params }] })).await;
