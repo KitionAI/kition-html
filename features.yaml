@@ -79,7 +79,7 @@ features:
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
     paths: [crates/kition-html-kit/src/comments.rs, crates/kition-html-kit/src/comments_tests.rs, crates/kition-html-kit/model/schema.json, web/src/CommentPins.tsx, web/src/App.tsx, web/tests/comments.mjs]
     gap: "A thread is anchored to a point of the page, not to an element or to a range of the source, so it does not follow the content when the source changes."
-    cases: [html.review.comments/threads, html.review.comments/editor]
+    cases: [html.review.comments/threads, regressions/issue-comment-navigation, html.review.comments/editor]
     since: "2026-12-03"
   - id: html.page.edit
     title: "Edit the page's HTML, undo and redo, save it and reopen it as edited"

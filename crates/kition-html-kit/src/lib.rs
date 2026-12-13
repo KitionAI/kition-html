@@ -628,6 +628,7 @@ impl KitDocument for HtmlDocument {
         })
         .collect::<Vec<_>>();
         commands.extend(comments::commands());
+        commands.extend(kition_kit::comments::navigation_commands());
         kition_kit::files::declare(&mut commands, files::FILES);
         commands
     }
@@ -838,6 +839,10 @@ impl KitSessionDocument for HtmlDocument {
             "file.inspect" => Ok(common::inspect(self.source())),
             "file.render" => self.render_picture(&params),
             "file.properties" => Ok(common::properties(self.source())),
+            _ if kition_kit::comments::NAVIGATION.contains(&command) => {
+                let listed = comments::list(self.session.replica(), &json!({}))?;
+                kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string())
+            }
             "comment.list" => Ok(comments::list(self.session.replica(), &params)?),
             _ if kition_kit::comments::WRITES.contains(&command) => self.comment_write(command, &params, origin),
             // In the scope its `scope` parameter names, else the origin's (E14a, M12a).
