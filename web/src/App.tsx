@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  Button, Dialog, NumberField, toast, EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement,
+  EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement,
   catalogTabs, createKitStrings, fileTab, kitLeases, useKitEditor, useKitEditorState, useKitSession, useUi, withObjectLease, withPhrases,
   type CommentsOptions, type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool, type KitViewState,
 } from '@kition/sdk/editor'
@@ -20,7 +20,6 @@ type HtmlState = { source: string }
 const describe = (info: KitEngineInfo): HtmlState => ({ source: String(info.inspected.source ?? '') })
 const catalogs = {
   'en-US': {
-    movieTitle: 'Export MP4…', movieInfo: 'Render a silent movie from page load. Preview clicks are not recorded.', movieSeconds: 'Seconds', movieFps: 'Frames per second', movieWrite: 'Export MP4', movieCancel: 'Cancel', movieBusy: 'Rendering…', movieDone: 'Exported {name}',
     source: 'HTML source', preview: 'Preview', limits: 'HTML, CSS and JavaScript preview', previewFailed: 'Could not update preview', verticalScroll: 'Vertical scroll', horizontalScroll: 'Horizontal scroll', sourceFailed: 'Could not update HTML',
     // Why a change was not made while others edit the page (leases.ts).
     leaseHeld: '{name} is editing this page', leaseHeldSomeone: 'Someone else is editing this page',
@@ -30,7 +29,6 @@ const catalogs = {
     commentPoint: 'A point on the page',
   },
   'zh-CN': {
-    movieTitle: '导出 MP4…', movieInfo: '从页面加载时开始渲染静音视频，不录制预览中的点击。', movieSeconds: '时长（秒）', movieFps: '每秒帧数', movieWrite: '导出 MP4', movieCancel: '取消', movieBusy: '正在渲染…', movieDone: '已导出 {name}',
     source: 'HTML 源代码', preview: '预览', limits: 'HTML、CSS 和 JavaScript 预览', previewFailed: '无法更新预览', verticalScroll: '垂直滚动', horizontalScroll: '水平滚动', sourceFailed: '无法更新 HTML',
     leaseHeld: '{name} 正在编辑这个页面', leaseHeldSomeone: '有人正在编辑这个页面',
     leaseUnreachable: '连不上其他编辑者：连接恢复前不能替换这个页面',
@@ -47,7 +45,7 @@ const PHRASES = {
   'zh-CN': {
     Edit: '编辑', 'Replace HTML…': '替换 HTML…', 'Replace HTML': '替换 HTML', Undo: '撤销', Redo: '重做',
     'Click preview': '点击预览', 'Advance preview time': '推进预览时间', Inspect: '检查', 'Preview the page': '预览页面',
-    Bytes: '字节数',
+    'Export movie': '导出视频', Duration: '时长（毫秒）', Fps: '帧率', Bytes: '字节数',
   },
 }
 
@@ -101,6 +99,7 @@ export function App({ host }: { host: HostConnection }) {
   // A command takes the lease its plan names while it runs; one that writes with no plan is refused
   // while a host coordinates leases (L4). Typing goes straight to the engine (`typeSource`): it merges as text.
   const run = useCallback<Session['run']>(async (command, params = {}, ...rest) => {
+    if (command === 'file.export') await pendingSource.current
     const plan = planLease(command, params, writesOf(writes))
     if (!plan) {
       if (!kitLeases(host).available) return base.run(command, params, ...rest)
@@ -150,11 +149,7 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
   const sourceField = useRef<HTMLTextAreaElement>(null)
   // File (KitCommon CM-S1: Properties…, from the engine's file.properties), then Edit.
   const { byId, host, t, phrase } = editor
-  const [movie, setMovie] = useState(false)
-  const tabs = useMemo(() => [fileTab({ byId, host, t }, {
-    own: [{ label: t('movieTitle'), command: 'kit:file.export' }],
-    onKitCommand: (command) => { if (command === 'kit:file.export') setMovie(true) },
-  }), ...catalogTabs(htmlMenus(t), { phrase })], [byId, host, t, phrase])
+  const tabs = useMemo(() => [fileTab({ byId, host, t }), ...catalogTabs(htmlMenus(t), { phrase })], [byId, host, t, phrase])
   const shown = useMemo(() => diagnosticText(editor.host.init.locale), [editor.host])
   const readOnly = editor.host.readOnly || ui.state('command:file.setSource', ['Edit']).denied
 
@@ -313,15 +308,6 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
     <EditorFrame autosave={!readOnly} commentOptions={commentOptions} tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} findOptions={findOptions} ownKeys={manifest.ui.keys}
       propertiesOptions={{ factLabels: (key) => key === 'Bytes' ? phrase(key) : undefined }}
       status={<span data-testid="html-status">{editor.t('limits')}</span>}>
-      {movie && <MovieDialog onClose={() => setMovie(false)} write={async (seconds, fps) => {
-        await pendingSource.current
-        const doc = session.doc
-        if (!doc) throw new Error(t('previewFailed'))
-        const base = host.init.document.path.replace(/\.html?$/i, '')
-        const bytes = await doc.invoke<Uint8Array>('renderMp4', Math.round(seconds * 1000), fps)
-        const written = await host.exportFile(base + '.mp4', bytes)
-        toast('success', t('movieDone', { name: written.split('/').pop() ?? written }))
-      }} />}
       <PageReplacement doc={session.doc} replace={(source, base) => typeSource('file.setSource', { source, base })} />
       <HtmlPanes>
         <KitElement id="panel:source">
@@ -392,33 +378,4 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
 /** The source and the preview side by side. */
 function HtmlPanes({ children }: { children: ReactNode }) {
   return <div className="html-editor">{children}</div>
-}
-
-function MovieDialog({ onClose, write }: { onClose: () => void; write: (seconds: number, fps: number) => Promise<void> }) {
-  const { t } = useKitEditor()
-  const [duration, setDuration] = useState(3)
-  const [fps, setFps] = useState(24)
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState('')
-  const save = async () => {
-    if (busy) return
-    setBusy(true)
-    setFailure('')
-    try {
-      await write(duration, fps)
-      onClose()
-    } catch (error) {
-      setFailure(String(error))
-      setBusy(false)
-    }
-  }
-  return <Dialog title={t('movieWrite')} onClose={() => { if (!busy) onClose() }} testId="html-movie" actions={<>
-    <Button disabled={busy} onClick={onClose}>{t('movieCancel')}</Button>
-    <Button disabled={busy} onClick={() => void save()}>{t(busy ? 'movieBusy' : 'movieWrite')}</Button>
-  </>}>
-    <p>{t('movieInfo')}</p>
-    <NumberField label={t('movieSeconds')} value={duration} min={0.1} max={60} step={0.1} disabled={busy} onChange={(value, final) => final && setDuration(value)} />
-    <NumberField label={t('movieFps')} value={fps} min={1} max={60} step={1} disabled={busy} onChange={(value, final) => final && setFps(Math.round(value))} />
-    {failure && <p role="alert">{failure}</p>}
-  </Dialog>
 }

@@ -64,6 +64,7 @@ use model::{HtmlModel, validate_source, write_source};
 /// listed here.
 pub const AGENT_COMMANDS: &[&str] = &[
     "file.setSource",
+    "file.export",
     "preview.click",
     "preview.advance",
     "edit.undo",
@@ -538,6 +539,13 @@ impl KitDocument for HtmlDocument {
     fn commands(&self) -> Vec<KitCommand> {
         let mut commands = [
             (
+                "file.export",
+                "Export movie",
+                "Renders a silent MP4 from page load. Use duration in milliseconds (1 to 60000, default 3000) and fps (1 to 60, default 24). The preview and source stay unchanged.",
+                true,
+                Some("{ format: mp4, duration?: int, fps?: int }"),
+            ),
+            (
                 "file.setSource",
                 "Replace HTML",
                 "Replaces the whole page with `source` (an HTML document, at most 8 MiB) as one undo step; answers `changed: false` when the source is already the same. The one way an agent writes the page: send the whole source `html_inspect` read (`details.source`), changed where asked.",
@@ -616,7 +624,7 @@ impl KitDocument for HtmlDocument {
                 description: description.into(),
                 output_schema: output_schema(id),
                 menu: matches!(id, "file.setSource" | "edit.find" | "edit.replace" | "edit.undo" | "edit.redo").then(|| vec!["Edit".into()]),
-                mutates: !matches!(id, "preview.click" | "preview.advance" | "edit.find" | "file.inspect" | "file.render" | "file.properties"),
+                mutates: !matches!(id, "file.export" | "preview.click" | "preview.advance" | "edit.find" | "file.inspect" | "file.render" | "file.properties"),
                 enabled,
                 params: params.map(str::to_owned),
                 // `source` is published required, so the editor asks for it (Edit › Replace HTML…)
@@ -725,6 +733,11 @@ impl KitDocument for HtmlDocument {
 /// a time in whole milliseconds. The others are read from their notation.
 fn parameter_schema(id: &str) -> Option<Value> {
     match id {
+        "file.export" => Some(json!({
+            "format": {"type":"string","enum":["mp4"],"required":true,"description":"A silent MP4 movie"},
+            "duration": {"type":"integer","unit":"ms","minimum":1,"maximum":60000,"default":3000,"description":"Movie duration in milliseconds"},
+            "fps": {"type":"integer","minimum":1,"maximum":60,"default":24,"description":"Pictures per second"}
+        })),
         "preview.click" => Some(json!({
             "x": { "type": "number", "required": true, "unit": "px", "description": "CSS pixels from the page's left edge" },
             "y": { "type": "number", "required": true, "unit": "px", "description": "CSS pixels from the page's top edge" },
@@ -751,6 +764,10 @@ fn output_schema(id: &str) -> Option<Value> {
         "end": { "type": "integer", "description": "Where the match shown ends in the source, in Unicode scalar values" },
     });
     match id {
+        "file.export" => Some(json!({"type":"object","additionalProperties":false,"properties":{
+            "data":{"type":"string","required":true,"description":"Base64 MP4"},
+            "mime":{"type":"string","required":true,"description":"Movie MIME type"}
+        }})),
         "preview.click" | "preview.advance" => Some(
             json!({"type":"object","additionalProperties":false,"properties":{"changed":{"type":"boolean","required":true,"description":"whether the rendered page changed"}}}),
         ),
@@ -799,6 +816,14 @@ impl KitSessionDocument for HtmlDocument {
             kition_kit::schema::refuse_unknown(command, schema, &params)?;
         }
         match command {
+            "file.export" => {
+                use base64::Engine as _;
+                let mut options = params;
+                let format = options.as_object_mut().and_then(|map| map.remove("format"));
+                let format = format.as_ref().and_then(Value::as_str).ok_or("file.export requires format mp4")?;
+                let bytes = self.export(format, &options)?;
+                Ok(json!({"data":base64::engine::general_purpose::STANDARD.encode(bytes),"mime":"video/mp4"}))
+            }
             "preview.advance" | "preview.click" => {
                 let changed = if command == "preview.advance" {
                     let duration = params.get("duration").and_then(Value::as_u64).filter(|duration| *duration <= 1000).ok_or_else(|| {
@@ -985,10 +1010,6 @@ mod web {
             self.0.render_png().map_err(|e| JsError::new(&e))
         }
 
-        #[wasm_bindgen(js_name=renderMp4)]
-        pub fn render_mp4(&self, duration: u32, fps: u32) -> Result<Vec<u8>, JsError> {
-            self.0.render_mp4(&serde_json::json!({"duration":duration,"fps":fps})).map_err(|e| JsError::new(&e))
-        }
         /// Opens a file with the replica the host stored for it (engine contract 2).
         #[wasm_bindgen(js_name=openWithReplica)]
         pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<WebDocument, JsError> {
