@@ -44,10 +44,9 @@ const CORPUS: &[(&str, &str)] = &[
     ("workshop-signup.html", include_str!("../../../conformance/pages/workshop-signup.html")),
 ];
 
-/// The commands an agent is offered.
+/// The commands an agent is offered as run steps, both live and headless.
 const OFFERED: &[&str] = &[
     "file.setSource",
-    "file.export",
     "preview.click",
     "preview.advance",
     "edit.undo",
@@ -58,6 +57,11 @@ const OFFERED: &[&str] = &[
     "comment.edit",
     "comment.resolve",
 ];
+
+/// The engine also accepts the command the host calls on behalf of html_export.
+fn engine_commands() -> BTreeSet<String> {
+    names(OFFERED).into_iter().chain(["file.export".to_owned()]).collect()
+}
 
 const PAGE: &str = "<!doctype html><title>Plan</title><h1>Concert day</h1><p>Doors at seven.</p>";
 
@@ -264,6 +268,12 @@ async fn every_example_in_the_guide_runs_as_written() {
 async fn the_export_tool_writes_a_decodable_movie_without_returning_its_bytes_as_a_step() {
     let ws = Workspace::new("movie");
     ws.write("Plan.html", PAGE);
+    assert!(ws.listed("Plan.html", "file.export").await.is_none());
+    let doc = HtmlDocument::open("Plan.html", PAGE.as_bytes()).unwrap();
+    let command = doc.commands().into_iter().find(|command| command.id == "file.export").unwrap();
+    let schema = command.schema.unwrap();
+    assert_eq!(schema.as_object().unwrap().keys().cloned().collect::<BTreeSet<_>>(), names(&["format", "duration", "fps"]));
+    assert_eq!(schema["format"]["enum"], json!(["mp4"]));
     let params = json!({"format":"mp4", "duration":500, "fps":4});
     let denied = ws.refused("html_run", json!({"path":"Plan.html", "steps":[{"command":"file.export","params":params}]})).await;
     assert!(denied.contains("html_export"), "{denied}");
@@ -277,8 +287,11 @@ async fn the_export_tool_writes_a_decodable_movie_without_returning_its_bytes_as
         assert!(frame.width > 0 && frame.height > 0);
         assert_eq!(frame.rgba.len(), frame.width as usize * frame.height as usize * 4);
     }
-    ws.refused("html_export", input).await;
+    let copy = ws.ok("html_export", input).await;
+    assert_eq!(copy["files"][0]["path"], "Shot 2.mp4");
     assert_eq!(std::fs::read(ws.dir.join("Shot.mp4")).unwrap(), saved);
+    let second = std::fs::read(ws.dir.join("Shot 2.mp4")).unwrap();
+    assert_eq!(kition_media_playback::VideoClock::open(second.into()).unwrap().duration(), 0.5);
     for options in [json!({"colour":"red"}), json!({"duration":0}), json!({"fps":61})] {
         ws.refused("html_export", json!({"path":"Plan.html","to":"Bad.mp4","options":options})).await;
         assert!(!ws.dir.join("Bad.mp4").exists());
@@ -293,22 +306,12 @@ async fn each_command_offered_lists_exactly_the_members_it_takes() {
     let doc = HtmlDocument::open("Plan.html", PAGE.as_bytes()).unwrap();
     let kept: Vec<String> = closed().into_iter().map(|(key, _)| key).filter(|key| !key.contains('#')).collect();
     let offered: BTreeSet<String> = doc.commands().into_iter().map(|command| command.id).filter(|id| !kept.contains(id)).collect();
-    assert_eq!(offered, names(OFFERED));
+    assert_eq!(offered, engine_commands());
 
     let ws = Workspace::new("written-forms");
     ws.write("Plan.html", PAGE);
     let mut listed = std::collections::HashMap::new();
     for id in OFFERED {
-        // The engine exposes the byte-producing command to the export tool. A run
-        // step must never send those bytes back to the caller in the tool result.
-        if *id == "file.export" {
-            assert!(ws.listed("Plan.html", id).await.is_none());
-            let command = doc.agent_commands().into_iter().find(|command| command.id == *id).unwrap();
-            let schema = command.schema.unwrap();
-            assert_eq!(schema.as_object().unwrap().keys().cloned().collect::<BTreeSet<_>>(), names(&["format", "duration", "fps"]));
-            assert_eq!(schema["format"]["enum"], json!(["mp4"]));
-            continue;
-        }
         let params = ws.listed("Plan.html", id).await.unwrap_or_else(|| panic!("{id} is listed"));
         listed.insert(*id, params);
     }
@@ -594,7 +597,7 @@ fn every_command_is_offered_to_an_agent_or_kept_for_a_person_exactly_once() {
     use kition_kit::session::KitSessionDocument;
 
     let offered = names(kition_html_kit::AGENT_COMMANDS);
-    assert_eq!(offered, names(OFFERED));
+    assert_eq!(offered, engine_commands());
     let kept: BTreeSet<String> = closed().into_iter().map(|(key, _)| key).filter(|key| !key.contains('#')).collect();
     let mut doc = HtmlDocument::open("Plan.html", PAGE.as_bytes()).unwrap();
     let all: BTreeSet<String> = doc.commands().into_iter().map(|command| command.id).collect();

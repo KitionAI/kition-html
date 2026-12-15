@@ -532,9 +532,10 @@ impl KitDocument for HtmlDocument {
     }
     /// The commands an agent is offered through the person's editor (`ai/commands`), as the
     /// headless kit lists them to `html_commands`: those of the allow-list ([`AGENT_COMMANDS`]),
-    /// none of those kit.json keeps for a person (`agent.editorOnly`).
+    /// none of those kit.json keeps for a person (`agent.editorOnly`). Only the dedicated
+    /// `html_export` tool calls the byte-producing command. It is never a run step.
     fn agent_commands(&self) -> Vec<KitCommand> {
-        self.commands().into_iter().filter(|command| AGENT_COMMANDS.contains(&command.id.as_str())).collect()
+        self.commands().into_iter().filter(|command| command.id != "file.export" && AGENT_COMMANDS.contains(&command.id.as_str())).collect()
     }
     fn commands(&self) -> Vec<KitCommand> {
         let mut commands = [
