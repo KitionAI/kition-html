@@ -16,7 +16,7 @@ const alone = window.setTimeout(() => root.render(<p className="kui-message">Ope
 // commands and parameters kept for a person (`agent.editorOnly`), as the headless kit refuses them.
 void connectHost({
   id: manifest.id, version: manifest.version, capabilities: ['ai', 'replica', 'presence', 'lease', 'history-authors'], brand: manifest.ui.brand, display: manifest.ui.display,
-  agent: manifest.agent,
+  exports: manifest.exports, exportData: manifest.agent.export.data, agent: manifest.agent,
   ui: defineKitUi({ menus: htmlMenus(createKitStrings({}, 'en-US')), tools: [], panels: [{ id: 'panel:source', label: 'source' }], tabs: [], groups: [], controls: [] }),
 }).then((host) => {
   window.clearTimeout(alone)
