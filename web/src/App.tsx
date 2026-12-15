@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement,
   catalogTabs, createKitStrings, fileTab, kitLeases, useKitEditor, useKitEditorState, useKitSession, useUi, withObjectLease, withPhrases,
-  type CommentsOptions, type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool, type KitViewState,
+  type CommentsOptions, type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool, type KitViewState, type RasterView,
 } from '@kition/sdk/editor'
 import manifest from '../../kit.json'
 import { SourceBox, type SourceMatch } from './SourceBox'
@@ -138,6 +138,9 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
   const panBounds = useMemo(() => pageScrollArea(pageWidth, pageHeight, zoom), [pageWidth, pageHeight, zoom])
   const previewPanel = useRef<HTMLElement>(null)
   // The person's view: read once the preview has its first view, written as it rests.
+  // Pan bounds may report a view before the canvas fits the page. Its
+  // memory is first populated by the fitted view in the resize observer.
+  const viewMemory = useRef<RasterView | null>(null)
   const [laidOut, setLaidOut] = useState(false)
   const pageSize = useMemo(() => ({ width: pageWidth, height: pageHeight }), [pageWidth, pageHeight])
   const kept = useHtmlViewState(editor.host, session.doc, canvas, pageSize, laidOut)
@@ -352,10 +355,10 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
           </section>
         </KitElement>
         <section className="html-preview-panel" aria-label={editor.t('preview')} ref={previewPanel} data-testid="html-preview-panel" data-picture={pageWidth > 0 ? `${pageWidth} ${pageHeight}` : undefined}>
-          <KitDocumentCanvas tool={previewTool} canvas={canvas} testId="html-preview" panBounds={panBounds} onView={(view) => {
+          <KitDocumentCanvas tool={previewTool} canvas={canvas} viewMemory={viewMemory} testId="html-preview" panBounds={panBounds} onView={(view) => {
             setZoom(view.zoom)
             views.set(view)
-            setLaidOut(true)
+            if (viewMemory.current && view.width > 0 && view.height > 0) setLaidOut(true)
             kept.moved()
             // The view, for the scroll test's checks (zoom and the document point at the top left).
             previewPanel.current?.setAttribute('data-view', `${view.zoom} ${view.x} ${view.y}`)

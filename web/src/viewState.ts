@@ -51,7 +51,6 @@ export function useHtmlViewState(host: HostConnection, doc: unknown, canvas: Ref
   // Read once per opened document, after the preview has its first view.
   useEffect(() => {
     if (!keeps || !doc || !laidOut || restored.current === doc) return
-    restored.current = doc
     ready.current = false
     let current = true
     void (async () => {
@@ -64,6 +63,8 @@ export function useHtmlViewState(host: HostConnection, doc: unknown, canvas: Ref
         const camera = clampCamera({ ...kept.camera, zoom }, view, size.current.width, size.current.height)
         canvas.current?.panTo(camera.x, camera.y)
       }
+      // A cancelled read must not mark this document as restored.
+      restored.current = doc
       ready.current = true
     })()
     return () => {
