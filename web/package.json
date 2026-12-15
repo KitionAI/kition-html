@@ -1,6 +1,6 @@
 {
   "name": "kition-html-ui",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "packageManager": "pnpm@10.34.9",
   "description": "The HTML kit editor with source editing and Worker-rendered previews.",
@@ -27,8 +27,8 @@
     "test:viewer": "node tests/viewer.mjs chromium && node tests/viewer.mjs webkit"
   },
   "dependencies": {
-    "@kition/sdk": "0.2.2",
-    "@kition/tessera": "0.2.0",
+    "@kition/sdk": "0.2.3",
+    "@kition/tessera": "0.2.1",
     "diff": "^8.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -180,7 +180,7 @@ diagnostics are new or resolved. The agent's guide is [agent/guide.md](agent/gui
 
 ## Maturity
 
-Version 0.2.2 · KHP 202612, conformance level `basic`.
+Version 0.2.3 · KHP 202612, conformance level `basic`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |
