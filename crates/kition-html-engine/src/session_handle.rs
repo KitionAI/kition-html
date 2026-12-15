@@ -58,6 +58,10 @@ impl SessionHandle {
         }
     }
 
+    pub fn recordings(&self) -> Result<Vec<crate::Recording>, String> {
+        self.call(|session| session.recordings())
+    }
+
     pub fn frame(&self, scale: f64) -> Result<Rendered, String> {
         self.call(move |session| session.frame(scale))
     }

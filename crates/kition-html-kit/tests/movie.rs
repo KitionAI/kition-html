@@ -35,3 +35,63 @@ fn movie_has_its_own_timer_and_preserves_preview() {
         assert!(page.export("mp4", &invalid).is_err());
     }
 }
+
+fn tone() -> Vec<u8> {
+    use kition_media_assembly::{Wave, wave};
+    let pcm: Vec<u8> = (0..12000).flat_map(|i| (0.36 * (i as f64 * 0.12).sin()).to_le_bytes()).collect();
+    let mut out = Vec::new();
+    wave(pcm.as_slice(), &mut out, Wave { channels: 1, sample_rate: 48000, bits: 16 }).unwrap();
+    out
+}
+
+#[test]
+fn movie_sound_follows_autoplay_loop_and_mute() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use kition_media_assembly::{Format, SampleOptions, samples};
+    let html = format!(
+        r#"<audio muted autoplay src="absent.wav"></audio><audio src="click.wav"></audio>
+        <audio autoplay loop><source src="data:audio/wav;base64,{}"></audio>"#,
+        STANDARD.encode(tone())
+    );
+    let mut page = HtmlDocument::open("Page.html", html.as_bytes()).unwrap();
+    page.set_viewport(64, 48, false).unwrap();
+    let options = json!({"fps":4,"duration":500});
+    let mut pcm = Vec::new();
+    let movie = page.export("mp4", &options).unwrap();
+    let info = samples(movie, SampleOptions { format: Format::F32le, ..Default::default() }, &mut pcm).unwrap();
+    assert_eq!((info.track_count, info.frames), (2, 24000));
+    let frames = pcm.as_chunks::<4>().0;
+    for half in frames.as_chunks::<24000>().0 {
+        assert!(half.iter().copied().map(f32::from_le_bytes).any(|x| x.abs() > 0.1));
+    }
+    assert_eq!(page.save(None).unwrap(), html.as_bytes());
+    let mut silent = HtmlDocument::open("Silent.html", b"<audio muted autoplay src='ignored.wav'></audio>").unwrap();
+    silent.set_viewport(64, 48, false).unwrap();
+    let movie = silent.export("mp4", &options).unwrap();
+    assert_eq!(samples(movie, SampleOptions::default(), std::io::sink()).unwrap().track_count, 1);
+}
+
+#[test]
+fn movie_sound_uses_only_supplied_resources() {
+    use kition_media_assembly::{Format, Mix, MovieWriter, RawFrames, SampleOptions, samples};
+    let mut out = std::io::Cursor::new(Vec::new());
+    let spec = RawFrames { size: [32, 32], fps: 8, count: 2, rgba: false, quality: 16 };
+    let mut writer = MovieWriter::new(&mut out, &spec, Some(Mix::Wav { wav: tone().into(), bitrate: None })).unwrap();
+    for v in [32, 170] {
+        writer.push(&[v; 32 * 32 * 3]).unwrap();
+    }
+    writer.finish().unwrap();
+    let mut page = HtmlDocument::open("Page.html", b"<video autoplay src='sound.mp4'></video>").unwrap();
+    page.set_viewport(64, 48, false).unwrap();
+    let opts = json!({"fps":4,"duration":250});
+    assert!(page.export("mp4", &opts).is_err());
+    assert_eq!(page.missing_resources(), ["/cases/sound.mp4"]);
+    page.set_resource("/cases/sound.mp4".into(), out.into_inner()).unwrap();
+    assert!(page.missing_resources().is_empty());
+    let movie = page.export("mp4", &opts).unwrap();
+    let report = samples(movie, SampleOptions { format: Format::F32le, ..Default::default() }, std::io::sink()).unwrap();
+    assert_eq!(report.frames, 12000);
+    assert!(report.true_peak_dbtp.unwrap() > -20.);
+    let remote = HtmlDocument::open("Remote.html", b"<audio autoplay src='https://example.org/music.wav'></audio>").unwrap();
+    assert!(remote.export("mp4", &opts).is_err());
+}

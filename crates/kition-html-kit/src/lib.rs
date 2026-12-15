@@ -542,7 +542,7 @@ impl KitDocument for HtmlDocument {
             (
                 "file.export",
                 "Export movie",
-                "Renders a silent MP4 from page load. Use duration in milliseconds (1 to 60000, default 3000) and fps (1 to 60, default 24). The preview and source stay unchanged.",
+                "Renders an MP4 with automatic sound from page load. Use duration in milliseconds (1 to 60000, default 3000) and fps (1 to 60, default 24). The preview and source stay unchanged.",
                 true,
                 Some("{ format: mp4, duration?: int, fps?: int }"),
             ),
@@ -735,7 +735,7 @@ impl KitDocument for HtmlDocument {
 fn parameter_schema(id: &str) -> Option<Value> {
     match id {
         "file.export" => Some(json!({
-            "format": {"type":"string","enum":["mp4"],"required":true,"description":"A silent MP4 movie"},
+            "format": {"type":"string","enum":["mp4"],"required":true,"description":"An MP4 movie with autoplay sound"},
             "duration": {"type":"integer","unit":"ms","minimum":1,"maximum":60000,"default":3000,"description":"Movie duration in milliseconds"},
             "fps": {"type":"integer","minimum":1,"maximum":60,"default":24,"description":"Pictures per second"}
         })),

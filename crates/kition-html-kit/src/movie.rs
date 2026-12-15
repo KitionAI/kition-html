@@ -35,7 +35,18 @@ impl HtmlDocument {
         let session = SessionHandle::new(self.source().to_owned(), self.resources.clone(), self.options.clone())?;
         let spec = RawFrames { size, fps: fps as u32, count: count as u32, rgba: true, quality: 18 };
         let mut output = Cursor::new(Vec::new());
-        let mut writer = MovieWriter::new(&mut output, &spec, None).map_err(|e| e.to_string())?;
+        let mut track = kition_media_assembly::Soundtrack::new(spec.count, spec.fps, options).map_err(|e| e.to_string())?;
+        if track.source_audio() {
+            for recording in session.recordings()? {
+                let bytes = std::sync::Arc::new(recording.bytes);
+                if recording.video && kition_media_playback::probe(&bytes).map_err(|e| e.to_string())?.audio.is_none() {
+                    continue;
+                }
+                track.add(&recording.name, bytes.as_slice().into(), Default::default(), recording.repeat).map_err(|e| e.to_string())?;
+            }
+        }
+        let sound = track.finish().map_err(|e| e.to_string())?;
+        let mut writer = MovieWriter::new(&mut output, &spec, sound).map_err(|e| e.to_string())?;
         let mut previous = 0;
         let mut padded = if size == [w, h] { Vec::new() } else { vec![0; pixels as usize * 4] };
         for index in 0..count {

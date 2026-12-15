@@ -1,0 +1,13 @@
+format: 1
+id: html.preview.movie/sound
+feature: html.preview.movie
+intent: Render audible and muted elements at page load with local resources and no remote reads.
+layer: gate
+dimension: conversion
+source: { kind: synthetic, from: Generated page and sine wave, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: movie, filter: movie_sound }
+expected:
+  - { actual: exit, compare: exit, value: 0 }
+since: "2026-12-14"

@@ -20,11 +20,13 @@ use std::sync::{
     atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 
+mod autoplay;
 mod blur;
 mod gradients;
 mod opacity;
 mod paths;
 mod scene;
+pub use autoplay::Recording;
 mod session_handle;
 pub use session_handle::SessionHandle;
 
@@ -443,6 +445,7 @@ impl Session {
         // Pictures SVG images link by anything but a `data:` URL are never read (KHP A29, A37):
         // like any resource the page cannot load, they are reported.
         self.diagnostics.extend(blitz_dom::util::take_unread_svg_images().into_iter().map(|href| format!("resource-unavailable: {href}")));
+        self.diagnostics.extend(self.missing_media());
         self.diagnostics.sort();
         self.diagnostics.dedup();
         self.diagnostics.truncate(256);
