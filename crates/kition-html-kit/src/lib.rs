@@ -48,6 +48,7 @@ mod conformance;
 mod edit_tests;
 mod files;
 pub mod model;
+mod movie;
 #[cfg(test)]
 mod replica_tests;
 #[cfg(test)]
@@ -632,6 +633,17 @@ impl KitDocument for HtmlDocument {
         kition_kit::files::declare(&mut commands, files::FILES);
         commands
     }
+    fn exports() -> Vec<&'static str> {
+        vec!["mp4"]
+    }
+
+    fn export(&self, format: &str, options: &Value) -> Result<Vec<u8>, String> {
+        if format != "mp4" {
+            return Err(format!("unsupported movie format: {format}"));
+        }
+        self.render_mp4(options)
+    }
+
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
         if name.is_some_and(|name| {
             let name = name.to_ascii_lowercase();
@@ -971,6 +983,11 @@ mod web {
         #[wasm_bindgen(js_name=renderPng)]
         pub fn render_png(&self) -> Result<Vec<u8>, JsError> {
             self.0.render_png().map_err(|e| JsError::new(&e))
+        }
+
+        #[wasm_bindgen(js_name=renderMp4)]
+        pub fn render_mp4(&self, duration: u32, fps: u32) -> Result<Vec<u8>, JsError> {
+            self.0.render_mp4(&serde_json::json!({"duration":duration,"fps":fps})).map_err(|e| JsError::new(&e))
         }
         /// Opens a file with the replica the host stored for it (engine contract 2).
         #[wasm_bindgen(js_name=openWithReplica)]

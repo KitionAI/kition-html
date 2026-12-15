@@ -4,7 +4,7 @@
 
 **Kition HTML: an editor and live preview for HTML pages, for people and AI agents**
 
-Source and live preview · A check for what won't load · Undo per person · Find and replace · MCP tools for agents
+Source and live preview · Silent MP4 export · A check for what won't load · Undo per person · Find and replace · MCP tools for agents
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-5645d4)](LICENSE)
 [![npm: @kition/sdk](https://img.shields.io/npm/v/@kition/sdk?label=%40kition%2Fsdk&color=5645d4)](https://www.npmjs.com/package/@kition/sdk)

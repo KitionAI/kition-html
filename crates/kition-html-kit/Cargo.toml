@@ -10,6 +10,7 @@ publish.workspace = true
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+kition-media-assembly.workspace = true
 # `file.render` answers its PNG in base64.
 base64 = "0.22"
 kition-html-engine = { path = "../kition-html-engine" }
@@ -20,6 +21,7 @@ serde_json.workspace = true
 workspace = true
 
 [dev-dependencies]
+kition-media-playback.workspace = true
 # The showcase sample builder (examples/showcase.rs) saves its thumbnails.
 image = { version = "0.25", default-features = false, features = ["png"] }
 # The conformance fixtures' expected previews (src/conformance.rs).

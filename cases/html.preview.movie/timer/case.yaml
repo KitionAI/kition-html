@@ -1,0 +1,13 @@
+format: 1
+id: html.preview.movie/timer
+feature: html.preview.movie
+intent: Preserve the running preview while a new script clock drives the exported movie across a timer deadline.
+layer: gate
+dimension: conversion
+source: { kind: synthetic, from: A page whose script turns a square blue, license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: movie, filter: movie_has_its_own_timer_and_preserves_preview }
+expected:
+  - { actual: exit, compare: exit, value: 0 }
+since: "2026-12-14"

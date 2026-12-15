@@ -4,6 +4,14 @@ updated: "2026-12-10"
 gate_budget_s: 600
 protected: []
 features:
+  - id: html.preview.movie
+    title: Render the page from load time to a silent movie
+    dimension: [conversion]
+    priority: P1
+    status: has
+    paths: [crates/kition-html-kit/src/movie.rs, web/src/App.tsx]
+    cases: [html.preview.movie/timer]
+    since: "2026-12-14"
   - id: html.agent.observe
     title: "An agent reads the page and writes what it found"
     dimension: [ai]
