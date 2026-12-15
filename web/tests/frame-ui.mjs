@@ -1,7 +1,7 @@
 // The editor's frame and menus as the frame redesign asks (H-UI1..n), through the development host
 // in Chinese, 1280 px wide, with the host's File rows (`file-services=1`): the top bar holds only
-// the menus, Comments, the save state, Ask Agent and More; File has each of the host's rows once and no
-// Export; every menu row has an icon and the rows of a menu differ; the Chinese menus hold no
+// the menus, Comments, the save state, Ask Agent and More; File has each of the host's rows once and
+// one Export; every menu row has an icon and the rows of a menu differ; the Chinese menus hold no
 // English but names (HTML); Classic stays Classic at 1280 px and draws Undo once; focusing the
 // preview from code draws no ring; the diagnostics bar speaks Chinese; an edit saves itself.
 // node tests/frame-ui.mjs [chromium|webkit]. Run it with no HTTP proxy set.
@@ -86,10 +86,10 @@ try {
   step('every menu row has an icon', bare.length === 0, bare.join(', '))
   step('the rows of a menu have different icons', same.length === 0, same.join(', '))
   step('the Chinese menus hold no English', english.length === 0, english.join(', '))
-  // H-UI3: File holds each of the host's rows once, the page's Properties…, and no Export.
+  // H-UI3: File holds each of the host's rows once, the page's Properties…, and one Export.
   const file = menus['menu:File']
   step('File holds each row once', new Set(file).size === file.length && file.includes('新建') && file.includes('属性…'), JSON.stringify(file))
-  step('File has no Export', !file.some((name) => name.startsWith('导出')), JSON.stringify(file))
+  step('File has exactly one Export', file.filter((name) => name.startsWith('导出')).length === 1, JSON.stringify(file))
   step('Edit holds Replace HTML…, Undo, Redo, Find… and Replace…', ['替换 HTML…', '撤销', '重做', '查找…', '替换…'].every((name) => menus['menu:Edit'].includes(name)), JSON.stringify(menus['menu:Edit']))
 
   // H-UI4: a click on the preview puts the keyboard on the editor, and that draws no ring; nor does a focus() from code.
@@ -123,6 +123,29 @@ try {
   step('an edit saves without Save', await until(async () => (await version()) > before), `version ${before} → ${await version()}`)
   step('and the top bar says Saved', await until(async () => (await kit.getByTestId('html-save-state').getAttribute('data-state')) === 'saved'))
   step('no Save button left', (await kit.getByTestId('html-save').count()) === 0)
+
+  // The shared shortcut writes the movie beside the saved page.
+  const app = kit.locator('.kui-app').first()
+  const mod = await app.evaluate(() => /Mac|iPhone|iPad/i.test(navigator.platform) ? 'Meta' : 'Control')
+  await app.focus()
+  await app.press(`${mod}+Shift+KeyE`)
+  const dialog = kit.getByTestId('html-export-dialog')
+  await dialog.waitFor()
+  step('the export shortcut opens MP4', (await dialog.innerText()).includes('MP4'))
+  for (const [field, value] of [['duration', '500'], ['fps', '2']]) {
+    const input = kit.getByTestId(`html-export-dialog-field-${field}-input`)
+    await input.fill(value)
+    await input.press('Tab')
+    step(`the dialog accepts ${field}`, (await input.inputValue()) === value)
+  }
+  const savedSource = await source.inputValue()
+  await kit.getByTestId('html-export-dialog-export').click()
+  const movieWritten = await until(() => page.evaluate(() => {
+    const bytes = new Uint8Array(window.devHost.files.get('Sample.mp4')?.bytes ?? [])
+    return bytes.length > 64 && new TextDecoder().decode(bytes.slice(4, 8)) === 'ftyp'
+  }), 300)
+  step('the dialog writes Sample.mp4', movieWritten)
+  step('export preserves the page source', await source.inputValue() === savedSource)
 
   // H-UI7: Classic stays Classic at 1280 px on Edit, Undo drawn once (the history group), File opens the File menu.
   await open('classic,menus')

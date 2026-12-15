@@ -1954,6 +1954,7 @@ dependencies = [
  "kition-kit-host",
  "kition-kit-server",
  "kition-kits",
+ "kition-media-playback",
  "png 0.18.1",
  "serde_json",
  "tokio",

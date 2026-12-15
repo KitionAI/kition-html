@@ -1,7 +1,7 @@
 // KitCommon 1.0 in the HTML editor, on its sample through the development host:
 // node tests/common.mjs [chromium|webkit]. First kition-sdk's shared editor test
-// (`checkCommonEditor`, `@kition/sdk/dev-host/common-smoke`): the status bar, no export button (the
-// kit declares no exports), the File menu's rows in their order, the command palette, the find bar
+// (`checkCommonEditor`, `@kition/sdk/dev-host/common-smoke`): the status bar, the export dialog,
+// the File menu's rows in their order, the command palette, the find bar
 // on Mod+F and the zoom control. Then the kit's own: the Edit menu holds Replace HTML…, Find… and
 // Replace…; File ▸ Properties… shows the page's facts; Mod+F from the source finds in it and
 // selects the match there, Enter goes to the next; Replace replaces the match shown in the source.

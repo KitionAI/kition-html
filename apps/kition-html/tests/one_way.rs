@@ -47,6 +47,7 @@ const CORPUS: &[(&str, &str)] = &[
 /// The commands an agent is offered.
 const OFFERED: &[&str] = &[
     "file.setSource",
+    "file.export",
     "preview.click",
     "preview.advance",
     "edit.undo",
@@ -260,6 +261,33 @@ async fn every_example_in_the_guide_runs_as_written() {
 // Written forms.
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_export_tool_writes_a_decodable_movie_without_returning_its_bytes_as_a_step() {
+    let ws = Workspace::new("movie");
+    ws.write("Plan.html", PAGE);
+    let params = json!({"format":"mp4", "duration":500, "fps":4});
+    let denied = ws.refused("html_run", json!({"path":"Plan.html", "steps":[{"command":"file.export","params":params}]})).await;
+    assert!(denied.contains("html_export"), "{denied}");
+    let input = json!({"path":"Plan.html","to":"Shot.mp4","options":{"duration":500,"fps":4}});
+    ws.ok("html_export", input.clone()).await;
+    let saved = std::fs::read(ws.dir.join("Shot.mp4")).unwrap();
+    let mut clock = kition_media_playback::VideoClock::open(saved.clone().into()).unwrap();
+    assert_eq!(clock.duration(), 0.5);
+    for at in [0.0, 0.25] {
+        let frame = clock.at(at).unwrap();
+        assert!(frame.width > 0 && frame.height > 0);
+        assert_eq!(frame.rgba.len(), frame.width as usize * frame.height as usize * 4);
+    }
+    ws.refused("html_export", input).await;
+    assert_eq!(std::fs::read(ws.dir.join("Shot.mp4")).unwrap(), saved);
+    for options in [json!({"colour":"red"}), json!({"duration":0}), json!({"fps":61})] {
+        ws.refused("html_export", json!({"path":"Plan.html","to":"Bad.mp4","options":options})).await;
+        assert!(!ws.dir.join("Bad.mp4").exists());
+    }
+    assert_eq!(ws.read("Plan.html"), PAGE);
+    ws.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn each_command_offered_lists_exactly_the_members_it_takes() {
     // The commands the kit has, less those it keeps for a person, are the ones offered.
     let doc = HtmlDocument::open("Plan.html", PAGE.as_bytes()).unwrap();
@@ -271,6 +299,16 @@ async fn each_command_offered_lists_exactly_the_members_it_takes() {
     ws.write("Plan.html", PAGE);
     let mut listed = std::collections::HashMap::new();
     for id in OFFERED {
+        // The engine exposes the byte-producing command to the export tool. A run
+        // step must never send those bytes back to the caller in the tool result.
+        if *id == "file.export" {
+            assert!(ws.listed("Plan.html", id).await.is_none());
+            let command = doc.agent_commands().into_iter().find(|command| command.id == *id).unwrap();
+            let schema = command.schema.unwrap();
+            assert_eq!(schema.as_object().unwrap().keys().cloned().collect::<BTreeSet<_>>(), names(&["format", "duration", "fps"]));
+            assert_eq!(schema["format"]["enum"], json!(["mp4"]));
+            continue;
+        }
         let params = ws.listed("Plan.html", id).await.unwrap_or_else(|| panic!("{id} is listed"));
         listed.insert(*id, params);
     }
