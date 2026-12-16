@@ -513,12 +513,16 @@ try {
     check(first, `the thread has no range of the source: ${JSON.stringify((await threadOf(posted.id))?.anchor)}`)
     // Inside: the range widens by what is typed.
     await clickSource(first.start + 6)
-    await page.keyboard.type('XYZ')
+    // At a person's pace: each key once the one before has reached the page.
+    await page.keyboard.type('XYZ', { delay: 120 })
     check(await until(async () => (await range())?.end === first.end + 3), `typing inside does not widen the range: ${JSON.stringify(await range())} from ${JSON.stringify(first)}`)
     check((await range()).start === first.start, 'typing inside moved the start')
     await snap('widened')
     // Part of it deleted: it narrows.
-    for (let i = 0; i < 5; i += 1) await page.keyboard.press('Backspace')
+    for (let i = 0; i < 5; i += 1) {
+      await page.keyboard.press('Backspace')
+      await page.waitForTimeout(120)
+    }
     check(await until(async () => (await range())?.end === first.end - 2), `deleting inside does not narrow the range: ${JSON.stringify(await range())}`)
     await snap('narrowed')
     // Before it: it moves.
