@@ -144,11 +144,12 @@ export function SourceComments({ field, source, pending, beside, onBeside, onNew
     return boxes.length ? [{ thread: thread.id, boxes }] : []
   }) : []
   const pendingBoxes = pending ? rects(pending) : []
-  // The comment button: beside the end of the selected text, while the field has the keyboard.
+  // The comment button: at the field's right edge, on the line where the selected text ends, while
+  // the field has the keyboard (beside the text it would cover a co-editor's caret or the next words).
   let button: Box | null = null
   if (comments?.canComment && area && shadow && !writing && !pressing.current && document.activeElement === area && area.selectionEnd > area.selectionStart) {
     const last = rects({ start: area.selectionStart, end: area.selectionEnd }).at(-1)
-    if (last) button = { x: Math.min(last.x + last.width + 4, size.width - 28), y: last.y + last.height / 2 - 12, width: 24, height: 24 }
+    if (last) button = { x: size.width - 32, y: last.y + last.height / 2 - 12, width: 24, height: 24 }
   }
   // Closing the thread beside its mark ends its selection, unless the panel shows it.
   const closeBeside = () => {

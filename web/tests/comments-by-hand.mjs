@@ -462,12 +462,16 @@ try {
     await page.keyboard.press('Escape')
     const box = await source.boundingBox()
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-    for (let i = 0; i < 4; i += 1) {
-      await page.mouse.wheel(0, 600)
-      await page.waitForTimeout(150)
+    // Wheeled down until the commented line is out of the source's view.
+    const gone = async () => {
+      const [rect] = await sourceRects(posted.anchor.range.start, posted.anchor.range.end)
+      return !rect || rect.y + rect.height < box.y || rect.y > box.y + box.height
     }
-    const away = await sourceRects(posted.anchor.range.start, posted.anchor.range.end)
-    check(!away[0] || away[0].y + away[0].height < box.y || away[0].y > box.y + box.height, 'the source did not scroll away from the text')
+    for (let i = 0; i < 12 && !(await gone()); i += 1) {
+      await page.mouse.wheel(0, 400)
+      await page.waitForTimeout(250)
+    }
+    check(await gone(), `the source did not scroll away from the text (scrolled to ${await source.evaluate((area) => `${area.scrollTop} of ${area.scrollHeight - area.clientHeight}`)})`)
     await snap('away')
     await showPanel(true)
     check(await visible(panelRow(posted.id)), 'the thread is not listed in the panel')
