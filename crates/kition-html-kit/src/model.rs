@@ -92,8 +92,12 @@ pub fn create_replica(source: &str, actor: ActorId, origin: &Origin) -> Result<R
 
 /// Writes the difference from `current` to `target` as small text edits, so concurrent edits to
 /// other parts of the page survive. Answers whether the source changed.
+///
+/// The threads on a range of the source follow the edits in the same transaction
+/// ([`crate::comments::follow_source`]), so an undo takes both back.
 pub fn write_source(tx: &mut Tx<'_>, current: &str, target: &str) -> Result<bool> {
     let edits = source_edits(current, target);
+    crate::comments::follow_source(tx, &edits)?;
     for edit in edits.iter().rev() {
         if edit.delete > 0 {
             tx.text_delete(&root_id(), SOURCE, edit.index, edit.delete)?;

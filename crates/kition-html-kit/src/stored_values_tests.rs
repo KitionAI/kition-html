@@ -73,6 +73,25 @@ fn a_page_using_every_stored_value_conforms_to_the_schema() -> Result<(), String
     Ok(())
 }
 
+/// A thread on a range of the source and one on a point quoting its element conform to the
+/// schema, as do they once the range's text is all gone (an empty range).
+#[test]
+fn threads_on_the_source_and_on_an_element_conform_to_the_schema() -> Result<(), String> {
+    let mut doc = HtmlDocument::open("page.html", b"<p>Doors open</p>")?;
+    doc.execute(
+        "comment.add",
+        json!({ "anchor": { "ids": ["page"], "field": "source", "range": { "start": 3, "end": 8 }, "label": "Line 1" }, "body": "Earlier?" }),
+    )?;
+    doc.execute(
+        "comment.add",
+        json!({ "anchor": { "page": "page", "point": { "x": 1, "y": 2 }, "quote": "Doors open", "label": "<p>" }, "body": "Bigger?" }),
+    )?;
+    assert_conforms("threads on the source and on an element", doc.session().replica());
+    doc.execute("file.setSource", json!({ "source": "<p> open</p>" }))?;
+    assert_conforms("a thread whose text is gone", doc.session().replica());
+    Ok(())
+}
+
 /// Every committed HTML file of the kit (the conformance fixtures, the agent cases' inputs and
 /// the editor's sample), opened as a page, conforms to the schema.
 #[test]

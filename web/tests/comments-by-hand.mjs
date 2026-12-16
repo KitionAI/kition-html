@@ -507,8 +507,11 @@ try {
     check(await until(async () => (await markBox(posted.id)) !== null, 20), 'the mark is gone after the edits')
     const now = await range()
     const [rect] = await sourceRects(now.start, now.end)
-    const box = await markBox(posted.id)
-    check(near(box.x, rect.x, 3) && near(box.width, rect.width, 4), `the mark does not follow the text: ${JSON.stringify(box)} for ${JSON.stringify(rect)}`)
+    const follows = async () => {
+      const box = await markBox(posted.id)
+      return box && near(box.x, rect.x, 3) && near(box.width, rect.width, 4)
+    }
+    check(await until(follows, 30), `the mark does not follow the text: ${JSON.stringify(await markBox(posted.id))} for ${JSON.stringify(rect)}`)
     await snap('moved')
     // All of it deleted: the thread stays, its place is gone.
     await dragSource(now.start, now.end)
@@ -550,12 +553,15 @@ try {
     check(row, "the preview's menu has no New Comment row", 'missing')
     check(near(element.anchor.point?.x, HEADING_AT.x, 3) && near(element.anchor.point?.y, HEADING_AT.y, 3), `the thread is not at the pressed place: ${JSON.stringify(element.anchor)}`)
     check(element.anchor.quote === HEADING && quote === HEADING, `the thread does not quote the pressed element: ${JSON.stringify(element.anchor)}, the field showed ${JSON.stringify(quote)}`)
+    // Where the pressed place is now (closing the panel widened the preview).
+    const place = await screen(HEADING_AT.x, HEADING_AT.y)
     const pin = await pinAt(element.id)
-    check(pin && near(pin.x, spot.x, 4) && near(pin.y, spot.y, 4), `the pin is not at the pressed place: ${JSON.stringify(pin)} for ${JSON.stringify(spot)}`)
+    check(pin && near(pin.x, place.x, 4) && near(pin.y, place.y, 4), `the pin is not at the pressed place: ${JSON.stringify(pin)} for ${JSON.stringify(place)}`)
     // The source: a range selected, then the shortcut.
     const start = await offsetOf('Saturday 8 pm')
     await dragSource(start, start + 'Saturday 8 pm'.length)
-    check((await sourceSelection()).text === 'Saturday 8 pm', 'a person who may only comment cannot select the source')
+    const chosenText = await sourceSelection()
+    check(chosenText.text === 'Saturday 8 pm', `a person who may only comment cannot select the source: ${JSON.stringify(chosenText)}`)
     before = (await threads()).length
     await page.keyboard.press(NEW_COMMENT_KEY)
     check(await until(async () => visible(composer), 30), 'the shortcut opens no comment field from the source')

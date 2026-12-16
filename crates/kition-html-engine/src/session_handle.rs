@@ -71,4 +71,7 @@ impl SessionHandle {
     pub fn click(&self, x: f32, y: f32) -> Result<bool, String> {
         self.call(move |session| session.click(x, y))
     }
+    pub fn element_at(&self, x: f32, y: f32) -> Result<Option<crate::ElementAt>, String> {
+        self.call(move |session| session.element_at(x, y))
+    }
 }

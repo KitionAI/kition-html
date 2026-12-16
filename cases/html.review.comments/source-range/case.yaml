@@ -1,0 +1,24 @@
+format: 1
+id: html.review.comments/source-range
+feature: html.review.comments
+intent: >-
+  A thread can be on a range of the page's source ({ids: ["page"], field: "source", range, quote}), read back as written: typing before it moves it, typing inside it widens it, deleting in it narrows it, and once all its text is gone it is kept, orphaned, with its quote, in the same undo step as the edit; a thread at a point may quote the element there, which the engine reads under a point without changing the page; nothing of it is in the HTML file.
+layer: unit
+source:
+  kind: synthetic
+  from: crates/kition-html-kit/src/comments_tests.rs
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, filter: "comments_tests::a_thread_sits_on_a_range_of_the_source_and_quotes_it" }
+  - cargo-test: { package: kition-html-kit, filter: "comments_tests::a_range_of_the_source_follows_its_edits_and_is_kept_when_its_text_is_gone" }
+  - cargo-test: { package: kition-html-kit, filter: "comments_tests::a_range_moves_widens_narrows_and_empties" }
+  - cargo-test: { package: kition-html-kit, filter: "comments_tests::a_source_anchor_holds_text_of_the_page_and_nothing_else" }
+  - cargo-test: { package: kition-html-kit, filter: "comments_tests::a_point_of_the_page_quotes_its_element" }
+  - cargo-test: { package: kition-html-kit, filter: "comments_tests::the_element_under_a_point_is_read_for_a_new_comment" }
+  - cargo-test: { package: kition-html-kit, filter: "stored_values_tests::threads_on_the_source_and_on_an_element_conform_to_the_schema" }
+  - cargo-test: { package: kition-html-engine, filter: "tests::names_the_element_under_a_point" }
+expected:
+  - actual: out:exit
+    compare: exit
+since: "2026-12-16"

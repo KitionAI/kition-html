@@ -80,14 +80,14 @@ features:
     cases: [html.collab.drafts/editor]
     since: "2026-11-26"
   - id: html.review.comments
-    title: "Comment threads at points of the rendered page: the frame's comments panel and pins over the preview; kept in the page's replica, never in the HTML file; a commenter comments on a read-only page"
+    title: "Comment threads on what a person points at: a range of the source (following its edits) or a place pressed on the rendered page (quoting the element there); the frame's comments panel, marks in the source and pins over the preview, the thread beside its mark; kept in the page's replica, never in the HTML file; a commenter comments on a read-only page"
     dimension: [collab, function]
     priority: P1
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
-    paths: [crates/kition-html-kit/src/comments.rs, crates/kition-html-kit/src/comments_tests.rs, crates/kition-html-kit/model/schema.json, web/src/CommentPins.tsx, web/src/App.tsx, web/tests/comments.mjs]
-    gap: "A thread is anchored to a point of the page, not to an element or to a range of the source, so it does not follow the content when the source changes."
-    cases: [html.review.comments/threads, regressions/issue-comment-navigation, html.review.comments/editor]
+    paths: [crates/kition-html-kit/src/comments.rs, crates/kition-html-kit/src/comments_tests.rs, crates/kition-html-kit/model/schema.json, crates/kition-html-engine/src/lib.rs, web/src/CommentPins.tsx, web/src/SourceComments.tsx, web/src/CommentBeside.tsx, web/src/App.tsx, web/tests/comments.mjs, web/tests/comments-by-hand.mjs]
+    gap: "A thread on the rendered page sits at the point pressed and quotes the element there, but is not on the element: the page's elements have no identity that lasts from one source to the next, so the pin does not follow the element when the page reflows or the source changes. A thread on the source is not shown at its element in the preview, and text selected on the rendered page cannot be commented on. With nothing chosen, New Comment still goes to the middle of the preview's view (case html.review.comments/editor)."
+    cases: [html.review.comments/threads, regressions/issue-comment-navigation, html.review.comments/editor, html.review.comments/source-range, html.review.comments/by-hand]
     since: "2026-12-03"
   - id: html.page.edit
     title: "Edit the page's HTML, undo and redo, save it and reopen it as edited"

@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement,
-  catalogTabs, createKitStrings, fileTab, kitLeases, useKitEditor, useKitEditorState, useKitSession, useUi, withObjectLease, withPhrases,
-  type CommentsOptions, type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool, type KitViewState, type RasterView,
+  ContextMenu, EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement, MenuItem, MenuSeparator,
+  catalogTabs, createKitStrings, fileTab, kitLeases, useFrameComments, useKitEditor, useKitEditorState, useKitSession, useUi, withObjectLease, withPhrases,
+  type CommentAnchor, type CommentsOptions, type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool, type KitViewState, type RasterView,
 } from '@kition/sdk/editor'
 import manifest from '../../kit.json'
 import { SourceBox, type SourceMatch } from './SourceBox'
-import { displayed, inputSource, updateField, utf16Offset } from './sourceText'
+import { charOffset, displayed, fileOffset, inputSource, updateField, utf16Offset } from './sourceText'
 import { PageReplacement } from './PageReplacement'
 import { SourcePresence } from './SourcePresence'
 import { EDIT_TAB, htmlMenus } from './menus'
 import { CanvasScrollbars, createViewStore, pageScrollArea } from './CanvasScrollbars'
 import { planLease } from './leases'
-import { CommentPins, pinSpot, viewAnchor } from './CommentPins'
+import { CommentPins, pinSpot, placeAnchor, viewAnchor, type PageElement, type PagePlace } from './CommentPins'
+import { SourceComments, sourceRange, type FieldRange } from './SourceComments'
 import { useHtmlViewState } from './viewState'
 import { loadPageFiles } from './pageFiles'
 
@@ -25,8 +26,12 @@ const catalogs = {
     leaseHeld: '{name} is editing this page', leaseHeldSomeone: 'Someone else is editing this page',
     leaseUnreachable: 'The other editors cannot be reached: the page cannot be replaced until the connection is back',
     leaseUnplanned: 'This change cannot be coordinated with the other editors, so it was not made',
-    // A new comment thread's place: the middle of the preview's view.
+    // A new comment thread's place: a place pressed on the page with no element there, or, with
+    // nothing chosen, the middle of the preview's view.
     commentPoint: 'A point on the page',
+    // A new comment thread on a range of the source: the line it starts on.
+    commentLine: 'Line {line}',
+    pasteFailed: 'Could not paste',
   },
   'zh-CN': {
     source: 'HTML 源代码', preview: '预览', limits: 'HTML、CSS 和 JavaScript 预览', previewFailed: '无法更新预览', verticalScroll: '垂直滚动', horizontalScroll: '水平滚动', sourceFailed: '无法更新 HTML',
@@ -34,6 +39,8 @@ const catalogs = {
     leaseUnreachable: '连不上其他编辑者：连接恢复前不能替换这个页面',
     leaseUnplanned: '这个修改无法和其他编辑者协调，所以没有执行',
     commentPoint: '页面上的一点',
+    commentLine: '第 {line} 行',
+    pasteFailed: '无法粘贴',
   },
 }
 /**
@@ -199,18 +206,107 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
     return () => field.removeEventListener('beforeinput', history)
   }, [readOnly, runWhenEnabled])
 
-  // Comments (KitCommon CM-C): the frame's button and panel over the engine's `comment.*`; a new
-  // thread goes at the middle of the preview's view; a thread double-clicked in the panel brings
-  // its point to the middle of the view.
+  // Comments (KitCommon CM-C, comments-by-hand-1216): the frame's button and panel over the
+  // engine's `comment.*`. A new thread goes on what the person pointed at last: the text selected
+  // in the source (a range of it; with only a caret, the word there), or the place pressed on the
+  // rendered page (its point, quoting the element there). With nothing chosen it goes to the
+  // middle of the preview's view, as case html.review.comments/editor has it.
+  const chosen = useRef<Chosen>(null)
+  const [chosenPlace, setChosenPlace] = useState<PagePlace | null>(null)
+  const [commentPending, setCommentPending] = useState<{ range?: FieldRange; place?: PagePlace } | null>(null)
+  const [beside, setBeside] = useState<string | null>(null)
+  const revealSource = useRef<((range: FieldRange) => void) | null>(null)
+  const startComment = useRef<(() => void) | null>(null)
+  const [menu, setMenu] = useState<ContextMenuAt | null>(null)
+  const elementAt = useCallback(async (x: number, y: number) => {
+    const found = session.doc ? await session.doc.invoke<string | null | undefined>('elementAt', x, y) : null
+    return found ? JSON.parse(found) as PageElement : null
+  }, [session.doc])
+  /** A press (or a right-click) on the page chooses the place and the element there. */
+  const choosePlace = useCallback((point: { x: number; y: number }) => {
+    const place = elementAt(point.x, point.y).catch(() => null).then((element) => ({ point, element }))
+    const choice: Chosen = { kind: 'place', place }
+    chosen.current = choice
+    setChosenPlace({ point, element: null })
+    void place.then((known) => { if (chosen.current === choice) setChosenPlace(known) })
+  }, [elementAt])
+  /** The person selected text, or put the caret, in the source. */
+  const chooseSource = useCallback(() => {
+    chosen.current = { kind: 'source' }
+    setChosenPlace(null)
+  }, [])
+  // The page changed under a chosen place: the element there is read again.
+  useEffect(() => {
+    const now = chosen.current
+    if (now?.kind === 'place') void now.place.then((place) => { if (chosen.current === now) choosePlace(place.point) })
+  }, [source, choosePlace])
+  /** The source's selection as a thread's anchor: its range, or the word at the caret; null for neither. */
+  const sourceAnchor = useCallback((): { anchor: CommentAnchor; range: FieldRange } | null => {
+    const field = sourceField.current
+    if (!field) return null
+    const raw = visible.current
+    const text = field.value
+    let [a, b] = [Math.min(field.selectionStart, field.selectionEnd), Math.max(field.selectionStart, field.selectionEnd)]
+    if (a === b) {
+      const word = /[\p{L}\p{N}_-]+/gu
+      const found = [...text.matchAll(word)].find((match) => match.index <= a && a <= match.index + match[0].length)
+      if (!found) return null
+      ;[a, b] = [found.index, found.index + found[0].length]
+    }
+    const quote = [...raw.slice(fileOffset(raw, a), fileOffset(raw, b))].slice(0, MAX_QUOTE).join('')
+    if (!quote.trim()) return null
+    const line = text.slice(0, a).split('\n').length
+    return {
+      anchor: { ids: ['page'], field: 'source', range: { start: charOffset(raw, a), end: charOffset(raw, b) }, quote, label: editor.t('commentLine', { line }) },
+      range: { start: a, end: b },
+    }
+  }, [editor])
   const commentOptions = useMemo<CommentsOptions>(() => ({
-    markerVariant: () => 'pin',
-    selectionAnchor: () => viewAnchor(views.get(), pageWidth, pageHeight, editor.t('commentPoint')),
+    markerVariant: (anchor) => anchor.field === 'source' ? 'range' : 'pin',
+    markers: 'kit',
+    selectionAnchor: async () => {
+      const now = chosen.current
+      if (now?.kind === 'place') {
+        const place = await now.place
+        setCommentPending({ place })
+        return placeAnchor(place, editor.t('commentPoint'))
+      }
+      const fromSource = now?.kind === 'source' ? sourceAnchor() : null
+      if (fromSource) {
+        setCommentPending({ range: fromSource.range })
+        return fromSource.anchor
+      }
+      return viewAnchor(views.get(), pageWidth, pageHeight, editor.t('commentPoint'))
+    },
     onActivate: (thread) => {
+      const range = sourceRange(thread.anchor as CommentAnchor, visible.current)
+      if (range) {
+        revealSource.current?.(range)
+        return
+      }
       const spot = pinSpot(thread.anchor)
       const view = views.get()
       if (spot && view && view.zoom > 0) canvas.current?.panTo(spot.x - view.width / view.zoom / 2, spot.y - view.height / view.zoom / 2)
     },
-  }), [views, pageWidth, pageHeight, editor])
+  }), [views, pageWidth, pageHeight, editor, sourceAnchor])
+  // The place of a comment being written stays marked until its field closes (H4).
+  useEffect(() => {
+    if (!commentPending) return
+    let seen = false
+    const check = () => {
+      const open = document.querySelector('[data-testid$="-comments-panel-composer-input"]') !== null
+      if (open) seen = true
+      else if (seen) setCommentPending(null)
+    }
+    check()
+    const observer = new MutationObserver(check)
+    observer.observe(document.body, { childList: true, subtree: true })
+    const timer = window.setTimeout(() => { if (!seen) setCommentPending(null) }, 3000)
+    return () => {
+      observer.disconnect()
+      window.clearTimeout(timer)
+    }
+  }, [commentPending])
 
   const [found, setFound] = useState<SourceMatch | null>(null)
   const findOptions = useMemo<FindOptionsOfKit>(() => ({
@@ -278,6 +374,8 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
     id: 'Interact', cursor: 'default',
     begin: (start) => ({ end: (point) => {
       if (Math.hypot(point.clientX - start.clientX, point.clientY - start.clientY) > 4) return
+      // The place pressed is what a new comment goes on (H1); the page's scripts get the click.
+      choosePlace({ x: point.x, y: point.y })
       void session.run('preview.click', { x: point.x, y: point.y }, null, { refresh: 'repaint' })
         .then(async () => {
           const items = await session.doc?.check()
@@ -319,6 +417,13 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
               <textarea ref={sourceField} id="html-source" data-testid="html-source" aria-label={editor.t('source')} defaultValue="" readOnly={readOnly} disabled={!session.doc || !editor.commands.length}
                 spellCheck={false} autoCapitalize="off" autoCorrect="off" maxLength={1024 * 1024}
                 onPointerDown={() => { dragging.current = true }}
+                onPointerUp={chooseSource}
+                onKeyUp={(event) => { if (!event.metaKey && !event.ctrlKey && !event.altKey) chooseSource() }}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  chooseSource()
+                  setMenu({ at: { x: event.clientX, y: event.clientY }, where: 'source' })
+                }}
                 onCompositionStart={() => { composing.current = true }}
                 onCompositionEnd={event => {
                   composing.current = false
@@ -331,6 +436,14 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
                   // (WebKit leaves the page for the one before it).
                   if (readOnly && event.key === 'Backspace' && !event.nativeEvent.isComposing) {
                     event.preventDefault()
+                    return
+                  }
+                  // New Comment's key (Cmd/Ctrl+Alt+M), which the frame does not take from a text field.
+                  if (event.altKey && (event.metaKey || event.ctrlKey) && !event.shiftKey && event.code === 'KeyM' && startComment.current) {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    chooseSource()
+                    startComment.current()
                     return
                   }
                   if (composing.current || event.nativeEvent.isComposing || event.altKey || !(event.metaKey || event.ctrlKey)) return
@@ -351,10 +464,21 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
                   }
                 }} />
               <SourcePresence field={sourceField} source={source} />
+              <SourceComments field={sourceField} source={source} pending={commentPending?.range ?? null} beside={beside} onBeside={setBeside} onNew={chooseSource} reveal={revealSource} start={startComment} />
             </SourceBox>
           </section>
         </KitElement>
-        <section className="html-preview-panel" aria-label={editor.t('preview')} ref={previewPanel} data-testid="html-preview-panel" data-picture={pageWidth > 0 ? `${pageWidth} ${pageHeight}` : undefined}>
+        <section className="html-preview-panel" aria-label={editor.t('preview')} ref={previewPanel} data-testid="html-preview-panel" data-picture={pageWidth > 0 ? `${pageWidth} ${pageHeight}` : undefined}
+          onContextMenu={(event) => {
+            // New Comment at the place pressed (H3): the place is chosen as a press chooses it.
+            const surface = previewPanel.current?.querySelector('[data-testid="html-preview"]')?.getBoundingClientRect()
+            const view = views.get()
+            if (!surface || !view || !(view.zoom > 0)) return
+            event.preventDefault()
+            const point = { x: view.x + (event.clientX - surface.left) / view.zoom, y: view.y + (event.clientY - surface.top) / view.zoom }
+            if (point.x >= 0 && point.y >= 0 && point.x <= pageWidth && point.y <= pageHeight) choosePlace(point)
+            setMenu({ at: { x: event.clientX, y: event.clientY }, where: 'preview' })
+          }}>
           <KitDocumentCanvas tool={previewTool} canvas={canvas} viewMemory={viewMemory} testId="html-preview" panBounds={panBounds} onView={(view) => {
             setZoom(view.zoom)
             views.set(view)
@@ -363,7 +487,7 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
             // The view, for the scroll test's checks (zoom and the document point at the top left).
             previewPanel.current?.setAttribute('data-view', `${view.zoom} ${view.x} ${view.y}`)
           }}>
-            <CommentPins views={views} />
+            <CommentPins views={views} chosen={chosenPlace} pending={commentPending?.place ?? null} beside={beside} onBeside={setBeside} elementAt={elementAt} />
             <CanvasScrollbars views={views} content={(view) => pageScrollArea(pageWidth, pageHeight, view.zoom)} canvas={canvas} />
           </KitDocumentCanvas>
           {/* Only while the page has diagnostics: with none, the preview keeps the whole height. */}
@@ -374,7 +498,62 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
           )}
         </section>
       </HtmlPanes>
+      <HtmlContextMenu menu={menu} onClose={() => setMenu(null)} field={sourceField} readOnly={readOnly} />
     </EditorFrame>
+  )
+}
+
+/** What a new comment goes on: the source's selection (read when the comment starts), or a place pressed on the page. */
+type Chosen = { kind: 'source' } | { kind: 'place'; place: Promise<PagePlace> } | null
+/** The longest quote of the source a new thread carries (the engine's `MAX_QUOTE`). */
+const MAX_QUOTE = 2000
+type ContextMenuAt = { at: { x: number; y: number }; where: 'source' | 'preview' }
+
+/**
+ * The right-click menu of the source and of the preview: New Comment on what the press chose
+ * (H3), and in the source the clipboard's Cut, Copy and Paste (the field's own menu is replaced).
+ */
+function HtmlContextMenu({ menu, onClose, field, readOnly }: { menu: ContextMenuAt | null; onClose: () => void; field: { current: HTMLTextAreaElement | null }; readOnly: boolean }) {
+  const comments = useFrameComments()
+  const editor = useKitEditor()
+  // New Comment's field takes the keyboard: the menu does not give it back to what had it.
+  const starting = useRef(false)
+  const opened = useRef<ContextMenuAt | null>(null)
+  if (!menu) return null
+  if (opened.current !== menu) {
+    opened.current = menu
+    starting.current = false
+  }
+  const area = field.current
+  const selected = !!area && area.selectionEnd > area.selectionStart
+  const edit = (command: 'cut' | 'copy') => {
+    area?.focus()
+    document.execCommand(command)
+  }
+  const paste = () => {
+    if (!area) return
+    void (async () => {
+      const text = await navigator.clipboard.readText()
+      area.focus()
+      document.execCommand('insertText', false, text)
+    })().catch((error: unknown) => editor.report(editor.t('pasteFailed'), error))
+  }
+  const commenting = !!comments?.canComment
+  if (menu.where === 'preview' && !commenting) return null
+  return (
+    <ContextMenu at={menu.at} onClose={onClose} returnFocus={() => (starting.current ? null : undefined)}
+      label={editor.t(menu.where === 'source' ? 'source' : 'preview')} testId="html-context-menu">
+      {commenting && <MenuItem label={editor.t('commonNewComment')} shortcut="Cmd+Alt+M" testId="html-context-menu-comment" onSelect={() => {
+        starting.current = true
+        comments.startNew()
+      }} />}
+      {menu.where === 'source' && commenting && <MenuSeparator />}
+      {menu.where === 'source' && <>
+        <MenuItem label={editor.t('commonCut')} disabled={readOnly || !selected} onSelect={() => edit('cut')} testId="html-context-menu-cut" />
+        <MenuItem label={editor.t('commonCopy')} disabled={!selected} onSelect={() => edit('copy')} testId="html-context-menu-copy" />
+        <MenuItem label={editor.t('commonPaste')} disabled={readOnly || !navigator.clipboard?.readText} onSelect={paste} testId="html-context-menu-paste" />
+      </>}
+    </ContextMenu>
   )
 }
 

@@ -61,3 +61,13 @@ export function updateField(area: HTMLTextAreaElement, next: string) {
   area.scrollTop = top
   area.scrollLeft = left
 }
+
+/** The field offset (UTF-16, CRLF as one) of character `chars` (Unicode scalar values) of the raw source. */
+export function fieldOffset(raw: string, chars: number) {
+  return displayed(raw.slice(0, utf16Offset(raw, chars))).length
+}
+
+/** The character offset (Unicode scalar values, as the engine counts) of field offset `offset` in the raw source. */
+export function charOffset(raw: string, offset: number) {
+  return [...raw.slice(0, fileOffset(raw, offset))].length
+}

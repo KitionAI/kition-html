@@ -287,6 +287,14 @@ impl HtmlDocument {
         self.with_frame(Rendered::png)?
     }
 
+    /// The element of the page under point (`x`, `y`) (CSS pixels from the page's top-left corner,
+    /// as `preview.click` takes them) as the preview shows it now, for the editor's comments:
+    /// `{ tag, text, x, y, width, height }` as JSON, or `None` over the page itself. Changes nothing.
+    pub fn element_at(&self, x: f64, y: f64) -> Result<Option<String>, String> {
+        let found = self.with_session(|session| session.element_at(x as f32, y as f32))?;
+        found.map(|element| serde_json::to_string(&element).map_err(|error| error.to_string())).transpose()
+    }
+
     /// `file.render`: the page in its viewport as a PNG, at `scale` within `maxSize`.
     fn render_picture(&self, params: &Value) -> Result<Value, String> {
         let scale = common::render_scale(params, self.options.width, self.options.height)?;
@@ -1009,6 +1017,10 @@ mod web {
         #[wasm_bindgen(js_name=renderPng)]
         pub fn render_png(&self) -> Result<Vec<u8>, JsError> {
             self.0.render_png().map_err(|e| JsError::new(&e))
+        }
+        #[wasm_bindgen(js_name=elementAt)]
+        pub fn element_at(&self, x: f64, y: f64) -> Result<Option<String>, JsError> {
+            self.0.element_at(x, y).map_err(|e| JsError::new(&e))
         }
 
         /// Opens a file with the replica the host stored for it (engine contract 2).

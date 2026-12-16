@@ -28,14 +28,20 @@ control characters other than tab, line feed and carriage return, and a page ove
 ## The kit's own value types
 
 The kit stores no value type of its own: the page is text, and the only `json` value is a comment
-thread's anchor, the shared `kdm.CommentAnchor`. An HTML anchor is always a point of the one page:
+thread's anchor, the shared `kdm.CommentAnchor`. An HTML anchor is a point of the one page, or a
+range of its source:
 
 ```json
-{ "page": "page", "point": { "x": 40, "y": 24 }, "label": "Heading" }
+{ "page": "page", "point": { "x": 40, "y": 24 }, "quote": "Spring concert", "label": "<h1>" }
+{ "ids": ["page"], "field": "source", "range": { "start": 310, "end": 332 }, "quote": "Doors open at 7.30 pm.", "label": "Line 17" }
 ```
 
-`page` is the page's object id, always `page`; `point` is where the thread sits on the rendered
-page; `label` is optional. The anchor never names `ids`, `field`, `range` or `quote`.
+On a point, `page` is the page's object id, always `page`; `point` is where the thread sits on the
+rendered page; `quote`, the text of the element there when the thread was made, is optional. On the
+source, `ids` names the page, `field` is `source` and `range` is characters `[start, end)` of it
+(Unicode scalar values, as `edit.find` counts them); `quote` is the text the range held when the
+thread was made. The range follows the source's edits, and is empty once all its text is gone (the
+thread is then orphaned, and kept). `label` is optional in both.
 
 Bytes the host keeps (a picture, a font, a stylesheet or a script) are named in the source by the
 bare URL `kition-asset:<sha256>` (`KitModel` M30), in HTML's own link syntax: `<img
@@ -47,7 +53,8 @@ holds the bytes. Another file of the workspace is an ordinary relative link (`pi
 The page has no stored length, angle, ratio or time but one: a comment anchor's `point` is in CSS
 pixels from the page's top-left corner (the unit the page is laid out in, 1 pixel being 0.75
 points), at most 1,000,000 pixels from the corner. A comment's `created` is an ISO 8601 UTC string
-(the kit writes it to the second: `2026-12-06T10:00:00Z`), left out when the time is not known.
+(the kit writes it to the second: `2026-12-06T10:00:00Z`), left out when the time is not known. A comment anchor's
+`range` counts characters of the source; it is not a length.
 
 ## Kept members
 
@@ -96,7 +103,7 @@ tool id `thread:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor); members `page`, `point.x`, `point.y` | A point of the rendered page: always the page (`page`) and a point, in CSS pixels from the page's top-left corner, with an optional label. |
+| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor); members `page`, `point.x`, `point.y`, `field` | Where the thread is: a point of the rendered page (`page` and `point`, CSS pixels from the page's top-left corner, `quote` the text of the element there), or a range of the page's source (`ids` ["page"], `field` `source`, `range` in characters, `quote` its text), with an optional label. |
 | `comments` | list | `Comment` |  |
 | `resolved` | boolean |  | optional |
 
@@ -104,9 +111,10 @@ tool id `thread:` + `$id`.
 
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| `page` | `"page"` |  | required | The page's id; an HTML document has the one page `page`. |
-| `point.x` | number | pixels | required | CSS pixels from the page's left edge. |
-| `point.y` | number | pixels | required | CSS pixels from the page's top edge. |
+| `page` | `"page"` |  |  | On a point: the page's id; an HTML document has the one page `page`. |
+| `point.x` | number | pixels |  | On a point: CSS pixels from the page's left edge. |
+| `point.y` | number | pixels |  | On a point: CSS pixels from the page's top edge. |
+| `field` | `"source"` |  |  | On the source: the page's `source`, with `ids` ["page"] and `range` in characters of it. |
 
 ## Shared types
 

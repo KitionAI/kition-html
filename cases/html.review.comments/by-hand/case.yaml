@@ -1,0 +1,16 @@
+format: 1
+id: html.review.comments/by-hand
+feature: html.review.comments
+intent: >-
+  A person comments on what they point at, with the real mouse and keyboard: text dragged over in the source (from its right-click menu, the shortcut, the panel's New or the button beside the selection) gets a thread on exactly that range, marked in the source while it is written and after, shown beside its mark without covering it, brought back into view from the panel, and following the edits until all its text is gone (kept, orphaned); a place pressed on the rendered page gets a thread there quoting the element; a person who may only comment does the same on the read-only page, a viewer sees the marks and opens a thread but has no New, and the threads are the same after the page is reopened.
+layer: gate
+dimension: collab
+source: { kind: synthetic, from: "a concert page written in the test", license: owned }
+input: []
+steps:
+  - exec: { cmd: [node, web/tests/comments-by-hand.mjs, chromium] }
+  - exec: { cmd: [node, web/tests/comments-by-hand.mjs, webkit] }
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-16"
+timeout_s: 300

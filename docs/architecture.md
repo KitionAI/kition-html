@@ -87,15 +87,34 @@ Comment threads use the shared `CommentThread` and `Comment` types of the schema
 comment commands (`kition_kit::comments`): `comment.list`, `comment.add`, `comment.reply`,
 `comment.edit`, `comment.resolve`, `comment.move` and `comment.delete`, which name a thread
 `thread:<id>` and a comment `comment:<id>` (the schema's tool ids, so receipts and conflicts name
-them the same way). The kit gives only the anchor (`crates/kition-html-kit/src/comments.rs`): a
-point of the rendered page, written as `comment.list` reads it, `{ page: "page", point: { x, y },
-label? }` in CSS pixels from its top-left corner (as `preview.click` takes them). Threads live in the replica, beside the source:
-the HTML file never holds them, and a new comment makes the page dirty so that its save writes
-the replica. A comment is written as its caller and changed by its author only; each write is one
-undo step of its writer, and it leaves the preview and its scripts' state as they were. The editor
-shows the frame's comments button and panel, starts a thread at the middle of the preview's view,
-and draws a pin for each open thread over the preview (`web/src/CommentPins.tsx`). A person who
-may only comment runs these commands on a read-only page.
+them the same way). The kit gives only the anchor (`crates/kition-html-kit/src/comments.rs`),
+written as `comment.list` reads it, in two forms: a point of the rendered page, `{ page: "page",
+point: { x, y }, quote?, label? }` in CSS pixels from its top-left corner (as `preview.click` takes
+them), `quote` the text of the element there; and a range of the source, `{ ids: ["page"], field:
+"source", range: { start, end }, quote?, label? }` in characters of the source (as `edit.find`
+counts them), `quote` its text when the thread was made. The catalogue offers agents the point;
+the editor writes both, for what a person points at. A range follows the source's edits in the
+same transaction (`write_source` calls `comments::follow_source`, so an undo takes both back):
+an edit before it moves it, typing inside it widens it, deleting in it narrows it, and once all
+its text is gone it is empty and the thread is `orphaned`, kept with its quote. A point names no
+element that lasts: the model holds the source text only, and the preview's elements are made
+again from it on every change, so a thread at a point stays at that point when the page changes.
+Threads live in the replica, beside the source: the HTML file never holds them, and a new comment
+makes the page dirty so that its save writes the replica. A comment is written as its caller and
+changed by its author only; each write is one undo step of its writer, and it leaves the preview
+and its scripts' state as they were.
+
+The editor shows the frame's comments button and panel. A new thread goes on what the person
+pointed at last: the text selected in the source (with only a caret, the word there), or the place
+pressed on the rendered page, quoting the element there (the engine's `elementAt`, a read); with
+nothing chosen it goes to the middle of the preview's view. New Comment is in the panel, on
+Cmd/Ctrl+Alt+M, in the right-click menus of the source and of the preview, and on the button beside
+the source's selection. While the comment is written its place is marked, dashed. Each open thread
+is marked where it is: a tint over its text in the source, drawn over the field from a mirror of it
+(`web/src/SourceComments.tsx`), and a pin at its point over the preview
+(`web/src/CommentPins.tsx`); a press on a mark shows the thread under what it is about, and a
+thread selected in the panel brings the source or the preview to it. A person who may only comment
+runs these commands on a read-only page, selecting and pressing as an editor does.
 
 ## Editing one HTML file together
 

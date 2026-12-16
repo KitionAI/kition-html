@@ -431,6 +431,27 @@ impl Session {
         }
     }
 
+    /// The element under page point (`x`, `y`) (CSS pixels from the page's top-left corner, as
+    /// [`click`](Self::click) takes them), as the page is now (scripts included): `None` over no
+    /// element but the page itself (`html`, `body`).
+    pub fn element_at(&mut self, x: f32, y: f32) -> Result<Option<ElementAt>, String> {
+        if !x.is_finite() || !y.is_finite() {
+            return Err("invalid point".into());
+        }
+        self.settle()?;
+        let doc = self.document.inner();
+        let Some(id) = doc.element_from_point(x, y) else { return Ok(None) };
+        let Some(node) = doc.get_node(id) else { return Ok(None) };
+        let Some(element) = node.element_data() else { return Ok(None) };
+        let tag = element.name.local.to_string();
+        if matches!(tag.as_str(), "html" | "body") {
+            return Ok(None);
+        }
+        let text = node.text_content().split_whitespace().collect::<Vec<_>>().join(" ");
+        let Some(rect) = doc.get_client_bounding_rect(id) else { return Ok(None) };
+        Ok(Some(ElementAt { tag, text, x: rect.x, y: rect.y, width: rect.width, height: rect.height }))
+    }
+
     pub fn frame(&mut self, scale: f64) -> Result<Rendered, String> {
         let options = RenderOptions { scale, ..self.options.clone() };
         let (width, height) = dimensions(&options)?;
@@ -501,6 +522,18 @@ impl Session {
     }
 }
 
+/// An element of the page under a point ([`Session::element_at`]): its tag (lower case), its text
+/// (white space collapsed), and its box in CSS pixels from the page's top-left corner.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ElementAt {
+    pub tag: String,
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
 struct ScriptResources(Arc<ResourceProvider>);
 impl ScriptFetcher for ScriptResources {
     fn fetch(&self, url: &url::Url) -> Result<String, FetchError> {
@@ -539,6 +572,22 @@ mod tests {
         ] {
             assert!(render("<div></div>", Resources::new(), &options).is_err());
         }
+    }
+
+    #[test]
+    fn names_the_element_under_a_point() -> Result<(), String> {
+        let options = RenderOptions { width: 200, height: 120, ..Default::default() };
+        let mut session = Session::new(
+            "<!doctype html><style>body{margin:0}h1{margin:0;height:40px;font-size:20px}</style><h1>Spring  concert</h1><p id=x>Doors</p>",
+            Resources::new(),
+            &options,
+        )?;
+        let heading = session.element_at(10.0, 10.0)?.ok_or("an element under the heading")?;
+        assert_eq!((heading.tag.as_str(), heading.text.as_str()), ("h1", "Spring concert"));
+        assert_eq!((heading.x, heading.y, heading.height), (0.0, 0.0, 40.0));
+        assert_eq!(session.element_at(10.0, 115.0)?, None, "below the content: the page itself");
+        assert!(session.element_at(f32::NAN, 1.0).is_err());
+        Ok(())
     }
 
     #[test]
