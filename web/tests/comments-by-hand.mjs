@@ -91,6 +91,23 @@ button { padding: 6px 12px; border-radius: 8px; border: 1px solid #5645d4; backg
 <p>The bar opens with the doors and again in the interval.</p>
 <p>Coats can be left in the cloakroom by the main stairs.</p>
 <p>Questions: write to the box office at the address on your ticket.</p>
+<h2>The players</h2>
+<ul>
+<li>The Town Choir, forty voices</li>
+<li>The River Strings, twelve players</li>
+<li>The Market Square Wind Band</li>
+<li>Guest conductor: the music teacher of the school on the hill</li>
+<li>At the piano: the organist of the old church</li>
+</ul>
+<h2>Next season</h2>
+<p>A summer evening in the park, with the wind band and a picnic.</p>
+<p>An autumn concert of songs from the valley, with the choir.</p>
+<p>A winter concert by candlelight, with all of them.</p>
+<p>Friends of the hall hear first: leave your name at the box office.</p>
+<h2>Thanks</h2>
+<p>To the volunteers who set out the chairs and pour the tea.</p>
+<p>To the bakery on Mill Lane for the cakes.</p>
+<p>To everyone who comes and sings along at the end.</p>
 <script>
 document.getElementById('buy').addEventListener('click', () => {
   const left = document.getElementById('left')
