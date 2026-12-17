@@ -2,8 +2,9 @@
  * Comments on the page's source (comments-by-hand-1216): a textarea cannot tint a range of its
  * text, so this draws over it, laid out by a mirror of the field (its font, wrap, padding and
  * scroll), following the field as it scrolls and as the text changes:
- * - each open thread on a range of the source (`{ ids: ["page"], field: "source", range }`), as
- *   Tessera's range marker (`markerProps` with `rects`): a tint per line, the flag at its start;
+ * - each open thread on a range of the source (`{ ids: ["page"], field: "source", range }`), and a
+ *   resolved one while the person has it selected in the panel (`useShownResolved`), as Tessera's
+ *   range marker (`markerProps` with `rects`): a tint per line, the flag at its start;
  * - the range of a comment being written (H4, `pending`), dashed;
  * - the comment button beside the selected text (H3), and the thread beside its mark (H6), under
  *   the text it is about.
@@ -13,6 +14,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { CommentMarker, IconButton, TesseraIcons, useFrameComments, useKitEditor, type CommentAnchor } from '@kition/sdk/editor'
 import { displayed, fieldOffset } from './sourceText'
 import { CommentBeside, around, type Box } from './CommentBeside'
+import { useShownResolved } from './CommentPins'
 
 /** A range of the field's text, in field offsets (UTF-16, CRLF as one). */
 export type FieldRange = { start: number; end: number }
@@ -77,6 +79,7 @@ export function SourceComments({ field, source, pending, beside, onBeside, onNew
   start: { current: (() => void) | null }
 }) {
   const comments = useFrameComments()
+  const shownResolved = useShownResolved(comments)
   start.current = comments?.canComment ? comments.startNew : null
   const { t } = useKitEditor()
   const mirror = useRef<HTMLDivElement>(null)
@@ -137,7 +140,7 @@ export function SourceComments({ field, source, pending, beside, onBeside, onNew
   const shadow = mirror.current
   const rects = (range: FieldRange) => (area && shadow ? fieldRects(area, shadow, text, range.start, range.end) : [])
   const marks = comments && area && shadow ? comments.threads.flatMap((thread) => {
-    if (thread.resolved) return []
+    if (thread.resolved && thread.id !== shownResolved) return []
     const range = sourceRange(thread.anchor as CommentAnchor, source)
     if (!range) return []
     const boxes = rects(range)

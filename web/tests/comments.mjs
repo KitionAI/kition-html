@@ -1,7 +1,9 @@
 // Comments on a page, through the development host: node tests/comments.mjs [chromium|webkit].
-// The person starts a thread from the frame's comments panel; it sits at the middle of the
-// preview's view and its pin is drawn there; a reply, resolve (the pin goes) and reopen (it comes
-// back); the source and the HTML file stay as they were, the comment saves itself with the page's
+// The person starts a thread from the frame's comments panel with nothing chosen: the field opens
+// and asks for a place ("Click to place a comment"), its Send disabled until one is chosen, and
+// Escape cancels it; pressed on the page, the place takes the thread and its pin is drawn there
+// (never the middle of the view: plan 5.2 D1, D5). A reply, resolve (the pin goes; selected in the
+// panel while resolved, it shows) and reopen (it comes back); the source and the HTML file stay as they were, the comment saves itself with the page's
 // replica, and the page opened again shows the thread and its pin; a comment deleted, then the
 // thread with its last comment. A person who may only comment (`?role=commenter`) starts a thread
 // on the read-only page, written as them.
@@ -63,13 +65,24 @@ async function openPanel() {
   if ((await panel().count()) === 0) await kit.getByTestId('html-comments').click()
   return until(async () => (await panel().count()) === 1)
 }
-async function startThread(text) {
+const input = kit.getByTestId('html-comments-panel-composer-input')
+const sendButton = kit.getByTestId('html-comments-panel-composer-send')
+const placeHint = kit.getByTestId('html-comment-place')
+/** The panel's New: its field opens at once. */
+async function panelNew() {
   const start = (await kit.getByTestId('html-comments-panel-new').count()) ? kit.getByTestId('html-comments-panel-new') : kit.getByTestId('html-comments-panel-empty-new')
   await start.click()
-  const input = kit.getByTestId('html-comments-panel-composer-input')
-  await until(async () => (await input.count()) === 1)
+  return until(async () => (await input.count()) === 1)
+}
+/** New Comment with nothing chosen, the place pressed on the page at page point (x, y), then the text sent. */
+async function startThread(text, x, y) {
+  await panelNew()
+  await until(async () => (await placeHint.count()) === 1)
+  const spot = await screen(x, y)
+  await page.mouse.click(spot.x, spot.y)
+  await until(async () => (await placeHint.count()) === 0)
   await input.fill(text)
-  await kit.getByTestId('html-comments-panel-composer-send').click()
+  await sendButton.click()
 }
 
 try {
@@ -79,12 +92,31 @@ try {
   const saved = await fileText()
   step('the comments button is in the top bar', (await kit.locator('.kui-frame-top [data-testid="html-comments"]').count()) === 1)
 
-  // Add: a new thread from the panel goes at the middle of the preview's view.
+  // Add with nothing chosen (D1, D5): the field opens and asks for a place; Send waits for one;
+  // Escape cancels. Never the middle of the view.
   step('the comments panel opens', await openPanel())
-  await startThread('Is the heading big enough?')
+  step('New opens the field at once', await panelNew())
+  step('the field asks for a place', await until(async () => (await input.getAttribute('placeholder')) === 'Click to place a comment' && (await placeHint.count()) === 1), await input.getAttribute('placeholder'))
+  await input.fill('Is the heading big enough?')
+  step('Send is disabled until a place is chosen', await until(async () => (await sendButton.isDisabled())))
+  await input.press('ControlOrMeta+Enter')
+  await page.waitForTimeout(300)
+  step('Mod+Enter sends nothing without a place', (await threads()).length === 0 && (await input.count()) === 1)
+  await input.press('Escape')
+  step('Escape cancels the field and the request for a place', await until(async () => (await input.count()) === 0 && (await placeHint.count()) === 0))
+  step('Escape left no thread', (await threads()).length === 0)
+  await panelNew()
+  step('New asks for a place again', await until(async () => (await placeHint.count()) === 1))
+  await input.fill('Is the heading big enough?')
+  const pressed = await screen(200, 150)
+  await page.mouse.click(pressed.x, pressed.y)
+  step('a press on the page chooses the place', await until(async () => (await placeHint.count()) === 0))
+  step('then Send is enabled', await until(async () => !(await sendButton.isDisabled())))
+  step('the field keeps its text and its own placeholder', (await input.inputValue()) === 'Is the heading big enough?' && (await input.getAttribute('placeholder')) !== 'Click to place a comment')
+  await sendButton.click()
   step('the engine holds the thread', await until(async () => (await threads()).length === 1))
   let [thread] = await threads()
-  step('at a point of the page', thread.anchor.page === 'page' && Number.isFinite(thread.anchor.point?.x) && Number.isFinite(thread.anchor.point?.y) && thread.page === 'page', JSON.stringify(thread.anchor))
+  step('at the point pressed', thread.anchor.page === 'page' && near(thread.anchor.point?.x, 200, 2) && near(thread.anchor.point?.y, 150, 2) && thread.page === 'page', JSON.stringify(thread.anchor))
   step('with its text', thread.comments.length === 1 && thread.comments[0].body === 'Is the heading big enough?', JSON.stringify(thread.comments))
   step('the panel lists it', await until(async () => (await panel().textContent()).includes('Is the heading big enough?')))
   step('the pin shows at its point', await until(async () => {
@@ -112,13 +144,16 @@ try {
   await kit.getByTestId('html-comments-panel-thread-reply-send').first().click()
   step('the reply is in the thread', await until(async () => (await threads()).find((item) => item.id === thread.id)?.comments.length === 2))
 
-  // Resolve: the pin goes; reopen: it comes back.
-  await kit.getByTestId('html-comments-panel-thread-resolve').first().click()
+  // Resolve: the pin goes; selected in the panel while resolved, it shows (D1); reopen: it is back.
+  const row = (id) => kit.locator(`[data-testid="html-comments-panel-thread"][data-thread="${id}"]`)
+  await row(thread.id).getByTestId('html-comments-panel-thread-resolve').click()
   step('resolve marks the thread resolved', await until(async () => (await threads()).find((item) => item.id === thread.id)?.resolved === true))
   step('a resolved thread has no pin', await until(async () => (await pinAt(thread.id)) === null))
   await kit.getByTestId('html-comments-panel-filter-all').click().catch(() => undefined)
-  await kit.getByTestId('html-comments-panel-thread-body').first().click()
-  await kit.getByTestId('html-comments-panel-thread-resolve').first().click()
+  await row(agents.id).getByTestId('html-comments-panel-thread-body').click()
+  await row(thread.id).getByTestId('html-comments-panel-thread-body').click()
+  step('selected in the panel, the resolved thread shows its pin', await until(async () => (await pinAt(thread.id)) !== null))
+  await row(thread.id).getByTestId('html-comments-panel-thread-resolve').click()
   step('reopen marks it open', await until(async () => (await threads()).find((item) => item.id === thread.id)?.resolved === false))
   step('and its pin is back', await until(async () => (await pinAt(thread.id)) !== null))
 
@@ -154,7 +189,7 @@ try {
   // A person who may only comment: the page is read-only, a thread on it is theirs.
   step('opens as a commenter', await opened('&role=commenter'))
   step('the commenter has the comments panel', await openPanel())
-  await startThread('A commenter\'s question')
+  await startThread('A commenter\'s question', 120, 90)
   step('the commenter\'s thread is written', await until(async () => (await threads()).some((item) => item.comments[0]?.body === 'A commenter\'s question')))
   const theirs = (await threads()).find((item) => item.comments[0]?.body === 'A commenter\'s question')
   step('written as the commenter', theirs?.comments[0].author === 'dev-commenter', JSON.stringify(theirs?.comments))

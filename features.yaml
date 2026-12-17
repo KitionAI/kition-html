@@ -85,8 +85,8 @@ features:
     priority: P1
     status: has
     commands: [comment.list, comment.add, comment.reply, comment.edit, comment.resolve, comment.move, comment.delete]
-    paths: [crates/kition-html-kit/src/comments.rs, crates/kition-html-kit/src/comments_tests.rs, crates/kition-html-kit/model/schema.json, crates/kition-html-engine/src/lib.rs, web/src/CommentPins.tsx, web/src/SourceComments.tsx, web/src/CommentBeside.tsx, web/src/App.tsx, web/tests/comments.mjs, web/tests/comments-by-hand.mjs]
-    gap: "A thread on the rendered page sits at the point pressed and quotes the element there, but is not on the element: the page's elements have no identity that lasts from one source to the next, so the pin does not follow the element when the page reflows or the source changes. A thread on the source is not shown at its element in the preview, and text selected on the rendered page cannot be commented on. With nothing chosen, New Comment still goes to the middle of the preview's view (case html.review.comments/editor)."
+    paths: [crates/kition-html-kit/src/comments.rs, crates/kition-html-kit/src/comments_tests.rs, crates/kition-html-kit/model/schema.json, crates/kition-html-engine/src/lib.rs, web/src/CommentPins.tsx, web/src/SourceComments.tsx, web/src/CommentBeside.tsx, web/src/CommentPlace.tsx, web/src/App.tsx, web/tests/comments.mjs, web/tests/comments-by-hand.mjs]
+    gap: "A thread on the rendered page sits at the point pressed and quotes the element there, but is not on the element: the page's elements have no identity that lasts from one source to the next, so the pin does not follow the element when the page reflows or the source changes. A thread on the source is not shown at its element in the preview, and text selected on the rendered page cannot be commented on."
     cases: [html.review.comments/threads, regressions/issue-comment-navigation, html.review.comments/editor, html.review.comments/source-range, html.review.comments/by-hand]
     since: "2026-12-03"
   - id: html.page.edit

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
   ContextMenu, EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement, MenuItem, MenuSeparator,
   catalogTabs, createKitStrings, fileTab, kitLeases, useFrameComments, useKitEditor, useKitEditorState, useKitSession, useUi, withObjectLease, withPhrases,
@@ -12,7 +12,8 @@ import { SourcePresence } from './SourcePresence'
 import { EDIT_TAB, htmlMenus } from './menus'
 import { CanvasScrollbars, createViewStore, pageScrollArea } from './CanvasScrollbars'
 import { planLease } from './leases'
-import { CommentPins, pinSpot, placeAnchor, viewAnchor, type PageElement, type PagePlace } from './CommentPins'
+import { CommentPins, pinSpot, placeAnchor, type PageElement, type PagePlace } from './CommentPins'
+import { CommentKeyboard, CommentPlacePrompt, createPlaceRequests } from './CommentPlace'
 import { SourceComments, sourceRange, type FieldRange } from './SourceComments'
 import { useHtmlViewState } from './viewState'
 import { loadPageFiles } from './pageFiles'
@@ -26,9 +27,11 @@ const catalogs = {
     leaseHeld: '{name} is editing this page', leaseHeldSomeone: 'Someone else is editing this page',
     leaseUnreachable: 'The other editors cannot be reached: the page cannot be replaced until the connection is back',
     leaseUnplanned: 'This change cannot be coordinated with the other editors, so it was not made',
-    // A new comment thread's place: a place pressed on the page with no element there, or, with
-    // nothing chosen, the middle of the preview's view.
+    // A new comment thread's place: a place pressed on the page with no element there.
     commentPoint: 'A point on the page',
+    // New Comment with nothing chosen: what its field says, and the hint over the preview.
+    commentPlaceField: 'Click to place a comment',
+    commentPlace: 'Click a place on the page, or select text in the source, to comment on it · Esc cancels',
     // A new comment thread on a range of the source: the line it starts on.
     commentLine: 'Line {line}',
     pasteFailed: 'Could not paste',
@@ -39,6 +42,8 @@ const catalogs = {
     leaseUnreachable: '连不上其他编辑者：连接恢复前不能替换这个页面',
     leaseUnplanned: '这个修改无法和其他编辑者协调，所以没有执行',
     commentPoint: '页面上的一点',
+    commentPlaceField: '点一下放置批注',
+    commentPlace: '点击页面上的位置，或在源代码里选中文字，来批注 · Esc 取消',
     commentLine: '第 {line} 行',
     pasteFailed: '无法粘贴',
   },
@@ -209,14 +214,16 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
   // Comments (KitCommon CM-C, comments-by-hand-1216): the frame's button and panel over the
   // engine's `comment.*`. A new thread goes on what the person pointed at last: the text selected
   // in the source (a range of it; with only a caret, the word there), or the place pressed on the
-  // rendered page (its point, quoting the element there). With nothing chosen it goes to the
-  // middle of the preview's view, as case html.review.comments/editor has it.
+  // rendered page (its point, quoting the element there). With nothing chosen the field opens and
+  // asks for a place (CommentPlace.tsx); Send waits for one, and Escape cancels (D1, D5).
   const chosen = useRef<Chosen>(null)
   const [chosenPlace, setChosenPlace] = useState<PagePlace | null>(null)
   const [commentPending, setCommentPending] = useState<{ range?: FieldRange; place?: PagePlace } | null>(null)
   const [beside, setBeside] = useState<string | null>(null)
   const revealSource = useRef<((range: FieldRange) => void) | null>(null)
   const startComment = useRef<(() => void) | null>(null)
+  const places = useMemo(createPlaceRequests, [])
+  const placing = useSyncExternalStore(places.subscribe, places.asking)
   const [menu, setMenu] = useState<ContextMenuAt | null>(null)
   const elementAt = useCallback(async (x: number, y: number) => {
     const found = session.doc ? await session.doc.invoke<string | null | undefined>('elementAt', x, y) : null
@@ -230,11 +237,13 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
     setChosenPlace({ point, element: null })
     void place.then((known) => { if (chosen.current === choice) setChosenPlace(known) })
   }, [elementAt])
-  /** The person selected text, or put the caret, in the source. */
+  /** The person selected text, or put the caret, in the source; selected text answers a request for a place. */
   const chooseSource = useCallback(() => {
     chosen.current = { kind: 'source' }
     setChosenPlace(null)
-  }, [])
+    const field = sourceField.current
+    if (places.asking() && field && field.selectionEnd > field.selectionStart) places.chosen()
+  }, [places])
   // The page changed under a chosen place: the element there is read again.
   useEffect(() => {
     const now = chosen.current
@@ -265,18 +274,22 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
     markerVariant: (anchor) => anchor.field === 'source' ? 'range' : 'pin',
     markers: 'kit',
     selectionAnchor: async () => {
-      const now = chosen.current
-      if (now?.kind === 'place') {
-        const place = await now.place
-        setCommentPending({ place })
-        return placeAnchor(place, editor.t('commentPoint'))
+      const chosenAnchor = async (): Promise<CommentAnchor | null> => {
+        const now = chosen.current
+        if (now?.kind === 'place') {
+          const place = await now.place
+          setCommentPending({ place })
+          return placeAnchor(place, editor.t('commentPoint'))
+        }
+        const fromSource = now?.kind === 'source' ? sourceAnchor() : null
+        if (fromSource) {
+          setCommentPending({ range: fromSource.range })
+          return fromSource.anchor
+        }
+        return null
       }
-      const fromSource = now?.kind === 'source' ? sourceAnchor() : null
-      if (fromSource) {
-        setCommentPending({ range: fromSource.range })
-        return fromSource.anchor
-      }
-      return viewAnchor(views.get(), pageWidth, pageHeight, editor.t('commentPoint'))
+      // Nothing chosen: the person presses a place on the page or selects source text (or cancels).
+      return (await chosenAnchor()) ?? ((await places.ask()) ? chosenAnchor() : null)
     },
     onActivate: (thread) => {
       const range = sourceRange(thread.anchor as CommentAnchor, visible.current)
@@ -288,7 +301,7 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
       const view = views.get()
       if (spot && view && view.zoom > 0) canvas.current?.panTo(spot.x - view.width / view.zoom / 2, spot.y - view.height / view.zoom / 2)
     },
-  }), [views, pageWidth, pageHeight, editor, sourceAnchor])
+  }), [views, editor, sourceAnchor, places])
   // The place of a comment being written stays marked until its field closes (H4).
   useEffect(() => {
     if (!commentPending) return
@@ -371,11 +384,19 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
   }, [session.doc, session.run])
 
   const previewTool: KitTool = {
-    id: 'Interact', cursor: 'default',
+    // While New Comment asks for a place, the pointer says a press places it.
+    id: 'Interact', cursor: placing ? 'crosshair' : 'default',
     begin: (start) => ({ end: (point) => {
       if (Math.hypot(point.clientX - start.clientX, point.clientY - start.clientY) > 4) return
-      // The place pressed is what a new comment goes on (H1); the page's scripts get the click.
+      // The place pressed is what a new comment goes on (H1); the page's scripts get the click,
+      // unless the press answers New Comment's request for a place.
+      const onPage = point.x >= 0 && point.y >= 0 && point.x <= pageWidth && point.y <= pageHeight
+      if (places.asking() && !onPage) return
       choosePlace({ x: point.x, y: point.y })
+      if (places.asking()) {
+        places.chosen()
+        return
+      }
       void session.run('preview.click', { x: point.x, y: point.y }, null, { refresh: 'repaint' })
         .then(async () => {
           const items = await session.doc?.check()
@@ -468,7 +489,7 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
             </SourceBox>
           </section>
         </KitElement>
-        <section className="html-preview-panel" aria-label={editor.t('preview')} ref={previewPanel} data-testid="html-preview-panel" data-picture={pageWidth > 0 ? `${pageWidth} ${pageHeight}` : undefined}
+        <section className="html-preview-panel" data-placing={placing || undefined} aria-label={editor.t('preview')} ref={previewPanel} data-testid="html-preview-panel" data-picture={pageWidth > 0 ? `${pageWidth} ${pageHeight}` : undefined}
           onContextMenu={(event) => {
             // New Comment at the place pressed (H3): the place is chosen as a press chooses it.
             const surface = previewPanel.current?.querySelector('[data-testid="html-preview"]')?.getBoundingClientRect()
@@ -488,6 +509,7 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
             previewPanel.current?.setAttribute('data-view', `${view.zoom} ${view.x} ${view.y}`)
           }}>
             <CommentPins views={views} chosen={chosenPlace} pending={commentPending?.place ?? null} beside={beside} onBeside={setBeside} elementAt={elementAt} />
+            <CommentPlacePrompt places={places} />
             <CanvasScrollbars views={views} content={(view) => pageScrollArea(pageWidth, pageHeight, view.zoom)} canvas={canvas} />
           </KitDocumentCanvas>
           {/* Only while the page has diagnostics: with none, the preview keeps the whole height. */}
@@ -498,6 +520,7 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
           )}
         </section>
       </HtmlPanes>
+      <CommentKeyboard field={sourceField} />
       <HtmlContextMenu menu={menu} onClose={() => setMenu(null)} field={sourceField} readOnly={readOnly} />
     </EditorFrame>
   )

@@ -8,11 +8,10 @@
 //
 // Without --record it is a test: every check must pass (exit status 1 otherwise). With --record it
 // goes on after a failed check, takes a PNG of the 1440x900 page after each step into <dir> and
-// writes <dir>/result.json. A check that needs what the installed @kition/sdk lacks is skipped and
-// says so. Needs the engine and fonts built into public/ (pnpm engine). Run it with no HTTP proxy
+// writes <dir>/result.json. Needs the engine and fonts built into public/ (pnpm engine). Run it with no HTTP proxy
 // set: the development server is on loopback.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, webkit } from '@playwright/test'
@@ -32,19 +31,6 @@ const commit = (() => {
 })()
 /** New Comment's key in this kit: the frame's Cmd/Ctrl+Alt+M (no command of the kit holds it). */
 const NEW_COMMENT_KEY = 'ControlOrMeta+Alt+KeyM'
-/**
- * Whether the installed @kition/sdk has the shared comment additions of comments-by-hand-1216
- * (the keyboard back to the document after a comment is sent or cancelled, H10): told by the
- * selection button that came with them.
- */
-const sdkShared = (() => {
-  try {
-    const types = readFileSync(fileURLToPath(new URL('../node_modules/@kition/sdk/dist/types/kit-editor/src/index.d.ts', import.meta.url)), 'utf8')
-    return types.includes('CommentSelectionButton')
-  } catch {
-    return false
-  }
-})()
 
 /** The page: a concert's page, long enough that its source and its preview scroll. */
 const FILE = 'Concert.html'
@@ -140,12 +126,6 @@ class Check extends Error {
 }
 const check = (ok, note, status = 'fail') => {
   if (!ok) throw new Check(note, status)
-}
-/** A check that holds only with what the installed SDK lacks: skipped (and said) without it. */
-const needsSdk = (ok, note) => {
-  if (ok) return
-  if (!sdkShared) throw new Check(`${note} (needs the unreleased @kition/sdk; skipped with the installed one)`, 'skip')
-  throw new Check(note)
 }
 const steps = []
 let current = null
@@ -373,13 +353,18 @@ async function openDocument(role) {
   await page.waitForTimeout(800)
 }
 
-/** Step 10: New Comment with nothing chosen asks for a place on the page (H2). */
+/**
+ * Step 10: New Comment with nothing chosen (H2; plan 5.2 D5): the field opens at once and asks for a
+ * place ("Click to place a comment"), Send disabled until a place is pressed on the page; Escape
+ * cancels. Never the middle of the view.
+ */
 async function nothingChosen() {
   // Nothing chosen: the page opened again, nothing pressed or selected.
   await openDocument(null)
   const before = (await threads()).length
   await showPanel(true)
   const start = kit.getByTestId('html-comments-panel-new')
+  const sendButton = kit.getByTestId('html-comments-panel-composer-send')
   if (await visible(start)) await start.click()
   const armed = await until(async () => visible(place), 20)
   await snap('place', true)
@@ -392,14 +377,29 @@ async function nothingChosen() {
     }
     throw new Check('New Comment with nothing chosen does nothing')
   }
+  check(await visible(composer), 'the comment field does not open at once')
+  check((await composer.getAttribute('placeholder')) === 'Click to place a comment', `the field does not say to place the comment: ${JSON.stringify(await composer.getAttribute('placeholder'))}`)
+  await composer.click()
+  await page.keyboard.type('Not yet placed.')
+  check(await until(async () => sendButton.isDisabled(), 10), 'Send is enabled before a place is chosen')
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await page.waitForTimeout(300)
+  check((await threads()).length === before, 'Mod+Enter sent a comment with no place')
   await page.keyboard.press('Escape')
   check(await until(async () => !(await visible(place)), 20), 'Escape does not cancel pressing a place')
+  check(await until(async () => !(await visible(composer)), 20), 'Escape leaves the comment field open')
   check((await threads()).length === before, 'Escape left a thread')
   await start.click()
   check(await until(async () => visible(place), 20), 'New Comment does not ask for a place again')
+  await composer.click()
+  await page.keyboard.type('Leave this space empty.')
   const spot = await pressPage(300, 200)
-  check(await until(async () => visible(composer), 20), 'pressing a place does not open the comment field')
-  await send('Leave this space empty.')
+  check(await until(async () => !(await visible(place)), 20), 'pressing a place does not end the request')
+  check(await until(async () => visible(composer), 20), 'the comment field closed when the place was pressed')
+  check(await until(async () => !(await sendButton.isDisabled()), 10), 'Send stays disabled after the place was chosen')
+  check(await until(async () => visible(pending), 20), 'the place pressed is not marked while the comment is written')
+  await snap('pending')
+  await send('')
   check(await until(async () => (await threads()).length === before + 1), 'the comment was not posted')
   const made = (await threads()).at(-1)
   check(near(made.anchor.point?.x, 300, 3) && near(made.anchor.point?.y, 200, 3), `the thread is not at the pressed place: ${JSON.stringify(made.anchor)}`)
@@ -653,14 +653,7 @@ try {
     check(!failed.length, failed.map(([, note]) => note).join('; '))
   })
 
-  // H2 asks New Comment with nothing chosen to ask for a place; the existing case
-  // html.review.comments/editor (tests/comments.mjs) has it start a thread at the middle of the
-  // preview's view. The case is kept until the owner decides: as a test this step is skipped.
-  const keptByCase = (error) => {
-    if (error instanceof Check && error.status === 'fail' && !record) throw new Check(`${error.message} (kept as case html.review.comments/editor has it; the owner decides)`, 'skip')
-    throw error
-  }
-  await step('10-nothing', ['H2'], 'With nothing chosen, New Comment, Escape; again, then press a place on the page and send', () => nothingChosen().catch(keptByCase))
+  await step('10-nothing', ['H2'], 'With nothing chosen, New Comment: the field asks for a place, Send disabled; Escape; again, then press a place on the page and send', nothingChosen)
 
   await step('11-keyboard', ['H10'], 'After sending, and after Escape in the field, the next key goes to the document', async () => {
     await showPanel(false)
@@ -674,13 +667,13 @@ try {
     check(await until(async () => visible(composer), 20), 'no comment field opened')
     await send('Check the keyboard.')
     await page.waitForTimeout(400)
-    needsSdk(await home(), 'after sending, the keyboard is not back on the document')
+    check(await home(), 'after sending, the keyboard is not back on the document')
     await dragSource(start, start + 4)
     await page.keyboard.press(NEW_COMMENT_KEY)
     check(await until(async () => visible(composer), 20), 'no comment field opened the second time')
     await page.keyboard.press('Escape')
     await page.waitForTimeout(300)
-    needsSdk(await home(), 'after Escape, the keyboard is not back on the document')
+    check(await home(), 'after Escape, the keyboard is not back on the document')
   })
 
   await step('12-viewer', ['H9', 'H5', 'H6'], 'Reopen as a person who may only view: see the marks, open a thread, no New', async () => {

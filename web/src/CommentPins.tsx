@@ -2,15 +2,16 @@
  * Comments on a page (KitCommon CM-C; the engine's `comment.*`): the frame's comments button and
  * panel come from `commentOptions`; this draws over the preview:
  * - the pins of the threads at a point of the rendered page (CSS pixels from its top-left corner),
- *   so a pin moves with the view; a resolved thread has none;
+ *   so a pin moves with the view; a resolved thread has none, unless the person selects it in the
+ *   panel while it is resolved (H5; plan 5.2 D1): then its pin shows while it stays selected;
  * - the element a press chose (what a new comment goes on, H1), and the place of a comment being
  *   written (H4, `pending`), dashed;
  * - the thread beside its pin (H6), under the element at its point.
  * A point names no element that lasts (the page's elements have no identity from one source to the
  * next), so a pin stays at its point when the page changes.
  */
-import { useEffect, useState } from 'react'
-import { CommentMarker, useFrameComments, type CommentAnchor, type KitCanvasView } from '@kition/sdk/editor'
+import { useEffect, useRef, useState } from 'react'
+import { CommentMarker, useFrameComments, type CommentAnchor, type CommentsController } from '@kition/sdk/editor'
 import type { ViewStore } from './CanvasScrollbars'
 import { CommentBeside, type Box } from './CommentBeside'
 
@@ -29,12 +30,23 @@ export function pinSpot(anchor: Pick<CommentAnchor, 'page' | 'point'>): { x: num
   return { x: point.x, y: point.y }
 }
 
-/** The anchor of a new thread: the middle of the preview's view, kept on the page. */
-export function viewAnchor(view: KitCanvasView | null, width: number, height: number, label: string): CommentAnchor | null {
-  if (!view || !(view.zoom > 0) || !(width > 0) || !(height > 0)) return null
-  const x = Math.round(Math.min(Math.max(view.x + view.width / view.zoom / 2, 0), width))
-  const y = Math.round(Math.min(Math.max(view.y + view.height / view.zoom / 2, 0), height))
-  return { page: 'page', point: { x, y }, label }
+/**
+ * The resolved thread whose mark shows: the one the person selected (in the panel) while it was
+ * resolved, as long as it stays selected and resolved; null for none. Resolving the selected thread
+ * hides its mark; selecting it again shows it.
+ */
+export function useShownResolved(comments: CommentsController | null): string | null {
+  const selected = comments?.selected ?? null
+  const resolved = selected !== null && comments?.threads.find((thread) => thread.id === selected)?.resolved === true
+  const [shown, setShown] = useState<string | null>(null)
+  const last = useRef(selected)
+  useEffect(() => {
+    if (last.current !== selected) {
+      last.current = selected
+      setShown(resolved ? selected : null)
+    } else if (!resolved) setShown(null)
+  }, [selected, resolved])
+  return shown
 }
 
 /** The longest quote of an element's text a new thread carries; longer text is cut with an ellipsis. */
@@ -72,6 +84,7 @@ export function CommentPins({ views, chosen, pending, beside, onBeside, elementA
 }) {
   const comments = useFrameComments()
   const view = useView(views)
+  const shownResolved = useShownResolved(comments)
   // The element under the point of the thread shown beside its pin, read when it opens.
   const [aboutBox, setAboutBox] = useState<{ thread: string; box: PageElement | null } | null>(null)
   const besideThread = beside ? comments?.threads.find((thread) => thread.id === beside) : undefined
@@ -86,7 +99,7 @@ export function CommentPins({ views, chosen, pending, beside, onBeside, elementA
   const onScreen = (box: Box): Box => ({ x: (box.x - view.x) * view.zoom, y: (box.y - view.y) * view.zoom, width: box.width * view.zoom, height: box.height * view.zoom })
   const taken = new Map<string, number>()
   const pins = comments ? comments.threads.flatMap((thread) => {
-    if (thread.resolved) return []
+    if (thread.resolved && thread.id !== shownResolved) return []
     const spot = pinSpot(thread.anchor as CommentAnchor)
     if (!spot) return []
     const x = (spot.x - view.x) * view.zoom

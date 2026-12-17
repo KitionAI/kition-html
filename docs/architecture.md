@@ -106,14 +106,20 @@ and its scripts' state as they were.
 
 The editor shows the frame's comments button and panel. A new thread goes on what the person
 pointed at last: the text selected in the source (with only a caret, the word there), or the place
-pressed on the rendered page, quoting the element there (the engine's `elementAt`, a read); with
-nothing chosen it goes to the middle of the preview's view. New Comment is in the panel, on
+pressed on the rendered page, quoting the element there (the engine's `elementAt`, a read). With
+nothing chosen, New Comment opens its field and asks for a place (`web/src/CommentPlace.tsx`): the
+field says "Click to place a comment" and its Send waits until the person presses a place on the
+page or selects text in the source; Escape cancels it. A thread never goes to a place nobody
+pointed at. New Comment is in the panel, on
 Cmd/Ctrl+Alt+M, in the right-click menus of the source and of the preview, and on the button beside
 the source's selection. While the comment is written its place is marked, dashed. Each open thread
 is marked where it is: a tint over its text in the source, drawn over the field from a mirror of it
 (`web/src/SourceComments.tsx`), and a pin at its point over the preview
 (`web/src/CommentPins.tsx`); a press on a mark shows the thread under what it is about, and a
-thread selected in the panel brings the source or the preview to it. A person who may only comment
+thread selected in the panel brings the source or the preview to it. A resolved thread has no
+mark, unless the person selects it in the panel while it is resolved. When a new comment's field
+closes (sent, or Escape), the keyboard goes back to the source, or to the editor over the preview,
+where the person was before. A person who may only comment
 runs these commands on a read-only page, selecting and pressing as an editor does.
 
 ## Editing one HTML file together

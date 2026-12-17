@@ -152,3 +152,25 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; font
 @media print {
   .kui-collaboration-overlay { display: none; }
 }
+
+/* New Comment with nothing chosen asks for a place (H2): a hint over the preview; presses go
+   through it to the page. */
+.html-comment-place {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12px;
+  pointer-events: none;
+}
+.html-comment-place-hint {
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--kit-surface);
+  color: var(--kit-text);
+  border: 1px solid var(--kit-primary);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  font-size: 12px;
+}
