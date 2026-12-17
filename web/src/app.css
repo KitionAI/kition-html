@@ -109,6 +109,11 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; font
   transform: translateY(13px);
   pointer-events: auto;
 }
+/* Its press area stays in the gutter too: a press on a line's first characters places the caret. */
+.html-source-comments .kui-comment-flag::after,
+.html-source-comments .kui-comment-flag[data-count]::after {
+  right: 0;
+}
 
 /* The place of a comment being written (H4), in the source and on the page: dashed. */
 .html-comment-pending {
