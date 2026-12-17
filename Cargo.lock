@@ -1944,7 +1944,7 @@ dependencies = [
 
 [[package]]
 name = "kition-html"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "clap",
  "kition-headless",
@@ -1962,7 +1962,7 @@ dependencies = [
 
 [[package]]
 name = "kition-html-engine"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "anyrender",
  "anyrender_vello_cpu",
@@ -1985,7 +1985,7 @@ dependencies = [
 
 [[package]]
 name = "kition-html-kit"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "base64 0.22.1",
  "image",
