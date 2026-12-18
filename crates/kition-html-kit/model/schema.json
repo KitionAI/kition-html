@@ -19,8 +19,14 @@
           "description": "Where the thread is: a point of the rendered page (`page` and `point`, CSS pixels from the page's top-left corner, `quote` the text of the element there), or a range of the page's source (`ids` [\"page\"], `field` `source`, `range` in characters, `quote` its text), with an optional label.",
           "members": {
             "page": { "optional": true, "const": "page", "description": "On a point: the page's id; an HTML document has the one page `page`." },
-            "point.x": { "optional": true, "unit": "px", "description": "On a point: CSS pixels from the page's left edge." },
-            "point.y": { "optional": true, "unit": "px", "description": "On a point: CSS pixels from the page's top edge." },
+            "point": {
+              "optional": true,
+              "members": {
+                "x": { "kind": "number", "unit": "px", "description": "CSS pixels from the page's left edge." },
+                "y": { "kind": "number", "unit": "px", "description": "CSS pixels from the page's top edge." }
+              },
+              "description": "On a point: CSS pixels from the page's top-left corner."
+            },
             "field": { "optional": true, "const": "source", "description": "On the source: the page's `source`, with `ids` [\"page\"] and `range` in characters of it." }
           }
         },

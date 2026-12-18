@@ -103,7 +103,7 @@ tool id `thread:` + `$id`.
 
 | Field | Kind | Value | Notes |
 | --- | --- | --- | --- |
-| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor); members `page`, `point.x`, `point.y`, `field` | Where the thread is: a point of the rendered page (`page` and `point`, CSS pixels from the page's top-left corner, `quote` the text of the element there), or a range of the page's source (`ids` ["page"], `field` `source`, `range` in characters, `quote` its text), with an optional label. |
+| `anchor` | json | [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor); members `page`, `point`, `field` | Where the thread is: a point of the rendered page (`page` and `point`, CSS pixels from the page's top-left corner, `quote` the text of the element there), or a range of the page's source (`ids` ["page"], `field` `source`, `range` in characters, `quote` its text), with an optional label. |
 | `comments` | list | `Comment` |  |
 | `resolved` | boolean |  | optional |
 
@@ -112,9 +112,15 @@ tool id `thread:` + `$id`.
 | Member | Value | Unit | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `page` | `"page"` |  |  | On a point: the page's id; an HTML document has the one page `page`. |
-| `point.x` | number | pixels |  | On a point: CSS pixels from the page's left edge. |
-| `point.y` | number | pixels |  | On a point: CSS pixels from the page's top edge. |
+| `point` | object: `x`, `y` |  |  | On a point: CSS pixels from the page's top-left corner. |
 | `field` | `"source"` |  |  | On the source: the page's `source`, with `ids` ["page"] and `range` in characters of it. |
+
+`CommentThread.anchor.point` members:
+
+| Member | Value | Unit | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `x` | number | pixels | required | CSS pixels from the page's left edge. |
+| `y` | number | pixels | required | CSS pixels from the page's top edge. |
 
 ## Shared types
 
