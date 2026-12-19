@@ -14,7 +14,8 @@ M27 do not apply, and the kit writes no JSON of its own into the file. The file 
 character for character, and nothing else.
 
 The document is one `Page` object whose `source` text is the whole file. The host keeps the page's
-KDM state beside the file (its history, its document id and its comment threads): the kit hands it
+KDM state beside the file (its history, its internal document id and its comment threads), and the
+comment threads again in the document's comments part (`comments.json`, their home). The kit hands the host
 the KDM state's snapshot when the page is saved and opens the file with it again, so the page keeps
 its document id and its object ids. The snapshot's object table is the content this page describes,
 with the KDM state's version beside it. The file itself carries no document id (`file.identity`
@@ -95,6 +96,7 @@ tool id `comment:` + `$id`.
 | `author` | string |  |  |
 | `body` | text | plain text |  |
 | `created` | string |  | optional, When it was written, ISO 8601 UTC; left out when not known. |
+| `mentions` | json | [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions) | optional |
 | `name` | string |  | optional |
 
 ### `CommentThread`
@@ -127,6 +129,7 @@ tool id `thread:` + `$id`.
 The shared types this format stores, defined in kition-sdk:
 
 - [`kdm.CommentAnchor`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentanchor)
+- [`kdm.CommentMentions`](https://github.com/KitionAI/kition-sdk/blob/main/docs/platform/shared-types.md#kdmcommentmentions)
 
 ## Not yet described
 
@@ -173,7 +176,8 @@ stores, its ids aside):
 - `objects`: the object table, by id. The comment and the thread have minted ids; the page is
   always `page`.
 - The `Comment`: who wrote it (`author`, a principal id), their display name when they wrote it
-  (`name`), its text (`body`) and when (`created`).
+  (`name`), its text (`body`), when (`created`) and, when it has any, the people it mentions
+  (`mentions`, the host's user ids and names).
 - The `CommentThread`: where it sits (`anchor`, a point of the page in CSS pixels), its comments
   in order, and whether it is resolved.
 - The `Page`: `source`, the whole HTML file of a new page.

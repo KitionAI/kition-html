@@ -58,8 +58,9 @@ back (`setAsset`). The headless executable reads no linked file and no asset.
   `style.css`), read beside the page as above. The kit does not list `links` in `kit.json` nor
   answer `linksOf()` or `link.retarget` (KitLinks LK1, LK2) yet, so a host's link index does not
   hold a page's links.
-- Comment threads (the shared `CommentThread` and `Comment` types) live in the KDM state beside the
-  file, never in the HTML (Comments, below).
+- Comment threads (the shared `CommentThread` and `Comment` types) live beside the file, never in
+  the HTML: their home is the document's comments part (`comments.json`), kept with the KDM state
+  (Comments, below).
 
 ## Guides
 
@@ -99,10 +100,15 @@ an edit before it moves it, typing inside it widens it, deleting in it narrows i
 its text is gone it is empty and the thread is `orphaned`, kept with its quote. A point names no
 element that lasts: the model holds the source text only, and the preview's elements are made
 again from it on every change, so a thread at a point stays at that point when the page changes.
-Threads live in the KDM state, beside the source: the HTML file never holds them, and a new comment
-makes the page dirty so that its save writes the KDM state. A comment is written as its caller and
-changed by its author only; each write is one undo step of its writer, and it leaves the preview
-and its scripts' state as they were.
+Threads live beside the source, never in the HTML file: `kit.json` declares `.html` and `.htm` in
+`collaboration.comments.home`, so the editor writes the document's comments part (`comments.json`,
+Kit UI protocol UI-R8) with `role: "home"` together with the KDM state, and on opening the engine
+brings the KDM state's threads in line with it (`reconcileComments`). A new comment makes the page
+dirty so that its save writes them. A comment is written as its caller and keeps the people it
+mentions (`mentions`, KitCommon CM-C13); who may change or delete it is KitCommon CM-C12's one rule,
+by the session's comment role (`KitSession::comment_caller`): its author changes its text, one who
+may edit deletes any comment, a commenter only their own. Each write is one undo step of its
+writer, and it leaves the preview and its scripts' state as they were.
 
 The editor shows the frame's comments button and panel. A new thread goes on what the person
 pointed at last: the text selected in the source (with only a caret, the word there), or the place
@@ -136,7 +142,7 @@ zero live bytes until a person edits. An outside change to a nonempty file becom
 | Explicit whole-page replacement by command or a live agent | `page` | Request before executing and release when the command settles. |
 | Add a comment thread | None | A new thread is a new object. |
 | Reply to, resolve, move or delete a thread (`id` is `thread:<id>`) | `thread:<id>` | One command, taken with the `comment` permission. |
-| Edit or delete one comment (`id` is `comment:<id>`) | None | Only its author changes a comment; taken with the `comment` permission. |
+| Edit or delete one comment (`id` is `comment:<id>`) | None | Only its author changes a comment's text; one who may edit deletes any, a commenter only their own (CM-C12); taken with the `comment` permission. |
 | Click or advance the preview, pan, zoom, select source text | None | These are personal interactions. |
 
 Every command that writes has a plan in `web/src/leases.ts`: the scope above, or none. While a host

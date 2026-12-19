@@ -82,7 +82,7 @@ type Writes = { current: Map<string, boolean> }
 const writesOf = (writes: Writes) => (command: string) => writes.current.get(command)
 
 export function App({ host }: { host: HostConnection }) {
-  const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument', commentCommands: COMMENT_COMMANDS, sharedComments: manifest.collaboration.comments.shared }), [])
+  const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument', commentCommands: COMMENT_COMMANDS, sharedComments: manifest.collaboration.comments.shared, commentsHome: manifest.collaboration.comments.home }), [])
   const writes = useRef(new Map<string, boolean>())
   // The person's view (page and camera) as the host keeps it after each save (viewState.ts).
   const keptView = useRef<(() => KitViewState | undefined) | null>(null)

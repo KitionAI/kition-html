@@ -391,8 +391,9 @@ impl HtmlDocument {
     /// A comment write through kition-sdk's comment commands (`kition_kit::comments`, with the
     /// page's anchor): one transaction of the caller, written as them and dated now. Only the
     /// page's own person names another author or a time (an import, the host naming its person).
+    /// The caller has the session's comment role (`KitSession::comment_caller`, KitCommon CM-C12).
     fn comment_write(&mut self, command: &str, params: &Value, origin: &Origin) -> Result<Value, String> {
-        let mut caller = kition_kit::comments::Caller::of(origin);
+        let mut caller = self.session.comment_caller(origin);
         caller.person = *origin == local_person();
         let (value, damage) =
             self.session.execute(origin, |_, tx| kition_kit::comments::write(tx, command, params, &caller, &comments::PageAnchors))?;

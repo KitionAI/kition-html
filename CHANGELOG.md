@@ -4,6 +4,14 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- A page's comments live in the document's comments part (`comments.json`): `kit.json` declares
+  `.html` and `.htm` in `collaboration.comments.home`, so the editor stores the threads there with
+  the KDM state, and a page opened without its KDM state keeps them.
+- Comments keep the people they mention (`Comment.mentions`, `kdm.CommentMentions`): `comment.add`,
+  `comment.reply` and `comment.edit` take `mentions`, and `comment.list` gives them back.
+- One comment permission rule by the person's role (KitCommon CM-C12): the comment commands run
+  with the session's comment role, so a commenter changes and deletes only their own comments.
+
 ## 0.2.5
 
 - Changes since 0.2.4.
