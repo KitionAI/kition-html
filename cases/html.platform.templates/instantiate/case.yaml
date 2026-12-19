@@ -1,0 +1,24 @@
+format: 1
+id: html.platform.templates/instantiate
+feature: html.platform.templates
+intent: >-
+  kition-headless's template conformance check (template_ready) on sample pages, through
+  template.instantiate as a host calls it: a new page made from an .html or .htm template is the
+  template's bytes with no Kition id and no Kition data added; a template that shows an attachment
+  (kition-asset:) comes as a package and the new page is a package holding the object, opens once
+  the template is gone, and a package lacking the object reports it in assets.missing; a file of
+  no page format is template_unsupported, a package of another kit's document template_invalid,
+  and an existing target is never replaced.
+layer: gate
+source:
+  kind: synthetic
+  from: apps/kition-html/tests/templates.rs (pages_instantiate_as_templates_by_the_rules)
+  license: Apache-2.0
+input: []
+steps:
+  - cargo-test: { package: kition-html, test: templates, filter: pages_instantiate_as_templates_by_the_rules }
+expected:
+  - actual: out:cargo-test
+    compare: exit
+    value: 0
+since: "2026-12-19"

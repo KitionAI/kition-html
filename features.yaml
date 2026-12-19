@@ -177,6 +177,14 @@ features:
     paths: [apps/kition-html/src/main.rs, kit.json]
     cases: [html.platform.document-identity/no-kdm-state]
     since: "2026-11-20"
+  - id: html.platform.templates
+    title: "A page is a template: template.instantiate makes a new page from an .html as the same bytes with no Kition id, carries the attachments it shows, and refuses other files (KitTemplates 1.0)"
+    dimension: [platform, data-safety]
+    priority: P1
+    status: has
+    paths: [kit.json, apps/kition-html/src/main.rs, apps/kition-html/tests/templates.rs]
+    cases: [html.platform.templates/instantiate]
+    since: "2026-12-19"
   - id: html.render.fonts
     title: "Text draws in the faces the page and the host supply: generic families, Chinese, emoji, SVG text"
     dimension: [fidelity, platform]
