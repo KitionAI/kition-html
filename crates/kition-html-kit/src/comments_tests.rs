@@ -25,15 +25,15 @@ fn a_thread_sits_at_a_point_of_the_page_beside_the_source() -> Result<(), String
     assert_eq!(listed[0]["comments"][0]["body"], "Bigger?");
     assert_eq!(listed[0]["comments"][0]["author"], "person:ada");
     assert_eq!(listed[0]["comments"][0]["name"], "Ada");
-    // The HTML file holds the page only; the thread is in the replica, and it makes the page dirty
-    // so a save writes the replica.
+    // The HTML file holds the page only; the thread is in the KDM state, and it makes the page dirty
+    // so a save writes the KDM state.
     assert_eq!(doc.save(None)?, PAGE.as_bytes());
     assert!(doc.dirty(), "a new comment is a change to save");
     doc.mark_saved();
     assert!(!doc.dirty());
-    // Reopened on its replica, the thread is there.
+    // Reopened on its KDM state, the thread is there.
     let snapshot = doc.session().snapshot().map_err(|error| error.to_string())?;
-    let mut reopened = HtmlDocument::open_with_replica("page.html", PAGE.as_bytes(), &snapshot, &[])?;
+    let mut reopened = HtmlDocument::open_with_kdm_state("page.html", PAGE.as_bytes(), &snapshot, &[])?;
     assert_eq!(threads(&mut reopened)?.len(), 1);
     assert!(!reopened.dirty());
     Ok(())

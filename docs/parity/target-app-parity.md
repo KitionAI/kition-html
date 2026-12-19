@@ -10,7 +10,7 @@ kit has with what a page can use in Chrome.
 
 [features.yaml](../../features.yaml) has fourteen features for version 0.2.5 (`kit.json`). Twelve
 are `has`: the four agent features (observe, act, recover, P0; converse, P1), the page as a KDM
-replica, the page's history kept with the host, editing the page's HTML with undo, save and reopen
+KDM state, the page's history kept with the host, editing the page's HTML with undo, save and reopen
 (P0), scrolling the preview, the display modes, the document id a host reads, the faces text draws
 in, and inline elements' margins, borders and paddings. Two are `partial`: an agent's drafts in the
 editor, and clicking and advancing time on the rendered page. Beyond those two rendering entries, rendering is covered by the

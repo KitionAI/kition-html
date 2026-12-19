@@ -1,7 +1,7 @@
 format: 1
 id: html.review.comments/editor
 feature: html.review.comments
-intent: The frame's comments panel starts a thread with nothing chosen by asking for a place (its field says "Click to place a comment", Send is disabled until a place is pressed on the page, Escape cancels; never the middle of the view) and puts it at the place pressed with a pin there; reply, resolve and reopen, delete work from the panel, and a resolved thread has no pin unless it is selected in the panel; the comments save with the page's replica while the HTML file keeps its bytes, and come back when the page opens again; a person who may only comment comments on the read-only page as themselves.
+intent: The frame's comments panel starts a thread with nothing chosen by asking for a place (its field says "Click to place a comment", Send is disabled until a place is pressed on the page, Escape cancels; never the middle of the view) and puts it at the place pressed with a pin there; reply, resolve and reopen, delete work from the panel, and a resolved thread has no pin unless it is selected in the panel; the comments save with the page's KDM state while the HTML file keeps its bytes, and come back when the page opens again; a person who may only comment comments on the read-only page as themselves.
 layer: gate
 dimension: collab
 source: { kind: synthetic, from: "the development host's sample", license: owned }

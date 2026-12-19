@@ -25,7 +25,7 @@ expected values the engine tests read are described in
 
 ## The document
 
-The engine contract is 2: the page is a KDM replica, schema `kit.html` v1 in
+The engine contract is 2: the page is a KDM state, schema `kit.html` v1 in
 [model/schema.json](../crates/kition-html-kit/model/schema.json). The editor (`web/`) draws on
 `@kition/sdk/editor` and runs the WebAssembly engine in a Worker; files go only through the host.
 The preview places the page's folder at `/cases/`: the engine answers the files of that folder it
@@ -42,7 +42,7 @@ back (`setAsset`). The headless executable reads no linked file and no asset.
   a text format, so `KitModel`'s container rules (M25 to M27) do not apply, and the kit writes no
   JSON of its own into it.
 - The document is one `Page` object whose `source` text is the whole file (schema `kit.html` v1,
-  lower camelCase); the DOM, CSS boxes and their order all come from that text, so the replica has
+  lower camelCase); the DOM, CSS boxes and their order all come from that text, so the KDM state has
   no child objects.
 - Bytes the host keeps (a picture, a font, a stylesheet or a script added in another Kition
   document or by an agent) are named by the bare URL `kition-asset:<sha256>` (`KitModel` M30) in
@@ -58,7 +58,7 @@ back (`setAsset`). The headless executable reads no linked file and no asset.
   `style.css`), read beside the page as above. The kit does not list `links` in `kit.json` nor
   answer `linksOf()` or `link.retarget` (KitLinks LK1, LK2) yet, so a host's link index does not
   hold a page's links.
-- Comment threads (the shared `CommentThread` and `Comment` types) live in the replica beside the
+- Comment threads (the shared `CommentThread` and `Comment` types) live in the KDM state beside the
   file, never in the HTML (Comments, below).
 
 ## Guides
@@ -99,8 +99,8 @@ an edit before it moves it, typing inside it widens it, deleting in it narrows i
 its text is gone it is empty and the thread is `orphaned`, kept with its quote. A point names no
 element that lasts: the model holds the source text only, and the preview's elements are made
 again from it on every change, so a thread at a point stays at that point when the page changes.
-Threads live in the replica, beside the source: the HTML file never holds them, and a new comment
-makes the page dirty so that its save writes the replica. A comment is written as its caller and
+Threads live in the KDM state, beside the source: the HTML file never holds them, and a new comment
+makes the page dirty so that its save writes the KDM state. A comment is written as its caller and
 changed by its author only; each write is one undo step of its writer, and it leaves the preview
 and its scripts' state as they were.
 
@@ -125,13 +125,13 @@ runs these commands on a read-only page, selecting and pressing as an editor doe
 ## Editing one HTML file together
 
 The editor negotiates the UI protocol's `live-editing` capability when the host offers it and
-the opened engine supports it. The host orders submissions and saves the file with its replica.
+the opened engine supports it. The host orders submissions and saves the file with its KDM state.
 Opening a matching pair preserves the version and every snapshot byte. The engine exports
 zero live bytes until a person edits. An outside change to a nonempty file becomes a system import.
 
 | Operation | Scope | Duration |
 | --- | --- | --- |
-| Type, paste, find and replace (including all matches), undo or redo source text | None | Character edits to `Page.source` follow the ordered replica. |
+| Type, paste, find and replace (including all matches), undo or redo source text | None | Character edits to `Page.source` follow the ordered KDM state. |
 | Replace HTML dialog | `page` | From the grant before the dialog opens until cancellation, close or completion of the command. Apply confirms the lease first: when another editor holds it now, or it expired and the host cannot be reached, nothing is written and the person is told why. |
 | Explicit whole-page replacement by command or a live agent | `page` | Request before executing and release when the command settles. |
 | Add a comment thread | None | A new thread is a new object. |

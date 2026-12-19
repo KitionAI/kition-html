@@ -109,7 +109,7 @@ try {
   const before = await fileVersion()
   await source.press('Control+s')
   await until(async () => (await fileVersion()) > before, 'saved')
-  await until(() => page.evaluate((path) => window.devHost.history.replica(path) !== null, FILE), 'the replica is stored with the save')
+  await until(() => page.evaluate((path) => window.devHost.history.kdmState(path) !== null, FILE), 'the KDM state is stored with the save')
   const checkpoint = await page.evaluate(() => window.devHost.recordCheckpoint({ origin: 'save', label: 'Before the later edit' }))
   assert.ok(checkpoint?.id, 'a checkpoint is recorded')
   const labels = await page.evaluate((path) => window.devHost.history.checkpoints(path).map((item) => item.label), FILE)

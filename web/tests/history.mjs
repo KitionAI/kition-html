@@ -1,20 +1,20 @@
-// The page on the host's stored replica (kition-sdk Kit UI protocol 7 and UI-R1; an HTML file holds
-// the page, the host keeps its replica beside it): node tests/history.mjs [chromium|webkit].
-// Opens the sample under the development host with the replica store on (`?replica=1`), edits the
-// source, saves, and finds the replica stored; reloads the document as its save left it
-// (`devHost.reload()`), which opens on the stored replica: the edit is there and the replica's id is
+// The page on the host's stored KDM state (kition-sdk Kit UI protocol 7 and UI-R1; an HTML file holds
+// the page, the host keeps its KDM state beside it): node tests/history.mjs [chromium|webkit].
+// Opens the sample under the development host with the KDM state store on (`?replica=1`), edits the
+// source, saves, and finds the KDM state stored; reloads the document as its save left it
+// (`devHost.reload()`), which opens on the stored KDM state: the edit is there and the KDM state's id is
 // the same. Then another program changes the file (`devHost.reopenChanged(bytes)`): the editor opens
-// it with the stored replica, shows the outside change, keeps the replica's id, and the change is one
-// `system` `import` change on the replica's line of changes (the changes the engine exports since the
-// version first stored, up to the replica stored at the next save). Last, the file opened alone
-// (`devHost.open`) is a replica of its own.
+// it with the stored KDM state, shows the outside change, keeps the KDM state's id, and the change is one
+// `system` `import` change on the KDM state's line of changes (the changes the engine exports since the
+// version first stored, up to the KDM state stored at the next save). Last, the file opened alone
+// (`devHost.open`) is a KDM state of its own.
 // Undo is not checked across a reload: undo steps live in the session (kition-kdm's UndoManager),
-// not in the replica, so a session opened on the stored replica starts with none.
+// not in the KDM state, so a session opened on the stored KDM state starts with none.
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { chromium, webkit } from '@playwright/test'
 import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
-import { parseSchema, readChangeList, Replica, Version } from '@kition/sdk/kdm'
+import { parseSchema, readChangeList, KdmState, Version } from '@kition/sdk/kdm'
 
 const which = process.argv[2] ?? 'chromium'
 const FILE = 'Sample.htm'
@@ -52,20 +52,20 @@ const engineSource = () => page.evaluate(async () => {
   const answer = await window.devHost.connection().ai.inspect({ origin: 'system' })
   return String((answer.details ?? answer).source ?? '')
 })
-/** The replica's own id, as the editor answers it. */
-const docId = () => page.evaluate(() => window.devHost.connection().replica.info())
+/** The KDM state's own id, as the editor answers it. */
+const docId = () => page.evaluate(() => window.devHost.connection().kdmState.info())
 const fileVersion = () => page.evaluate((path) => window.devHost.files.get(path)?.version ?? 0, FILE)
 const fileText = () => page.evaluate((path) => new TextDecoder().decode(window.devHost.files.get(path).bytes), FILE)
-/** The stored replica's snapshot, or null. */
+/** The stored KDM state's snapshot, or null. */
 const storedSnapshot = async () => {
   const bytes = await page.evaluate((path) => {
-    const stored = window.devHost.history.replica(path)
+    const stored = window.devHost.history.kdmState(path)
     return stored ? [...new Uint8Array(stored.snapshot)] : null
   }, FILE)
   return bytes ? new Uint8Array(bytes) : null
 }
 /** The version a stored snapshot holds. */
-const versionOf = (snapshot) => Replica.load(SCHEMA, snapshot).version()
+const versionOf = (snapshot) => KdmState.load(SCHEMA, snapshot).version()
 /**
  * The origins of the changes the editor's engine exports after `since` (a version), read with
  * `readChangeList`, or null when it answers no change list (a snapshot: `since` is not on its line
@@ -73,7 +73,7 @@ const versionOf = (snapshot) => Replica.load(SCHEMA, snapshot).version()
  */
 const originsSince = async (since) => {
   const bytes = await page.evaluate(async (since) => {
-    const answer = await window.devHost.connection().replica.exportChanges(new Uint8Array(since).buffer)
+    const answer = await window.devHost.connection().kdmState.exportChanges(new Uint8Array(since).buffer)
     return [...new Uint8Array(answer.changes)]
   }, [...since.encode()])
   let list
@@ -97,7 +97,7 @@ const reopened = async (reopen, arg, text) => {
   await fresh.waitForFunction(() => window.beforeReopen === undefined, null, { timeout: 60000 })
   await until(async () => (await source.isEnabled()) && (await source.inputValue()) === text, 300)
 }
-/** Saves through the editor (Ctrl+S in the source) and waits for the file and the stored replica. */
+/** Saves through the editor (Ctrl+S in the source) and waits for the file and the stored KDM state. */
 const save = async (text) => {
   const before = await fileVersion()
   await source.press('Control+s')
@@ -108,44 +108,44 @@ try {
   await page.goto(`${origin}/dev.html?locale=en-US&replica=1`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   await until(async () => source.isEnabled(), 300)
-  step('the editor lists the replica capability', (await page.evaluate(() => window.devHost.connection().capabilities)).includes('replica'))
+  step('the editor lists the KDM state capability', (await page.evaluate(() => window.devHost.connection().capabilities)).includes('kdm-state'))
   const id = await docId()
-  step('the page has a replica id', typeof id === 'string' && id.length > 0, String(id))
+  step('the page has a KDM state id', typeof id === 'string' && id.length > 0, String(id))
 
-  // A person's edit, then a save: the file and the stored replica.
+  // A person's edit, then a save: the file and the stored KDM state.
   await source.fill(EDITED)
   step('the edit reaches the engine', await until(async () => (await engineSource()) === EDITED))
   step('saves the file through the host', await save(EDITED), `file version ${await fileVersion()}`)
-  step('the host stores the replica', await until(async () => (await storedSnapshot()) != null))
+  step('the host stores the KDM state', await until(async () => (await storedSnapshot()) != null))
   const savedVersion = versionOf(await storedSnapshot())
 
-  // Reloaded as the save left it: the editor opens on the stored replica.
+  // Reloaded as the save left it: the editor opens on the stored KDM state.
   await reopened(() => window.devHost.reload(), null, EDITED)
   step('the reloaded page has the edit', (await engineSource()) === EDITED, await engineSource())
-  step('the reloaded page is the same replica', (await docId()) === id, `${await docId()} vs ${id}`)
-  step('the stored replica is still kept after the reload', (await storedSnapshot()) != null)
+  step('the reloaded page is the same KDM state', (await docId()) === id, `${await docId()} vs ${id}`)
+  step('the stored KDM state is still kept after the reload', (await storedSnapshot()) != null)
 
-  // Another program changes the file: the editor writes it on the stored replica.
+  // Another program changes the file: the editor writes it on the stored KDM state.
   await reopened((text) => window.devHost.reopenChanged(new TextEncoder().encode(text).buffer), OUTSIDE, OUTSIDE)
   step('the outside change shows', (await engineSource()) === OUTSIDE, await engineSource())
-  step('the page is still the same replica', (await docId()) === id, `${await docId()} vs ${id}`)
-  step('the stored replica is still kept after the outside change', (await storedSnapshot()) != null)
-  // An edit and a save store the replica as it is now: the outside change is one import on it.
+  step('the page is still the same KDM state', (await docId()) === id, `${await docId()} vs ${id}`)
+  step('the stored KDM state is still kept after the outside change', (await storedSnapshot()) != null)
+  // An edit and a save store the KDM state as it is now: the outside change is one import on it.
   await source.fill(MORE)
   step('an edit after the outside change reaches the engine', await until(async () => (await engineSource()) === MORE))
   step('saves again', await save(MORE))
-  /** The engine's version now (`replica/version`). */
-  const engineVersion = async () => Version.decode(new Uint8Array(await page.evaluate(async () => [...new Uint8Array(await window.devHost.connection().replica.version())])))
-  step('the host stores the replica as saved', await until(async () => versionOf(await storedSnapshot()).equals(await engineVersion())))
+  /** The engine's version now (`kdmState/version`). */
+  const engineVersion = async () => Version.decode(new Uint8Array(await page.evaluate(async () => [...new Uint8Array(await window.devHost.connection().kdmState.version())])))
+  step('the host stores the KDM state as saved', await until(async () => versionOf(await storedSnapshot()).equals(await engineVersion())))
   const stored = versionOf(await storedSnapshot())
-  step('the stored replica continues the first one\'s line', stored.lineage === savedVersion.lineage && stored.includes(savedVersion) && stored.seq > savedVersion.seq, `${savedVersion.lineage}:${savedVersion.seq} then ${stored.lineage}:${stored.seq}`)
+  step('the stored KDM state continues the first one\'s line', stored.lineage === savedVersion.lineage && stored.includes(savedVersion) && stored.seq > savedVersion.seq, `${savedVersion.lineage}:${savedVersion.seq} then ${stored.lineage}:${stored.seq}`)
   const after = await originsSince(savedVersion)
-  step('the stored replica has the outside change as one import change', after != null && imports(after) === 1, JSON.stringify(after))
+  step('the stored KDM state has the outside change as one import change', after != null && imports(after) === 1, JSON.stringify(after))
 
-  // The saved file opened alone (no stored replica): the same page, as a replica of its own.
+  // The saved file opened alone (no stored KDM state): the same page, as a KDM state of its own.
   await reopened((path) => window.devHost.open(path, window.devHost.files.get(path).bytes), FILE, MORE)
   step('the file alone has the page', (await engineSource()) === MORE, await engineSource())
-  step('and is another replica', (await docId()) !== id, String(await docId()))
+  step('and is another KDM state', (await docId()) !== id, String(await docId()))
 
   step('no page errors', errors.length === 0, errors.join('; '))
 } catch (error) {

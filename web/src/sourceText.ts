@@ -1,4 +1,4 @@
-// Textarea offsets are UTF-16 and count CRLF as one. The replica retains the file's line endings.
+// Textarea offsets are UTF-16 and count CRLF as one. The KDM state retains the file's line endings.
 import { diffChars } from 'diff'
 
 export const displayed = (raw: string) => raw.replace(/\r\n?/g, '\n')

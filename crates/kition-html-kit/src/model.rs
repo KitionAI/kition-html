@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, OnceLock};
 
-use kition_kit::kdm::{ActorId, DocId, ObjectId, Origin, Replica, Schema, Tx};
+use kition_kit::kdm::{ActorId, DocId, KdmState, ObjectId, Origin, Schema, Tx};
 use kition_kit::session::{BlobSink, BlobSource, Damage, KitError, KitModel, Result, TextEdit, diff_text};
 
 /// The kit id the schema names.
@@ -18,7 +18,7 @@ pub const SOURCE: &str = "source";
 
 const SCHEMA: &str = include_str!("../model/schema.json");
 
-/// The `Page` object's id: one per document, written by the replica that creates it, so every
+/// The `Page` object's id: one per document, written by the KDM state that creates it, so every
 /// reader finds it without an index.
 pub fn root_id() -> ObjectId {
     ObjectId::from_string("page")
@@ -42,13 +42,13 @@ pub struct HtmlModel {
 }
 
 impl HtmlModel {
-    /// The HTML source as the replica holds it.
+    /// The HTML source as the KDM state holds it.
     pub fn source(&self) -> &str {
         &self.source
     }
 
-    fn read(replica: &Replica) -> Result<Self> {
-        Ok(Self { source: replica.text(&root_id(), SOURCE)? })
+    fn read(kdm_state: &KdmState) -> Result<Self> {
+        Ok(Self { source: kdm_state.text(&root_id(), SOURCE)? })
     }
 }
 
@@ -78,16 +78,16 @@ pub fn validate_source(source: &str) -> std::result::Result<(), String> {
     Ok(())
 }
 
-/// A new page replica holding `source`, written in the creating commit (not an undo step).
-pub fn create_replica(source: &str, actor: ActorId, origin: &Origin) -> Result<Replica> {
-    let (replica, ()) = Replica::create_with(schema(), DocId::new(), actor, origin, |tx| {
+/// A new page KDM state holding `source`, written in the creating commit (not an undo step).
+pub fn create_kdm_state(source: &str, actor: ActorId, origin: &Origin) -> Result<KdmState> {
+    let (kdm_state, ()) = KdmState::create_with(schema(), DocId::new(), actor, origin, |tx| {
         tx.create_with_id(PAGE, &root_id(), serde_json::Map::new())?;
         if !source.is_empty() {
             tx.text_insert(&root_id(), SOURCE, 0, source)?;
         }
         Ok(())
     })?;
-    Ok(replica)
+    Ok(kdm_state)
 }
 
 /// Writes the difference from `current` to `target` as small text edits, so concurrent edits to
@@ -163,12 +163,12 @@ impl KitModel for HtmlModel {
         schema()
     }
 
-    fn load(replica: &Replica, _blobs: &dyn BlobSource) -> Result<Self> {
-        Self::read(replica)
+    fn load(kdm_state: &KdmState, _blobs: &dyn BlobSource) -> Result<Self> {
+        Self::read(kdm_state)
     }
 
-    fn apply(&mut self, replica: &Replica, _changed: &BTreeSet<ObjectId>, _blobs: &dyn BlobSource) -> Result<Damage> {
-        *self = Self::read(replica)?;
+    fn apply(&mut self, kdm_state: &KdmState, _changed: &BTreeSet<ObjectId>, _blobs: &dyn BlobSource) -> Result<Damage> {
+        *self = Self::read(kdm_state)?;
         Ok(Damage::Full)
     }
 
@@ -178,13 +178,13 @@ impl KitModel for HtmlModel {
     }
 
     /// A new page from an HTML file: UTF-8 markup of at most [`MAX_SOURCE_BYTES`].
-    fn import(_name: &str, bytes: &[u8], _blobs: &mut dyn BlobSink, actor: ActorId) -> Result<Replica> {
+    fn import(_name: &str, bytes: &[u8], _blobs: &mut dyn BlobSink, actor: ActorId) -> Result<KdmState> {
         let source = std::str::from_utf8(bytes).map_err(|_| KitError::new("HTML must be UTF-8"))?;
         validate_source(source).map_err(KitError::new)?;
-        create_replica(source, actor, &Origin::system("import"))
+        create_kdm_state(source, actor, &Origin::system("import"))
     }
 
-    fn export(&self, _replica: &Replica, _name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+    fn export(&self, _kdm_state: &KdmState, _name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
         Ok(self.source.as_bytes().to_vec())
     }
 }

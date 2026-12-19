@@ -2,7 +2,7 @@
 //! implementation of the comment commands (`kition_kit::comments`): `comment.list`, `comment.add`,
 //! `comment.reply`, `comment.edit`, `comment.resolve`, `comment.move` and `comment.delete`, with the
 //! ids (`thread:…`, `comment:…`), answers, author and time the SDK gives every kit. The threads are
-//! the shared `CommentThread` and `Comment` objects, beside the page's source in the replica; the
+//! the shared `CommentThread` and `Comment` objects, beside the page's source in the KDM state; the
 //! HTML file never holds them.
 //!
 //! The page gives only its anchor ([`PageAnchors`]), written as `comment.list` reads it, in one of
@@ -24,7 +24,7 @@
 use kition_kit::KitCommand;
 use kition_kit::comments::{self, Anchors};
 use kition_kit::kdm::comment::{self as kdm_comment, AnchorPoint, AnchorRange, CommentAnchor};
-use kition_kit::kdm::{Replica, Tx};
+use kition_kit::kdm::{KdmState, Tx};
 use kition_kit::session::{KitError, Result, TextEdit};
 use serde_json::{Value, json};
 
@@ -285,8 +285,8 @@ pub fn commands() -> Vec<KitCommand> {
 /// `comment.list { resolved?, author? }` → `{ threads }`, oldest first, as the SDK lists them,
 /// each with the page it shows on (`page`); a thread whose anchor does not name the page, or whose
 /// range of the source has lost all its text, is `orphaned`.
-pub fn list(replica: &Replica, params: &Value) -> Result<Value> {
-    let mut listed = comments::list(replica, params)?;
+pub fn list(kdm_state: &KdmState, params: &Value) -> Result<Value> {
+    let mut listed = comments::list(kdm_state, params)?;
     for thread in listed.get_mut("threads").and_then(Value::as_array_mut).into_iter().flatten() {
         let anchor = thread.get("anchor").cloned().unwrap_or(Value::Null);
         let on_page = if on_source(&anchor) {
@@ -307,6 +307,6 @@ pub fn list(replica: &Replica, params: &Value) -> Result<Value> {
 }
 
 /// The threads as one value, to tell whether they changed since the page was saved.
-pub fn fingerprint(replica: &Replica) -> String {
-    list(replica, &json!({})).map(|threads| threads.to_string()).unwrap_or_default()
+pub fn fingerprint(kdm_state: &KdmState) -> String {
+    list(kdm_state, &json!({})).map(|threads| threads.to_string()).unwrap_or_default()
 }

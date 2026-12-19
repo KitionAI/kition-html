@@ -1,6 +1,6 @@
 format: 1
 id: regressions/issue-headless-features
-feature: html.collab.replica
+feature: html.collab.kdm-state
 intent: >-
   kit.json's headless.features lists exactly what the headless executable's kit.initialize answers
   (platform rule K9), and those features work on a page: model.open, model.import, model.export,

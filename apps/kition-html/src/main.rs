@@ -150,8 +150,8 @@ fn run() -> Result<(), String> {
 }
 
 /// The kit served headless (`--kition-kit`), as `kit.json` declares it, with the object model and
-/// the replica methods over the engine's change exchange, and the identity a file carries
-/// (`file.identity`, `file.fork`): a saved page is its HTML source alone, with no replica
+/// the KDM state methods over the engine's change exchange, and the identity a file carries
+/// (`file.identity`, `file.fork`): a saved page is its HTML source alone, with no KDM state
 /// in it, so a file carries no identity and its fork is the same bytes. Every page lays out in
 /// the agent's viewport ([`kition_html_kit::AGENT_VIEWPORT`]).
 fn headless() -> ExitCode {
@@ -164,7 +164,7 @@ fn headless() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let backend = kition_headless::Headless::<kition_html_kit::HtmlDocument>::with_replica_port(kit.clone())
+    let backend = kition_headless::Headless::<kition_html_kit::HtmlDocument>::with_kdm_state_port(kit.clone())
         .with_file_identity(kition_headless::FileIdentity::NotEmbedded);
     kition_headless::serve_backend(&kit, backend)
 }

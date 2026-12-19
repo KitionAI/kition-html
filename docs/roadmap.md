@@ -4,8 +4,8 @@
 
 ## Where it stands
 
-- Version 0.2.5 (`kit.json`), KHP level `basic`, engine contract 2: the page is a KDM replica, so
-  replicas exchange changes in order and undo is per person and per agent. One command edits the
+- Version 0.2.5 (`kit.json`), KHP level `basic`, engine contract 2: the page is a KDM state, so
+  KDM states exchange changes in order and undo is per person and per agent. One command edits the
   page: `file.setSource` writes the source as one undo step ([writing-format.md](writing-format.md)).
 - Fourteen catalogued features in [features.yaml](../features.yaml): twelve `has`, and two
   `partial` (an agent's drafts in the editor, and clicking and advancing time on the rendered

@@ -4,7 +4,7 @@
 // Escape cancels it; pressed on the page, the place takes the thread and its pin is drawn there
 // (never the middle of the view: plan 5.2 D1, D5). A reply, resolve (the pin goes; selected in the
 // panel while resolved, it shows) and reopen (it comes back); the source and the HTML file stay as they were, the comment saves itself with the page's
-// replica, and the page opened again shows the thread and its pin; a comment deleted, then the
+// KDM state, and the page opened again shows the thread and its pin; a comment deleted, then the
 // thread with its last comment. A person who may only comment (`?role=commenter`) starts a thread
 // on the read-only page, written as them.
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
@@ -157,7 +157,7 @@ try {
   step('reopen marks it open', await until(async () => (await threads()).find((item) => item.id === thread.id)?.resolved === false))
   step('and its pin is back', await until(async () => (await pinAt(thread.id)) !== null))
 
-  // The comments save themselves with the page's replica; the HTML file is the same bytes.
+  // The comments save themselves with the page's KDM state; the HTML file is the same bytes.
   step('the page saves itself', await until(async () => page.evaluate(() => window.devHost.changes.at(-1)?.dirty === false), 100))
   step('the HTML file holds no comment', (await fileText()) === saved && !(await fileText()).includes('heading big enough'))
   await page.evaluate(() => window.devHost.reload())

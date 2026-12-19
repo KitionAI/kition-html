@@ -1,9 +1,9 @@
 format: 1
-id: html.platform.document-identity/no-replica
+id: html.platform.document-identity/no-kdm-state
 feature: html.platform.document-identity
 intent: >-
   Through the real kition-html process: a saved page is its HTML source alone and embeds no
-  replica, so file.identity answers no docId for a page and for an empty file, and
+  KDM state, so file.identity answers no docId for a page and for an empty file, and
   file.fork writes the page's bytes unchanged under the new name with no docId; the fork
   opens as a page, a fork of the fork is the same bytes again, and a fork never replaces an
   existing file.

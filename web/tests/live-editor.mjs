@@ -27,9 +27,9 @@ function remoteEdit(source, seq) {
   return page.evaluate(async ([source, seq]) => {
     const { default: init, HtmlDocument } = await import('/engine/kition_html_kit.js')
     await init()
-    const snap = window.devHost.history.replica('Sample.htm')
+    const snap = window.devHost.history.kdmState('Sample.htm')
     const file = window.devHost.files.get('Sample.htm')
-    const doc = HtmlDocument.openWithReplica('Sample.htm', new Uint8Array(file.bytes), new Uint8Array(snap.snapshot), new Uint8Array(snap.blobs))
+    const doc = HtmlDocument.openWithKdmState('Sample.htm', new Uint8Array(file.bytes), new Uint8Array(snap.snapshot), new Uint8Array(snap.blobs))
     try {
       doc.startLive(BigInt(seq-1))
       doc.execute('file.setSource', JSON.stringify({ source }))
@@ -69,11 +69,11 @@ async function picture(locator, scheme, kind, opacity) {
 }
 try {
   await page.addInitScript(() => {
-    window.replicaEdits = 0
+    window.kdmStateEdits = 0
     window.leaseEvents = []
     const send = MessagePort.prototype.postMessage
     MessagePort.prototype.postMessage = function(message, ...args) {
-      if (message?.method === 'replica/changed') window.replicaEdits++
+      if (message?.method === 'kdmState/changed') window.kdmStateEdits++
       if (['host/leaseAcquire', 'host/leaseRelease'].includes(message?.method)) window.leaseEvents.push([message.method, message.params.scope])
       return send.call(this, message, ...args)
     }
@@ -83,7 +83,7 @@ try {
   assert(await page.evaluate(() => window.devHost.connection().capabilities.includes('live-editing')), 'editor negotiated ordered editing')
   const original = '<p>🌱 shared page</p>\n' + '<p>body</p>\n'.repeat(60)
   await field.fill(original)
-  await expect.poll(() => field.evaluate(el => el.ownerDocument.defaultView.replicaEdits)).toBeGreaterThan(0)
+  await expect.poll(() => field.evaluate(el => el.ownerDocument.defaultView.kdmStateEdits)).toBeGreaterThan(0)
   await page.evaluate(async () => {
     const live = window.devHost.connection().live
     const batch = await live.export()
@@ -118,7 +118,7 @@ try {
   // The same-page replacement cannot start. The holder, version and personal undo stay intact.
   const state = () => page.evaluate(async () => {
     const c = window.devHost.connection(), inspected = await c.ai.inspect({ origin: 'system' })
-    return [[...new Uint8Array(await c.replica.version())], (inspected.details ?? inspected).canUndo]
+    return [[...new Uint8Array(await c.kdmState.version())], (inspected.details ?? inspected).canUndo]
   })
   const before = await state()
   const replace = kit.getByTestId('html-cmd-file.setSource')
@@ -187,17 +187,17 @@ try {
   const checkpointVersion = await page.evaluate(async () => {
     const conn = window.devHost.connection()
     await conn.save()
-    const version = [...new Uint8Array(await conn.replica.version())]
+    const version = [...new Uint8Array(await conn.kdmState.version())]
     await window.devHost.reload()
     return version
   })
   await expect(field).toHaveValue(remote)
   const reopened = await page.evaluate(async () => {
     const conn = window.devHost.connection()
-    return { version: [...new Uint8Array(await conn.replica.version())], pending: (await conn.live.export()).changes.byteLength }
+    return { version: [...new Uint8Array(await conn.kdmState.version())], pending: (await conn.live.export()).changes.byteLength }
   })
   assert.deepEqual(reopened, { version: checkpointVersion, pending: 0 })
-  assert.equal(await field.evaluate(el => el.ownerDocument.defaultView.replicaEdits), 0)
+  assert.equal(await field.evaluate(el => el.ownerDocument.defaultView.kdmStateEdits), 0)
 
   // The reloaded connection starts at its checkpoint. Delete the selected text while
   // the pointer still owns a drag. Release collapses the selection at the deletion.

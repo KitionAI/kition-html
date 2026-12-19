@@ -1,5 +1,5 @@
 //! The headless executable (`kition-html --kition-kit`) starts through `run_manifest_model`: it
-//! serves the page's object model (`model.describe`, `model.batch`) and the replica methods
+//! serves the page's object model (`model.describe`, `model.batch`) and the KDM state methods
 //! (`model.open`, `model.import`, `model.export`, `model.save`) over the engine's change exchange.
 //! `kit.json` lists exactly the features `kit.initialize` answers (platform rule K9), so a host
 //! knows them before it starts the executable.
@@ -17,7 +17,7 @@ const NAME: &str = "page.html";
 
 /// The backend `main` serves, built from the same manifest with the same arguments.
 fn kit() -> Result<Headless<HtmlDocument>> {
-    Ok(Headless::with_replica_port(KitInfo::from_manifest(MANIFEST, &[], &["width", "height"])?).with_file_identity(FileIdentity::NotEmbedded))
+    Ok(Headless::with_kdm_state_port(KitInfo::from_manifest(MANIFEST, &[], &["width", "height"])?).with_file_identity(FileIdentity::NotEmbedded))
 }
 
 fn call(kit: &mut Headless<HtmlDocument>, method: &str, params: Value) -> Result<Value> {
@@ -76,7 +76,7 @@ fn kit_json_lists_the_features_kit_initialize_answers() -> Result {
 }
 
 #[test]
-fn the_page_is_served_through_its_object_model_and_replica() -> Result {
+fn the_page_is_served_through_its_object_model_and_kdm_state() -> Result {
     let mut kit = kit()?;
     // The room's page, as a collaborator holds it.
     let mut peer = HtmlDocument::open(NAME, b"<h1>Title</h1><p>Body</p>")?;
@@ -118,7 +118,7 @@ fn the_page_is_served_through_its_object_model_and_replica() -> Result {
     let data = decode(saved["data"].as_str().ok_or("model.save answered no data")?)?;
     assert_eq!(String::from_utf8(data)?, "<h1>New title</h1><p>Body text</p>");
 
-    // A replica the kit cannot read is refused, never opened as an empty page.
+    // A KDM state the kit cannot read is refused, never opened as an empty page.
     assert!(kit.model("model.open", json!({ "name": NAME, "snapshot": encode(b"junk") })).is_err());
     Ok(())
 }

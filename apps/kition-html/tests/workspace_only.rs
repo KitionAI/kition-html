@@ -194,7 +194,7 @@ fn act(root: &Path) -> Result<Vec<String>> {
     let port: u16 = std::env::var(PORT)?.parse()?;
     const MANIFEST: &str = include_str!("../../../kit.json");
     let info = KitInfo::from_manifest(MANIFEST, &[], &["width", "height"])?;
-    let mut kit = Headless::<HtmlDocument>::with_replica_port(info);
+    let mut kit = Headless::<HtmlDocument>::with_kdm_state_port(info);
     let folder = HostFolder::new(&workspace).map_err(|e| format!("{e:?}"))?;
     kit.set_host(folder.host());
     let file = folder.file("page.html").map_err(|e| format!("{e:?}"))?;

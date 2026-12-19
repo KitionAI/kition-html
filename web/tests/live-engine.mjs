@@ -14,7 +14,7 @@ let seq = 0n
 
 function join() {
   const file = a.save(name), snapshot = a.snapshot(), version = a.version()
-  const doc = HtmlDocument.openWithReplica(name, file, snapshot, a.blobs())
+  const doc = HtmlDocument.openWithKdmState(name, file, snapshot, a.blobs())
   docs.push(doc)
   assert.deepEqual(doc.save(name), file)
   assert.deepEqual(doc.version(), version)

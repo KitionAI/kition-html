@@ -1,6 +1,6 @@
 //! `file.identity` and `file.fork` (Kit Process Protocol section 5.6, KitModel M7a)
 //! through the real `kition-html` process. A saved page is its HTML source alone
-//! (`HtmlModel::export`): the file embeds no replica, and the kit makes a new one each time it
+//! (`HtmlModel::export`): the file embeds no KDM state, and the kit makes a new one each time it
 //! opens a file. So a file carries no identity (`docId` is `null`) and its fork is the same bytes.
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -36,7 +36,7 @@ async fn a_page_carries_no_identity_and_forks_into_the_same_bytes() {
     let manifest: serde_json::Value = serde_json::from_str(include_str!("../../../kit.json")).unwrap();
     assert_eq!(kit.capabilities()["features"], manifest["headless"]["features"], "kit.json lists exactly the features kit.initialize answers");
 
-    // A saved page holds no replica: no identity, for the page and for a file another program
+    // A saved page holds no KDM state: no identity, for the page and for a file another program
     // wrote that is no page at all.
     assert_eq!(kit.identity("Plan.html", LIMIT).await.unwrap().doc_id, None);
     std::fs::write(dir.join("Empty.html"), b"").unwrap();
@@ -47,7 +47,7 @@ async fn a_page_carries_no_identity_and_forks_into_the_same_bytes() {
     assert_eq!(fork.doc_id, None);
     assert_eq!(fork.name, "Fork.html");
     assert!(!fork.version.is_empty());
-    assert_eq!(std::fs::read(dir.join("Fork.html")).unwrap(), PAGE, "a file without a replica forks unchanged");
+    assert_eq!(std::fs::read(dir.join("Fork.html")).unwrap(), PAGE, "a file without a KDM state forks unchanged");
     assert_eq!(std::fs::read(dir.join("Plan.html")).unwrap(), PAGE, "the source is unchanged");
 
     // The fork opens as a page; a fork of the fork is the same bytes again.

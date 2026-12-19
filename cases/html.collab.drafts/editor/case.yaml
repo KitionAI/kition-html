@@ -2,7 +2,7 @@ format: 1
 id: html.collab.drafts/editor
 feature: html.collab.drafts
 intent: >-
-  Through the development host with the replica and checkpoint stores on: the person edits the
+  Through the development host with the KDM state and checkpoint stores on: the person edits the
   page's source; an agent's draft makes another edit, its comparison lists it and leaves the page
   alone, and accepted, the editor shows both edits; one Undo of the editor takes back the draft's
   edit only and Redo brings it back; a draft and a person's edit made while it is open collide on

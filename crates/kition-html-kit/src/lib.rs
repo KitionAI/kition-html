@@ -1,6 +1,6 @@
 //! Experimental KitDocument adapter. Rendering uses the same CPU engine as the CLI. Under engine
-//! contract 2 the page is a KDM replica ([`model`], schema `kit.html` v1): commands are its
-//! transactions, undo is per person and per agent, and replicas exchange changes.
+//! contract 2 the page is a KDM state ([`model`], schema `kit.html` v1): commands are its
+//! transactions, undo is per person and per agent, and KDM states exchange changes.
 use kition_html_engine::{RenderOptions, Rendered, Resources, SessionHandle, default_resources};
 
 /// Adds a font file for every page (Kition platform E9): see [`kition_html_engine::add_font`].
@@ -47,10 +47,10 @@ mod conformance;
 #[cfg(test)]
 mod edit_tests;
 mod files;
+#[cfg(test)]
+mod kdm_state_tests;
 pub mod model;
 mod movie;
-#[cfg(test)]
-mod replica_tests;
 #[cfg(test)]
 mod size_tests;
 #[cfg(test)]
@@ -142,7 +142,7 @@ impl HtmlDocument {
     fn from_session(session: KitSession<HtmlModel>) -> Self {
         Self {
             saved: session.model().source().to_owned(),
-            saved_threads: comments::fingerprint(session.replica()),
+            saved_threads: comments::fingerprint(session.kdm_state()),
             previewed: session.model().source().to_owned(),
             session,
             pending_save: RefCell::new(None),
@@ -374,7 +374,7 @@ impl HtmlDocument {
         Ok(answer)
     }
 
-    /// The page changed (a command, an undo, another replica's changes): a new revision, and the
+    /// The page changed (a command, an undo, another KDM state's changes): a new revision, and the
     /// preview starts again from the new source.
     fn changed(&mut self, damage: &Damage) {
         if *damage == Damage::None {
@@ -400,22 +400,22 @@ impl HtmlDocument {
         Ok(value)
     }
 
-    /// The replica's document id (stable across saves; never the file's path).
+    /// The KDM state's document id (stable across saves; never the file's path).
     pub fn doc_id(&self) -> String {
-        self.session.replica().doc_id().to_string()
+        self.session.kdm_state().doc_id().to_string()
     }
 
-    /// Opens the file `bytes` with the replica the host stored for it (`snapshot`), so the page
-    /// keeps its KDM identity and history across sessions. What the file holds that the replica
-    /// does not is recorded as one `system` import change. Empty `bytes` open the replica alone.
-    /// A replica that does not open (damaged, of another kit, a newer schema) is ignored and the
+    /// Opens the file `bytes` with the KDM state the host stored for it (`snapshot`), so the page
+    /// keeps its KDM identity and history across sessions. What the file holds that the KDM state
+    /// does not is recorded as one `system` import change. Empty `bytes` open the KDM state alone.
+    /// A KDM state that does not open (damaged, of another kit, a newer schema) is ignored and the
     /// file opens as [`KitDocument::open`] opens it. A page references no blobs.
-    pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+    pub fn open_with_kdm_state(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
         check_no_blobs(blobs)?;
         let mut session = match KitSession::<HtmlModel>::open_snapshot(snapshot, Box::new(MemoryBlobs::default()), ActorId::random()) {
             Ok(session) => session,
             Err(error) if bytes.is_empty() => {
-                return Err(format!("the stored replica does not open: {error}"));
+                return Err(format!("the stored KDM state does not open: {error}"));
             }
             Err(_) => return Self::open(name, bytes),
         };
@@ -430,7 +430,7 @@ impl HtmlDocument {
         Ok(Self::from_session(session))
     }
 
-    /// Every blob the replica references: none.
+    /// Every blob the KDM state references: none.
     pub fn blobs(&self) -> Vec<u8> {
         Vec::new()
     }
@@ -462,8 +462,8 @@ impl KitDocument for HtmlDocument {
         } else {
             (width, height)
         };
-        let replica = model::create_replica(NEW_PAGE, ActorId::random(), &Origin::system("create"))?;
-        let mut doc = Self::from_session(KitSession::from_replica(replica, Box::new(MemoryBlobs::default()))?);
+        let kdm_state = model::create_kdm_state(NEW_PAGE, ActorId::random(), &Origin::system("create"))?;
+        let mut doc = Self::from_session(KitSession::from_kdm_state(kdm_state, Box::new(MemoryBlobs::default()))?);
         doc.set_viewport(width, height, false)?;
         Ok(doc)
     }
@@ -477,7 +477,7 @@ impl KitDocument for HtmlDocument {
         self.revision
     }
     fn dirty(&self) -> bool {
-        self.source() != self.saved || comments::fingerprint(self.session.replica()) != self.saved_threads
+        self.source() != self.saved || comments::fingerprint(self.session.kdm_state()) != self.saved_threads
     }
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
         if !x.is_finite()
@@ -668,7 +668,7 @@ impl KitDocument for HtmlDocument {
         }) {
             return Err("save requires .html or .htm".into());
         }
-        self.pending_save.replace(Some((self.source().to_owned(), comments::fingerprint(self.session.replica()))));
+        self.pending_save.replace(Some((self.source().to_owned(), comments::fingerprint(self.session.kdm_state()))));
         Ok(self.session.export(name.unwrap_or("page.html"))?)
     }
     fn mark_saved(&mut self) {
@@ -714,7 +714,7 @@ impl KitDocument for HtmlDocument {
         Ok(Some(kition_kit::Under { premises: vec![page], ..Default::default() }))
     }
     /// A file another program changed under a clean session: its source is written on the
-    /// replica as one `system` import change, as [`HtmlDocument::open_with_replica`] takes a
+    /// KDM state as one `system` import change, as [`HtmlDocument::open_with_kdm_state`] takes a
     /// changed file, so the undo histories, the comment threads and their ids stay, and an
     /// agent's next write with an older `basis` is refused as a conflict rather than every call
     /// failing until the page is closed.
@@ -886,10 +886,10 @@ impl KitSessionDocument for HtmlDocument {
             "file.render" => self.render_picture(&params),
             "file.properties" => Ok(common::properties(self.source())),
             _ if kition_kit::comments::NAVIGATION.contains(&command) => {
-                let listed = comments::list(self.session.replica(), &json!({}))?;
+                let listed = comments::list(self.session.kdm_state(), &json!({}))?;
                 kition_kit::comments::navigate(command, &params, &listed).map_err(|error| error.to_string())
             }
-            "comment.list" => Ok(comments::list(self.session.replica(), &params)?),
+            "comment.list" => Ok(comments::list(self.session.kdm_state(), &params)?),
             _ if kition_kit::comments::WRITES.contains(&command) => self.comment_write(command, &params, origin),
             // In the scope its `scope` parameter names, else the origin's (E14a, M12a).
             "edit.undo" => {
@@ -948,7 +948,7 @@ impl KitSessionDocument for HtmlDocument {
 }
 
 /// The object model (`KitObjectModel 1.0`) headless, over the document's change exchange.
-impl kition_kit::session::model::ReplicaPort for HtmlDocument {
+impl kition_kit::session::model::KdmStatePort for HtmlDocument {
     fn model_schema(&self) -> Arc<Schema> {
         HtmlModel::schema()
     }
@@ -969,9 +969,9 @@ impl kition_kit::session::model::ReplicaPort for HtmlDocument {
         self.commands()
     }
 
-    /// A shared page with no file yet: the replica alone, failing rather than falling back to an
+    /// A shared page with no file yet: the KDM state alone, failing rather than falling back to an
     /// empty page.
-    fn model_open_replica(_name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+    fn model_open_kdm_state(_name: &str, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
         check_no_blobs(blobs)?;
         let session = KitSession::<HtmlModel>::open_snapshot(snapshot, Box::new(MemoryBlobs::default()), ActorId::random())?;
         Ok(Self::from_session(session))
@@ -1023,13 +1023,13 @@ mod web {
             self.0.element_at(x, y).map_err(|e| JsError::new(&e))
         }
 
-        /// Opens a file with the replica the host stored for it (engine contract 2).
-        #[wasm_bindgen(js_name=openWithReplica)]
-        pub fn open_with_replica(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<WebDocument, JsError> {
-            crate::HtmlDocument::open_with_replica(name, bytes, snapshot, blobs).map(WebDocument).map_err(|e| JsError::new(&e))
+        /// Opens a file with the KDM state the host stored for it (engine contract 2).
+        #[wasm_bindgen(js_name=openWithKdmState)]
+        pub fn open_with_kdm_state(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<WebDocument, JsError> {
+            crate::HtmlDocument::open_with_kdm_state(name, bytes, snapshot, blobs).map(WebDocument).map_err(|e| JsError::new(&e))
         }
-        #[wasm_bindgen(getter, js_name=hasReplica)]
-        pub fn has_replica(&self) -> bool {
+        #[wasm_bindgen(getter, js_name=hasKdmState)]
+        pub fn has_kdm_state(&self) -> bool {
             true
         }
         #[wasm_bindgen(getter, js_name=docId)]

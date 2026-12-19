@@ -52,21 +52,21 @@ features:
     paths: [kit.json, agent/guide.md, apps/kition-html/tests/one_way.rs, conformance/pages/*.html, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/comments.rs]
     cases: [html.agent.one-way/start-example, html.agent.one-way/start-budget, html.agent.one-way/written-forms, html.agent.one-way/closed-commands, html.agent.one-way/read-write, html.agent.one-way/basis-corpus, html.agent.one-way/save-unchanged, html.agent.one-way/viewport, html.agent.one-way/outside-change, html.agent.one-way/allow-list, html.agent.one-way/guard-typed-id]
     since: "2026-12-10"
-  - id: html.collab.replica
-    title: "The page is a KDM replica: byte-exact round trip, changes exchanged in order, undo per person and agent"
+  - id: html.collab.kdm-state
+    title: "The page is a KDM state: byte-exact round trip, changes exchanged in order, undo per person and agent"
     dimension: [collab, conversion, data-safety]
     priority: P1
     status: has
     paths: [crates/kition-html-kit/src/model.rs, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/model/schema.json, crates/kition-html-kit/src/stored_values_tests.rs, docs/format.md]
-    cases: [html.collab.replica/round-trip, html.collab.replica/unchanged-save, html.collab.replica/agent-undo, html.collab.replica/described-values, regressions/issue-headless-features, regressions/issue-merge-revision]
+    cases: [html.collab.kdm-state/round-trip, html.collab.kdm-state/unchanged-save, html.collab.kdm-state/agent-undo, html.collab.kdm-state/described-values, regressions/issue-headless-features, regressions/issue-merge-revision]
     since: "2026-11-16"
   - id: html.collab.host-history
-    title: "The editor keeps the page's history with the host: it opens on the stored replica and writes it on each save (capability `replica`); a file changed outside Kition is written on the stored replica as one import change, keeping the replica's id (UI-R1)"
+    title: "The editor keeps the page's history with the host: it opens on the stored KDM state and writes it on each save (capability `kdmState`); a file changed outside Kition is written on the stored KDM state as one import change, keeping the KDM state's id (UI-R1)"
     dimension: [collab, data-safety]
     priority: P1
     status: has
-    paths: [web/src/App.tsx, web/src/main.tsx, web/tests/history.mjs, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/replica_tests.rs]
-    gap: "Undo steps live in the session, not in the replica: after a reload or an outside change the page opens with no undo history."
+    paths: [web/src/App.tsx, web/src/main.tsx, web/tests/history.mjs, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/kdm_state_tests.rs]
+    gap: "Undo steps live in the session, not in the KDM state: after a reload or an outside change the page opens with no undo history."
     cases: [html.collab.host-history/reload-and-outside-change]
     since: "2026-11-24"
   - id: html.collab.drafts
@@ -75,12 +75,12 @@ features:
     priority: P1
     status: partial
     paths: [web/tests/drafts.mjs, crates/kition-html-kit/src/lib.rs, apps/kition-html/tests/drafts.rs]
-    target: "Kit UI protocol sections 7d and 7m (draft/compare, draft/merge, replica/restore)"
+    target: "Kit UI protocol sections 7d and 7m (draft/compare, draft/merge, kdmState/restore)"
     gap: "The page is one text field, so a draft and an edit the person makes while it is open always collide (data model 6.6, D5): a draft merges only when the person did not edit meanwhile. The editor has no draft or version panel of its own: the draft is compared, merged and refused, and the checkpoint recorded and restored, through the host; a refused merge is said in the host's error, not in the editor."
     cases: [html.collab.drafts/editor]
     since: "2026-11-26"
   - id: html.review.comments
-    title: "Comment threads on what a person points at: a range of the source (following its edits) or a place pressed on the rendered page (quoting the element there); the frame's comments panel, marks in the source and pins over the preview, the thread beside its mark; kept in the page's replica, never in the HTML file; a commenter comments on a read-only page"
+    title: "Comment threads on what a person points at: a range of the source (following its edits) or a place pressed on the rendered page (quoting the element there); the frame's comments panel, marks in the source and pins over the preview, the thread beside its mark; kept in the page's KDM state, never in the HTML file; a commenter comments on a read-only page"
     dimension: [collab, function]
     priority: P1
     status: has
@@ -170,12 +170,12 @@ features:
     cases: [html.platform.display-modes/mode-smoke, regressions/issue-focus-bar-covers-source]
     since: "2026-11-16"
   - id: html.platform.document-identity
-    title: "A host reads the document id an HTML file carries (none: a page embeds no replica) and forks it into the same bytes (file.identity, file.fork; Kit Process Protocol 5.6)"
+    title: "A host reads the document id an HTML file carries (none: a page embeds no KDM state) and forks it into the same bytes (file.identity, file.fork; Kit Process Protocol 5.6)"
     dimension: [platform, data-safety]
     priority: P1
     status: has
     paths: [apps/kition-html/src/main.rs, kit.json]
-    cases: [html.platform.document-identity/no-replica]
+    cases: [html.platform.document-identity/no-kdm-state]
     since: "2026-11-20"
   - id: html.render.fonts
     title: "Text draws in the faces the page and the host supply: generic families, Chinese, emoji, SVG text"

@@ -34,7 +34,7 @@ when launched with `--kition-kit`, preserving its `render` and `preview` CLI
 commands. Agent tools use the same `file.setSource`, undo/redo, and diagnostics.
 
 Kition's `kits/kits.lock.json` pins the published package, and Kition's `kits/modules.json` lists
-the kit as optional. The page is a KDM replica (`capabilities: ["kdm"]` in `kit.json`): its
+the kit as optional. The page is a KDM state (`capabilities: ["kdm"]` in `kit.json`): its
 source is one text field, changes are exchanged in order, and undo is per person and agent. An
 agent's draft is compared, merged and restored through the host (`agent.drafts`); the kit has no
 object model of its own (`agent.objectModel` is false), so an agent edits the source. The manifest

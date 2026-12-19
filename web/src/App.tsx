@@ -95,10 +95,10 @@ export function App({ host }: { host: HostConnection }) {
     },
     viewState: () => keptView.current?.(),
   }), [])
-  // The page opens with the replica the host stored for it (capability `replica`) and the editor
+  // The page opens with the KDM state the host stored for it (capability `kdm-state`) and the editor
   // writes it back on each save. A file changed outside Kition does not start the history over: the
-  // engine writes what the file holds now on the stored replica as one `import` change
-  // (`openWithReplica`, UI-R1).
+  // engine writes what the file holds now on the stored KDM state as one `import` change
+  // (`openWithKdmState`, UI-R1).
   const base = useKitSession(host, engine, describe, sessionOptions)
   useEffect(() => {
     if (!base.doc) return
