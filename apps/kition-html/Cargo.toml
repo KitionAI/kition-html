@@ -25,8 +25,6 @@ kition-kit-host.workspace = true
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 # drafts.rs drives the kit through the kits' MCP server's tools, as an agent does.
 kition-kits.workspace = true
-# The attachment objects of the sample templates (tests/templates.rs).
-kition-package.workspace = true
 
 [lints]
 workspace = true

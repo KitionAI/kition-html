@@ -22,8 +22,6 @@ kition-kit = { git = "https://github.com/KitionAI/kition-sdk", rev = "cf87daa9b2
 kition-kit-host = { git = "https://github.com/KitionAI/kition-sdk", rev = "cf87daa9b291f0d12bf4053a032d6bc56dc47976" }
 # The kits' MCP server's tools (the library `kition mcp` serves), for the headless kit's draft tests.
 kition-kits = { git = "https://github.com/KitionAI/kition-sdk", rev = "cf87daa9b291f0d12bf4053a032d6bc56dc47976" }
-# The attachment objects of a sample template (`Template::objects`), for the template conformance test.
-kition-package = { git = "https://github.com/KitionAI/kition-sdk", rev = "cf87daa9b291f0d12bf4053a032d6bc56dc47976" }
 blitz-dom = { git = "https://github.com/DioxusLabs/blitz", rev = "21edc92d90d8f8bedadd3f9ecb14b1ad950952eb", default-features = false, features = ["svg", "woff", "floats", "writing-mode"] }
 blitz-html = { git = "https://github.com/DioxusLabs/blitz", rev = "21edc92d90d8f8bedadd3f9ecb14b1ad950952eb", default-features = false }
 blitz-paint = { path = "vendor/blitz-paint", default-features = false, features = ["svg", "font-embolden"] }
