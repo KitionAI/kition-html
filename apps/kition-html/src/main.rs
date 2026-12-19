@@ -164,8 +164,11 @@ fn headless() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    // `kition mcp` and `kition serve` keep the comments part (the home of a page's comments) in `.kition/data/<fileId>/`:
+    // it is brought into the document opened from the file and written with each save.
     let backend = kition_headless::Headless::<kition_html_kit::HtmlDocument>::with_kdm_state_port(kit.clone())
-        .with_file_identity(kition_headless::FileIdentity::NotEmbedded);
+        .with_file_identity(kition_headless::FileIdentity::NotEmbedded)
+        .with_document_data();
     kition_headless::serve_backend(&kit, backend)
 }
 
