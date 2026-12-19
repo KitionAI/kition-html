@@ -87,14 +87,14 @@ async fn a_draft_forks_compares_merges_and_discards_through_the_headless_kit() {
     assert_eq!(f.file(), PAGE, "a draft leaves the file as it is");
     let listed = drafts::list(&f.workspace);
     assert_eq!(listed.len(), 1, "{listed:?}");
-    assert_eq!(listed[0]["mode"], "replica", "the draft is a fork of the page's KDM state: {listed:?}");
+    assert_eq!(listed[0]["mode"], "kdmState", "the draft is a fork of the page's KDM state: {listed:?}");
     assert_eq!(listed[0]["stale"], false, "{listed:?}");
     assert_eq!(f.source(true).await, DRAFTED);
     assert_eq!(f.source(false).await, PAGE, "the file's page is unchanged");
 
     // The review: the page's source changed, with both sides drawn.
     let compared = f.compare().await;
-    assert_eq!(compared["mode"], "replica", "{compared}");
+    assert_eq!(compared["mode"], "kdmState", "{compared}");
     assert_eq!(compared["stale"], false, "{compared}");
     assert!(compared.get("diffUnavailable").is_none(), "{compared}");
     assert!(compared["diff"]["changed"].as_array().is_some_and(|changed| !changed.is_empty()), "the page changed: {compared}");

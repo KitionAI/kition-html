@@ -78,7 +78,7 @@ try {
       return send.call(this, message, ...args)
     }
   })
-  await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/dev.html?modes=menus&locale=en-US&replica=1&live=1&presence=1&leases=1')
+  await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/dev.html?modes=menus&locale=en-US&kdm-state=1&live=1&presence=1&leases=1')
   await expect(field).toBeEnabled({ timeout: 45000 })
   assert(await page.evaluate(() => window.devHost.connection().capabilities.includes('live-editing')), 'editor negotiated ordered editing')
   const original = '<p>🌱 shared page</p>\n' + '<p>body</p>\n'.repeat(60)

@@ -335,7 +335,7 @@ async function pinAt(thread) {
   return box ? { x: box.x, y: box.y + box.height } : null
 }
 async function openDocument(role) {
-  const query = new URLSearchParams({ locale: 'en-US', modes: 'menus', replica: '1', ...(role ? { role } : {}) })
+  const query = new URLSearchParams({ locale: 'en-US', modes: 'menus', 'kdm-state': '1', ...(role ? { role } : {}) })
   if (page.url().startsWith(origin)) {
     await page.evaluate(async (search) => {
       history.replaceState(null, '', `${location.pathname}?${search}`)

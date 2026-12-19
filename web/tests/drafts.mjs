@@ -1,5 +1,5 @@
 // An agent's draft and a restored version in the editor (Kit UI protocol sections 7d and 7m), through
-// the development host with `?replica=1&checkpoints=1`: node tests/drafts.mjs [chromium|webkit].
+// the development host with `?kdm-state=1&checkpoints=1`: node tests/drafts.mjs [chromium|webkit].
 // The page is one text field (`Page.source`), so a draft and an edit of the person made while the
 // draft is open always collide (data model 6.6, D5: a text both changed collides, whatever the
 // ranges). Covered: (a) the person edits, the agent's draft makes another edit, its comparison lists
@@ -62,7 +62,7 @@ const fileVersion = () => page.evaluate((path) => window.devHost.files.get(path)
 let failures = 0
 
 try {
-  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=en-US&replica=1&checkpoints=1`)
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=en-US&kdm-state=1&checkpoints=1`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   await until(() => source.isEnabled(), 'the source field is enabled')
   const capabilities = await page.evaluate(() => window.devHost.connection().capabilities)

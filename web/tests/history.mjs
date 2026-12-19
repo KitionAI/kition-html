@@ -1,6 +1,6 @@
 // The page on the host's stored KDM state (kition-sdk Kit UI protocol 7 and UI-R1; an HTML file holds
 // the page, the host keeps its KDM state beside it): node tests/history.mjs [chromium|webkit].
-// Opens the sample under the development host with the KDM state store on (`?replica=1`), edits the
+// Opens the sample under the development host with the KDM state store on (`?kdm-state=1`), edits the
 // source, saves, and finds the KDM state stored; reloads the document as its save left it
 // (`devHost.reload()`), which opens on the stored KDM state: the edit is there and the KDM state's id is
 // the same. Then another program changes the file (`devHost.reopenChanged(bytes)`): the editor opens
@@ -105,7 +105,7 @@ const save = async (text) => {
 }
 
 try {
-  await page.goto(`${origin}/dev.html?locale=en-US&replica=1`)
+  await page.goto(`${origin}/dev.html?locale=en-US&kdm-state=1`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   await until(async () => source.isEnabled(), 300)
   step('the editor lists the KDM state capability', (await page.evaluate(() => window.devHost.connection().capabilities)).includes('kdm-state'))

@@ -55,7 +55,7 @@ const pinAt = async (thread) => {
   return box ? { x: box.x, y: box.y + box.height } : null
 }
 async function opened(query) {
-  await page.goto(`${origin}/dev.html?locale=en-US&modes=menus&replica=1${query}`)
+  await page.goto(`${origin}/dev.html?locale=en-US&modes=menus&kdm-state=1${query}`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   await kit.getByTestId('html-source').waitFor()
   return until(async () => (await kit.getByTestId('html-preview-panel').getAttribute('data-view')) !== null, 200)
