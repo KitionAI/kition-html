@@ -4,6 +4,8 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.6
+
 - A page's comments live in the document's comments part (`comments.json`): `kit.json` declares
   `.html` and `.htm` in `collaboration.comments.home`, so the editor stores the threads there with
   the KDM state, and a page opened without its KDM state keeps them.
