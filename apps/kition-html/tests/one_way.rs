@@ -326,7 +326,10 @@ async fn each_command_offered_lists_exactly_the_members_it_takes() {
         ("file.setSource", json!({ "source": changed })),
         ("preview.click", json!({ "x": 12, "y": 24 })),
         ("preview.advance", json!({ "duration": 16 })),
-        ("comment.add", json!({ "anchor": anchor, "body": "Is the time right?", "name": "Reviewer" })),
+        (
+            "comment.add",
+            json!({ "anchor": anchor, "body": "Is the time right, @Ann?", "name": "Reviewer", "mentions": [mention("user:ann", "Ann", 19)] }),
+        ),
     ];
     for (command, params) in &written {
         assert_eq!(members(&listed[command]), params.as_object().unwrap().keys().cloned().collect(), "{command} lists what it is given here");
@@ -340,8 +343,11 @@ async fn each_command_offered_lists_exactly_the_members_it_takes() {
     assert_eq!(threads["threads"][0]["anchor"], anchor, "the anchor reads back as written");
     written = vec![
         ("comment.list", json!({ "resolved": false, "author": "nobody" })),
-        ("comment.reply", json!({ "id": thread, "body": "Doors open at eight.", "name": "Reviewer" })),
-        ("comment.edit", json!({ "id": comment, "body": "Is eight right?" })),
+        (
+            "comment.reply",
+            json!({ "id": thread, "body": "Doors open at eight, @Ann.", "name": "Reviewer", "mentions": [mention("user:ann", "Ann", 21)] }),
+        ),
+        ("comment.edit", json!({ "id": comment, "body": "Is eight right, @Ann?", "mentions": [mention("user:ann", "Ann", 16)] })),
         ("comment.resolve", json!({ "id": thread, "resolved": true })),
         ("edit.undo", json!({})),
         ("edit.redo", json!({})),
@@ -792,4 +798,9 @@ async fn the_editor_offers_an_agent_the_commands_and_reads_of_the_headless_kit()
         assert_eq!(read["details"].get(key), Some(value), "`{key}`: the editor's agent face and html_inspect differ: {read}");
     }
     ws.close().await;
+}
+
+/// A mention of `name` at `start` of a comment's body: `@` and the name, in UTF-16 units.
+fn mention(person: &str, name: &str, start: usize) -> Value {
+    json!({ "person": person, "name": name, "start": start, "length": name.encode_utf16().count() + 1 })
 }
