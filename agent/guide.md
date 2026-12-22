@@ -60,6 +60,7 @@ The kit's prefix is `html`. Its tools are:
 | Tool | Does |
 |---|---|
 | `html_inspect` | The page as JSON (its whole source, the engine, and whether scripts run), with a preview on request |
+| `html_query` | The page's stored object, `page`, with its `source`; a comment thread by its id (`thread:…`) |
 | `html_commands` | Finds commands by keywords, each with its parameter schema |
 | `html_run` | Runs a list of command steps |
 | `html_check` | What is wrong with the page, as diagnostics |
@@ -69,7 +70,8 @@ The kit's prefix is `html`. Its tools are:
 
 Every tool takes `path`, the page's path in the workspace. With `draft: true` your edits go to
 your draft of the page and leave the file as it is; only the person merges or discards a draft.
-The kit has no object model, so it has no `html_query` or `html_batch`.
+`html_query {path}` reads the page as one stored object, whose `source` is the same text; writes go
+through `html_run`, so there is no `html_batch`.
 
 For a movie, use `html_export {"path":"Page.html","to":"Page.mp4","options":{"duration":3000,"fps":24}}`.
 Rendering starts at page load. It uses an independent clock, so clicks in the open preview

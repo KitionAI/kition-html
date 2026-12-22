@@ -115,7 +115,7 @@
     "render": "file.render",
     "tools": "document",
     "drafts": true,
-    "objectModel": false,
+    "objectModel": true,
     "layout": false,
     "createSize": false,
     "on": "none",

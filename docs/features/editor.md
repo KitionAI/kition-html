@@ -36,8 +36,9 @@ commands. Agent tools use the same `file.setSource`, undo/redo, and diagnostics.
 Kition's `kits/kits.lock.json` pins the published package, and Kition's `kits/modules.json` lists
 the kit as optional. The page is a KDM state (`capabilities: ["kdm"]` in `kit.json`): its
 source is one text field, changes are exchanged in order, and undo is per person and agent. An
-agent's draft is compared, merged and restored through the host (`agent.drafts`); the kit has no
-object model of its own (`agent.objectModel` is false), so an agent edits the source. The manifest
+agent's draft is compared, merged and restored through the host (`agent.drafts`); the kit's
+object model is one page object with its source, and the comment threads by id
+(`agent.objectModel` is true: `html_query` reads them), so an agent edits the source. The manifest
 checker verifies structural platform levels; headless conformance and engine
 contract tests separately verify behavior. Rendering compatibility remains
 experimental; what it has and lacks is in [the parity page](../parity/target-app-parity.md).

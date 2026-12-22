@@ -6,6 +6,7 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 - KHP conformance level `agent-ready`: `html_inspect {path, preview: true}` draws through the kit's
   own `file.render`, at `scale` up to 2.
+- `agent.objectModel` is true, as the headless kit serves the object model: `html_query` reads it.
 - `file.render` takes `target: { path }`, a CSS selector, and draws that element with a margin,
   wherever on the page it is. `html.resource-unavailable` names the element that asks for the missing
   file in the same form (`target.path`).
