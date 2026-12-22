@@ -22,6 +22,7 @@ use std::sync::{
 
 mod autoplay;
 mod blur;
+mod elements;
 mod gradients;
 mod opacity;
 mod paths;
@@ -453,6 +454,11 @@ impl Session {
     }
 
     pub fn frame(&mut self, scale: f64) -> Result<Rendered, String> {
+        self.paint(scale, None)
+    }
+
+    /// The page in its viewport, or the part of the page around the element `selector` names.
+    fn paint(&mut self, scale: f64, selector: Option<&str>) -> Result<Rendered, String> {
         let options = RenderOptions { scale, ..self.options.clone() };
         let (width, height) = dimensions(&options)?;
         self.document.inner_mut().set_viewport(Viewport::new(
@@ -491,16 +497,23 @@ impl Session {
                 "x":rect.x,"y":rect.y,"width":rect.width,"height":rect.height}))
             })
             .collect();
+        let region = selector.map(|selector| self.region(selector, scale)).transpose()?;
+        let document = &mut self.document;
+        // What is painted reaches the region's far corner; only the region becomes pixels.
+        let (reach_x, reach_y) = match region {
+            Some(part) => (((part.x + part.width) * scale).ceil() as u32, ((part.y + part.height) * scale).ceil() as u32),
+            None => (width, height),
+        };
         let mut recording = anyrender::Scene::new();
         recording.fill(
             peniko::Fill::NonZero,
             Default::default(),
             Color::WHITE,
             Default::default(),
-            &peniko::kurbo::Rect::new(0.0, 0.0, f64::from(width), f64::from(height)),
+            &peniko::kurbo::Rect::new(0.0, 0.0, f64::from(reach_x), f64::from(reach_y)),
         );
         let paint_diagnostics =
-            blitz_paint::paint_scene_with_diagnostics(&mut recording, &mut document.inner_mut(), options.scale, width, height, 0, 0);
+            blitz_paint::paint_scene_with_diagnostics(&mut recording, &mut document.inner_mut(), options.scale, reach_x, reach_y, 0, 0);
         let mut diagnostics = provider.diagnostics.lock().map_err(|_| "resource diagnostics unavailable")?.clone();
         diagnostics.extend(paint_diagnostics);
         if document.inner().layout_dependencies_unstable() {
@@ -510,6 +523,15 @@ impl Session {
             return Err("layout did not settle: container sizes or inherited grid tracks changed in every one of 32 style/layout passes".into());
         }
         diagnostics.extend(self.diagnostics.clone());
+        let (width, height) = match region {
+            Some(part) => {
+                let mut moved = anyrender::Scene::new();
+                moved.append_scene(recording, peniko::kurbo::Affine::translate((-(part.x * scale).round(), -(part.y * scale).round())));
+                recording = moved;
+                (((part.width * scale).round() as u32).max(1), ((part.height * scale).round() as u32).max(1))
+            }
+            None => (width, height),
+        };
         opacity::prepare(&mut recording);
         paths::prepare(&mut recording);
         gradients::prepare_gradients(&mut recording, width, height);

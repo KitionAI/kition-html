@@ -9,6 +9,7 @@
 
 use kition_kit::diagnostics::{Diagnostic, Severity};
 use serde_json::json;
+use std::collections::BTreeMap;
 
 /// One code the check reports: its severity and a one-sentence summary for the catalogue.
 pub struct Entry {
@@ -64,8 +65,9 @@ fn sentence(text: &str) -> String {
     format!("{first}.")
 }
 
-/// The renderer's messages (`<code>: <detail>`) as diagnostics, errors first.
-pub fn diagnostics(messages: Vec<String>) -> Vec<Diagnostic> {
+/// The renderer's messages (`<code>: <detail>`) as diagnostics, errors first. `elements` holds the
+/// CSS path of the element that names each file: a missing file's target, as `file.render` takes it.
+pub fn diagnostics(messages: Vec<String>, elements: &BTreeMap<String, String>) -> Vec<Diagnostic> {
     let mut found: Vec<Diagnostic> = messages
         .into_iter()
         .map(|message| {
@@ -73,6 +75,7 @@ pub fn diagnostics(messages: Vec<String>) -> Vec<Diagnostic> {
             let code = if code.starts_with("html.") { code.to_owned() } else { format!("html.{code}") };
             let entry = CATALOGUE.iter().find(|entry| entry.code == code);
             let severity = entry.map_or(Severity::Warning, |entry| entry.severity);
+            let element = elements.get(detail).filter(|_| code == "html.resource-unavailable");
             let message = match code.as_str() {
                 "html.resource-unavailable" => {
                     let shown = detail.strip_prefix(BASE).unwrap_or(detail);
@@ -80,7 +83,9 @@ pub fn diagnostics(messages: Vec<String>) -> Vec<Diagnostic> {
                 }
                 _ => sentence(detail),
             };
-            Diagnostic::new(code, severity, message)
+            let mut diagnostic = Diagnostic::new(code, severity, message);
+            diagnostic.target.path = element.cloned();
+            diagnostic
         })
         .collect();
     found.sort_by_key(|diagnostic| diagnostic.severity);

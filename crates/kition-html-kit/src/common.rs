@@ -163,6 +163,17 @@ pub(crate) const MAX_RENDER_SCALE: f64 = 2.0;
 /// The range of `maxSize`, the longer side in pixels.
 pub(crate) const MAX_SIZE: std::ops::RangeInclusive<u64> = 16..=4096;
 
+/// The CSS selector of `file.render`'s `target: { path }`, or `None` for the page.
+pub(crate) fn render_target(params: &Value) -> Result<Option<&str>, String> {
+    match params.get("target").filter(|target| !target.is_null()) {
+        None => Ok(None),
+        Some(target) => match target.get("path").and_then(Value::as_str).filter(|path| !path.trim().is_empty()) {
+            Some(path) => Ok(Some(path)),
+            None => Err(format!("invalid-params: file.render: `target` is {target}: {{ path }}, the CSS selector of an element")),
+        },
+    }
+}
+
 /// The scale `file.render` draws the `width` × `height` page at: `scale` (1 when absent, at most
 /// [`MAX_RENDER_SCALE`]), smaller when `maxSize` asks for it.
 pub(crate) fn render_scale(params: &Value, width: u32, height: u32) -> Result<f64, String> {

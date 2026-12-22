@@ -1,0 +1,21 @@
+format: 1
+id: html.agent.preview/agent-ready
+feature: html.agent.preview
+intent: >-
+  The kit passes the Agent-ready phases of the KHP conformance check on its fixtures: the page's
+  preview matches conformance/expected/ at scale 1 and 2, a diagnostic's target is drawn, and every
+  code of the check catalogue is reported by its fixture.
+layer: gate
+dimension: ai
+source:
+  kind: spec
+  from: KHP 202612 spec/conformance.md, Agent-ready
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html, test: agent_ready }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

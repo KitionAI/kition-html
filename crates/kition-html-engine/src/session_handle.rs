@@ -65,6 +65,13 @@ impl SessionHandle {
     pub fn frame(&self, scale: f64) -> Result<Rendered, String> {
         self.call(move |session| session.frame(scale))
     }
+    pub fn element_frame(&self, selector: &str, scale: f64) -> Result<Rendered, String> {
+        let selector = selector.to_owned();
+        self.call(move |session| session.element_frame(&selector, scale))
+    }
+    pub fn elements_naming_files(&self) -> Result<std::collections::BTreeMap<String, String>, String> {
+        self.call(|session| session.elements_naming_files())
+    }
     pub fn advance(&self, millis: u64) -> Result<bool, String> {
         self.call(move |session| session.advance(millis))
     }

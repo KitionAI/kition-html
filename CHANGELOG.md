@@ -4,6 +4,12 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- KHP conformance level `agent-ready`: `html_inspect {path, preview: true}` draws through the kit's
+  own `file.render`, at `scale` up to 2.
+- `file.render` takes `target: { path }`, a CSS selector, and draws that element with a margin,
+  wherever on the page it is. `html.resource-unavailable` names the element that asks for the missing
+  file in the same form (`target.path`).
+
 ## 0.2.6
 
 - A page's comments live in the document's comments part (`comments.json`): `kit.json` declares

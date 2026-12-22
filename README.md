@@ -164,7 +164,8 @@ Ran 1 commands on `newsletter.html` (saved): 640 × 480 Changes: objects 1 chang
 > html_check {"path":"newsletter.html"}
 Checked `newsletter.html`: 1 error, no warnings, no notes.
 {"diagnostics":[{"code":"html.resource-unavailable","message":"The page asks for `images/rye-loaf.jpg`,
-  which the kit cannot load, so it is missing.","severity":"error","target":{}}]}
+  which the kit cannot load, so it is missing.","severity":"error",
+  "target":{"path":"html > body > … > img"}}]}
 
 > html_run {"path":"newsletter.html","basis":"vpu1","steps":[{"command":"file.setSource","params":{"source":
     "<!doctype html>…<svg width=\"536\" height=\"120\" role=\"img\" aria-label=\"A rye loaf\">…</svg>
@@ -180,7 +181,7 @@ diagnostics are new or resolved. The agent's guide is [agent/guide.md](agent/gui
 
 ## Maturity
 
-Version 0.2.6 · KHP 202612, conformance level `basic`.
+Version 0.2.6 · KHP 202612, conformance level `agent-ready`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |

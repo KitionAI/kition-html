@@ -86,7 +86,9 @@ never fetched and an unavailable automatic recording stops the export.
 
 - A document is one page's **HTML source**. `html_inspect` answers the whole source
   (`details.source`), the same word [`file.setSource`](/kits/html/commands/file.setSource/) takes;
-  `preview: true` adds the rendered page.
+  `preview: true` adds the rendered page, and with `target: {path}` only the element that CSS
+  selector names, with a margin, wherever on the page it is: a diagnostic's `target`, or your own
+  (`#hours`), also for what is below the first 480 pixels.
 - There are no per-element commands and no element ids: you edit the page by writing its whole
   source.
 - Your preview is always **640 × 480 CSS pixels**: a page has no size of its own, and the person's
@@ -138,7 +140,7 @@ html_check {"path": "index.html"}
 html_inspect {"path": "poster.html"}
 → details.source: "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Open studio</title></head>\n<body><h1>Open studio</h1><img src=\"images/poster.png\" alt=\"Poster\" width=\"120\"></body></html>\n"
 html_check {"path": "poster.html"}
-→ {"diagnostics": [{"code": "html.resource-unavailable", "severity": "error", "message": "The page asks for `images/poster.png`, which the kit cannot load, so it is missing."}]}
+→ {"diagnostics": [{"code": "html.resource-unavailable", "severity": "error", "target": {"path": "html > body > img"}, "message": "The page asks for `images/poster.png`, which the kit cannot load, so it is missing."}]}
 ```
 
 The kit you run does not load linked files, even ones in the workspace (only the editor's preview
@@ -176,7 +178,7 @@ html_inspect {"path": "flyer.html"}
 → details.source: "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Flyer</title></head>\n<body><h1>Open studio</h1></body></html>\n"
 html_run {"path": "flyer.html", "steps": [{"command": "file.setSource", "params": {"source": "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>Flyer</title></head>\n<body><h1>Open studio</h1><img src=\"kition-asset:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\" alt=\"Poster\" width=\"120\"></body></html>\n"}}]}
 html_check {"path": "flyer.html"}
-→ {"diagnostics": [{"code": "html.resource-unavailable", "severity": "error", "message": "The page asks for `kition-asset:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08`, which the kit cannot load, so it is missing."}]}
+→ {"diagnostics": [{"code": "html.resource-unavailable", "severity": "error", "target": {"path": "html > body > img"}, "message": "The page asks for `kition-asset:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08`, which the kit cannot load, so it is missing."}]}
 ```
 
 The kit you run holds no asset, so it reports the reference; the person's editor draws the picture

@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-check-target-preview
+feature: html.agent.preview
+intent: >-
+  An agent sees the element a diagnostic is about. html.resource-unavailable names the drawn element
+  that asks for the missing file (target.path, a CSS path that names one element), and file.render
+  with target {path} draws that element with a margin around it, wherever on the page it is, at the
+  scale asked for within maxSize. An element that is not on the page or not drawn is refused as
+  not-found, and a target without a path or with a wrong selector as invalid-params.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: khp check at agent-ready (no diagnostic named a target, and html_inspect took none)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: render_target }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

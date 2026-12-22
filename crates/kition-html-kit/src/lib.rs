@@ -295,8 +295,18 @@ impl HtmlDocument {
         found.map(|element| serde_json::to_string(&element).map_err(|error| error.to_string())).transpose()
     }
 
-    /// `file.render`: the page in its viewport as a PNG, at `scale` within `maxSize`.
+    /// `file.render`: the page in its viewport as a PNG, or the element `target` names with what is
+    /// around it, at `scale` within `maxSize`.
     fn render_picture(&self, params: &Value) -> Result<Value, String> {
+        if let Some(path) = common::render_target(params)? {
+            // Laid out in the same viewport as the page; the size asked for is the element's.
+            let wanted = common::render_scale(&json!({ "scale": params["scale"] }), 1, 1)?;
+            let at = wanted.max(1.0);
+            let frame = self.with_session(|session| session.element_frame(path, at))?;
+            let side = |pixels: u32| (f64::from(pixels) / at).round() as u32;
+            let scale = common::render_scale(params, side(frame.width), side(frame.height))?;
+            return if scale < at { common::picture(&common::smaller(&frame, scale / at), scale) } else { common::picture(&frame, scale) };
+        }
         let scale = common::render_scale(params, self.options.width, self.options.height)?;
         if scale > 1.0 {
             let frame = self.with_session(|session| session.frame(scale))?;
@@ -600,9 +610,9 @@ impl KitDocument for HtmlDocument {
             (
                 "file.render",
                 "Preview the page",
-                "Draws the page in its viewport as a PNG for looking at it, with its scripts as they ran: `scale` device pixels per CSS pixel (1 by default, at most 2), smaller when `maxSize` (the longer side in pixels, 16 to 4096) asks for it. Answers `png` (base64), `pixelWidth`, `pixelHeight` (the picture's size in its own pixels) and `scale`. Changes nothing.",
+                "Draws the page in its viewport as a PNG for looking at it, with its scripts as they ran, or with `target` one element of it, wherever on the page it is, with a margin: `path` is a CSS selector (a diagnostic's `target.path`), the first element it names. `scale` device pixels per CSS pixel (1 by default, at most 2), smaller when `maxSize` (the longer side in pixels, 16 to 4096) asks for it. Answers `png` (base64), `pixelWidth`, `pixelHeight` (the picture's size in its own pixels) and `scale`. Changes nothing.",
                 true,
-                Some("{ scale?: number, maxSize?: int }"),
+                Some("{ target?: { path: string }, scale?: number, maxSize?: int }"),
             ),
             (
                 "file.properties",
@@ -731,7 +741,10 @@ impl KitDocument for HtmlDocument {
     }
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
         match self.with_frame(|frame| frame.diagnostics.clone()) {
-            Ok(messages) => check::diagnostics(messages),
+            Ok(messages) => {
+                let named = if messages.is_empty() { None } else { self.with_session(SessionHandle::elements_naming_files).ok() };
+                check::diagnostics(messages, &named.unwrap_or_default())
+            }
             // A page the engine cannot render is the render call's error (`render_png`, inspect,
             // the preview), which names it; the check has nothing to say about a page it cannot see.
             Err(_) => Vec::new(),
