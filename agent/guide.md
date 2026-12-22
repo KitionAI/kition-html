@@ -9,8 +9,8 @@ cannot load, script errors and CSS filters the renderer does not draw.
 ## Start here
 
 One rule: a page is its HTML source. `html_inspect` reads it whole as `details.source`, and
-`file.setSource {"source"}` writes it whole; no command names an element. Your preview is always
-640 × 480 CSS pixels: `html_create` takes no `size`.
+`file.setSource {"source"}` writes it whole; no command names an element. Your page is laid
+out in 640 × 480 CSS pixels (`html_create` takes no `size`), and your preview shows it to its end.
 
 1. `html_create {"path": "Hours.html"}` for a new page, or `html_inspect {"path": …}` for one
    that exists: its `details.source` and `revision`.
@@ -90,11 +90,14 @@ never fetched and an unavailable automatic recording stops the export.
   (`details.source`), the same word [`file.setSource`](/kits/html/commands/file.setSource/) takes;
   `preview: true` adds the rendered page, and with `target: {path}` only the element that CSS
   selector names, with a margin, wherever on the page it is: a diagnostic's `target`, or your own
-  (`#hours`), also for what is below the first 480 pixels.
+  (`#hours`), also for what a long page's preview leaves out.
 - There are no per-element commands and no element ids: you edit the page by writing its whole
   source.
-- Your preview is always **640 × 480 CSS pixels**: a page has no size of its own, and the person's
-  editor shows it at the size of their window.
+- Your page is always laid out in **640 × 480 CSS pixels** (`100vh` is 480): a page has no size of
+  its own, and the person's editor shows it at the size of their window. Your preview is that
+  viewport, longer when the page is: to the end of the content, at most 1920 × 2880 pixels of it.
+  A preview that leaves some out says the whole page's size in `preview.page`; look at the rest with
+  `target: {path}`.
 - [`preview.click`](/kits/html/commands/preview.click/) `{x, y}` takes **CSS pixels** on the rendered
   page, from its top-left corner `(0, 0)`, with `x` growing right and `y` growing down.
 - [`preview.advance`](/kits/html/commands/preview.advance/) `{duration}` takes a whole number of

@@ -295,24 +295,29 @@ impl HtmlDocument {
         found.map(|element| serde_json::to_string(&element).map_err(|error| error.to_string())).transpose()
     }
 
-    /// `file.render`: the page in its viewport as a PNG, or the element `target` names with what is
-    /// around it, at `scale` within `maxSize`.
+    /// `file.render`: the page to the end of its content as a PNG, or the element `target` names with
+    /// what is around it, at `scale` within `maxSize`.
     fn render_picture(&self, params: &Value) -> Result<Value, String> {
-        if let Some(path) = common::render_target(params)? {
-            // Laid out in the same viewport as the page; the size asked for is the element's.
-            let wanted = common::render_scale(&json!({ "scale": params["scale"] }), 1, 1)?;
-            let at = wanted.max(1.0);
-            let frame = self.with_session(|session| session.element_frame(path, at))?;
-            let side = |pixels: u32| (f64::from(pixels) / at).round() as u32;
-            let scale = common::render_scale(params, side(frame.width), side(frame.height))?;
-            return if scale < at { common::picture(&common::smaller(&frame, scale / at), scale) } else { common::picture(&frame, scale) };
+        let target = common::render_target(params)?;
+        // Laid out in the page's viewport either way; `maxSize` is the picture's.
+        let wanted = common::render_scale(&json!({ "scale": params["scale"] }), 1, 1)?;
+        let at = wanted.max(1.0);
+        let (frame, page) = self.with_session(|session| {
+            let frame = match target {
+                Some(path) => session.element_frame(path, at)?,
+                None => session.page_frame(at)?,
+            };
+            Ok((frame, session.page_size()?))
+        })?;
+        let side = |pixels: u32| (f64::from(pixels) / at).round() as u32;
+        let shown = (side(frame.width), side(frame.height));
+        let scale = common::render_scale(params, shown.0, shown.1)?;
+        let mut picture = if scale < at { common::picture(&common::smaller(&frame, scale / at), scale)? } else { common::picture(&frame, scale)? };
+        // The page goes on beyond the picture: how far, so the rest is asked for with `target`.
+        if target.is_none() && (page.0 > shown.0 || page.1 > shown.1) {
+            picture["page"] = json!({ "width": page.0, "height": page.1 });
         }
-        let scale = common::render_scale(params, self.options.width, self.options.height)?;
-        if scale > 1.0 {
-            let frame = self.with_session(|session| session.frame(scale))?;
-            return common::picture(&frame, scale);
-        }
-        self.with_frame(|frame| if scale < 1.0 { common::picture(&common::smaller(frame, scale), scale) } else { common::picture(frame, scale) })?
+        Ok(picture)
     }
 
     /// `edit.find`: the next match of the query in the source (the previous with `backward`).
@@ -610,7 +615,7 @@ impl KitDocument for HtmlDocument {
             (
                 "file.render",
                 "Preview the page",
-                "Draws the page in its viewport as a PNG for looking at it, with its scripts as they ran, or with `target` one element of it, wherever on the page it is, with a margin: `path` is a CSS selector (a diagnostic's `target.path`), the first element it names. `scale` device pixels per CSS pixel (1 by default, at most 2), smaller when `maxSize` (the longer side in pixels, 16 to 4096) asks for it. Answers `png` (base64), `pixelWidth`, `pixelHeight` (the picture's size in its own pixels) and `scale`. Changes nothing.",
+                "Draws the page as a PNG for looking at it, with its scripts as they ran: laid out in its viewport and drawn to the end of its content, at least the viewport and at most 1920 x 2880 CSS pixels (then `page` answers the whole page's size). With `target` it draws one element of it, wherever on the page it is, with a margin: `path` is a CSS selector (a diagnostic's `target.path`), the first element it names. `scale` device pixels per CSS pixel (1 by default, at most 2), smaller when `maxSize` (the longer side in pixels, 16 to 4096) asks for it. Answers `png` (base64), `pixelWidth`, `pixelHeight` (the picture's size in its own pixels) and `scale`. Changes nothing.",
                 true,
                 Some("{ target?: { path: string }, scale?: number, maxSize?: int }"),
             ),
@@ -801,6 +806,10 @@ fn output_schema(id: &str) -> Option<Value> {
             "pixelWidth": { "type": "integer", "required": true, "unit": "px", "description": "The picture's width in its own pixels" },
             "pixelHeight": { "type": "integer", "required": true, "unit": "px", "description": "The picture's height in its own pixels" },
             "scale": { "type": "number", "required": true, "description": "Pixels per CSS pixel, after maxSize" },
+            "page": { "type": "object", "additionalProperties": false, "description": "The whole page's size, when the picture does not show all of it", "properties": {
+                "width": { "type": "integer", "required": true, "unit": "px" },
+                "height": { "type": "integer", "required": true, "unit": "px" },
+            } },
         } })),
         "file.inspect" => Some(json!({ "type": "object", "additionalProperties": false, "properties": {
             "title": { "type": "string", "description": "The text of the page's first <title>; left out when the page has none" },

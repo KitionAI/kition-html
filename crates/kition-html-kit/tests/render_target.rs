@@ -1,4 +1,5 @@
-//! `file.render {target: {path}}` draws one element of the page with a margin, wherever on the page
+//! `file.render` draws the page to the end of its content, within a limit. With `target: {path}` it
+//! draws one element of the page with a margin, wherever on the page
 //! it is, and a missing file's diagnostic names the element that asks for it in the same form.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
@@ -18,7 +19,10 @@ fn page() -> HtmlDocument {
 
 /// The picture's size, its scale, and its pixels.
 fn draw(params: Value) -> Result<(u32, u32, f64, Vec<u8>), String> {
-    let answer = page().execute("file.render", params)?;
+    decoded(&page().execute("file.render", params)?)
+}
+
+fn decoded(answer: &Value) -> Result<(u32, u32, f64, Vec<u8>), String> {
     let bytes = base64::engine::general_purpose::STANDARD.decode(answer["png"].as_str().unwrap()).unwrap();
     let mut reader = png::Decoder::new(std::io::Cursor::new(bytes)).read_info().unwrap();
     let mut rgba = vec![0; reader.output_buffer_size().unwrap()];
@@ -75,4 +79,45 @@ fn a_target_that_is_not_drawn_is_refused() {
         let error = draw(json!({ "target": target })).unwrap_err();
         assert!(error.contains(code), "{target}: {error}");
     }
+}
+
+/// A page of `height` CSS pixels whose last 20 are green.
+fn tall(height: u32) -> HtmlDocument {
+    let source = format!(
+        "<!doctype html><style>body{{margin:0;background:#fff}}#top{{height:{}px}}#end{{height:20px;background:#0f0}}</style><div id=top></div><div id=end></div>",
+        height - 20
+    );
+    HtmlDocument::open("Tall.html", source.as_bytes()).unwrap()
+}
+
+#[test]
+fn a_page_is_drawn_to_the_end_of_its_content() {
+    for (height, scale) in [(1500, 1.0), (1500, 2.0), (700, 0.5)] {
+        let answer = tall(height).execute("file.render", json!({ "scale": scale })).unwrap();
+        let picture = decoded(&answer).unwrap();
+        let size = |side: u32| (f64::from(side) * scale).round() as u32;
+        assert_eq!((picture.0, picture.1), (size(640), size(height)), "{height} at {scale}");
+        assert_eq!(at(&picture, 5, picture.1 - 2), [0, 255, 0, 255], "{height} at {scale}: the page's end");
+        assert_eq!(at(&picture, 5, size(100)), [255, 255, 255, 255], "{height} at {scale}");
+        assert!(answer.get("page").is_none(), "all of it is shown");
+    }
+    // A short page is its viewport; a wide one is drawn to its right edge.
+    let short = decoded(&tall(100).execute("file.render", json!({})).unwrap()).unwrap();
+    assert_eq!((short.0, short.1), (640, 480));
+    let wide = "<!doctype html><style>body{margin:0}div{width:1000px;height:10px;background:#f00}</style><div></div>";
+    let wide = decoded(&HtmlDocument::open("Wide.html", wide.as_bytes()).unwrap().execute("file.render", json!({})).unwrap()).unwrap();
+    assert_eq!((wide.0, wide.1), (1000, 480));
+    assert_eq!(at(&wide, 998, 5), [255, 0, 0, 255]);
+}
+
+#[test]
+fn a_very_long_page_is_cut_and_says_how_long_it_is() {
+    let mut doc = tall(20_000);
+    for (params, size) in [(json!({}), (640, 2880)), (json!({ "scale": 2 }), (1280, 5760)), (json!({ "maxSize": 288 }), (64, 288))] {
+        let answer = doc.execute("file.render", params.clone()).unwrap();
+        assert_eq!((answer["pixelWidth"].as_u64(), answer["pixelHeight"].as_u64()), (Some(size.0), Some(size.1)), "{params}");
+        assert_eq!(answer["page"], json!({ "width": 640, "height": 20_000 }), "{params}");
+    }
+    let end = decoded(&doc.execute("file.render", json!({ "target": { "path": "#end" } })).unwrap()).unwrap();
+    assert_eq!(at(&end, 100, 20), [0, 255, 0, 255], "what is beyond is drawn as a target");
 }

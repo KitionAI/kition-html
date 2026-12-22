@@ -69,6 +69,12 @@ impl SessionHandle {
         let selector = selector.to_owned();
         self.call(move |session| session.element_frame(&selector, scale))
     }
+    pub fn page_frame(&self, scale: f64) -> Result<Rendered, String> {
+        self.call(move |session| session.page_frame(scale))
+    }
+    pub fn page_size(&self) -> Result<(u32, u32), String> {
+        self.call(|session| session.page_size())
+    }
     pub fn elements_naming_files(&self) -> Result<std::collections::BTreeMap<String, String>, String> {
         self.call(|session| session.elements_naming_files())
     }

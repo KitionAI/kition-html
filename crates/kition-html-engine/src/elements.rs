@@ -12,6 +12,21 @@ const MARGIN: f64 = 16.0;
 const MAX_SIDE: f64 = 16384.0;
 const MAX_PIXELS: f64 = 16_777_216.0;
 
+/// The most of a page one picture shows, in CSS pixels: three viewports of an agent's 640 x 480 wide
+/// and six high. Beyond it the text of a picture a model looks at would be too small to read.
+pub const PAGE_LIMIT: (u32, u32) = (1920, 2880);
+
+/// What a picture shows.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Part<'a> {
+    /// The page's viewport, as the editor shows it.
+    Viewport,
+    /// The page from its top-left corner to the end of its content.
+    Page,
+    /// The first element a CSS selector names, with what is around it.
+    Element(&'a str),
+}
+
 /// A part of the page, in whole CSS pixels from its top-left corner.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Region {
@@ -88,7 +103,40 @@ impl Session {
     /// The first element `selector` names, drawn at `scale` with a margin around it, wherever on
     /// the page it is; an element larger than a picture may be is cut at the right and the bottom.
     pub fn element_frame(&mut self, selector: &str, scale: f64) -> Result<Rendered, String> {
-        self.paint(scale, Some(selector))
+        self.paint(scale, Part::Element(selector))
+    }
+
+    /// The page as laid out in its viewport, drawn at `scale` to the end of its content: at least
+    /// the viewport, at most [`PAGE_LIMIT`] (or the viewport, when it is larger).
+    pub fn page_frame(&mut self, scale: f64) -> Result<Rendered, String> {
+        self.paint(scale, Part::Page)
+    }
+
+    /// The size of the page's content in CSS pixels, at least its viewport's.
+    pub fn page_size(&mut self) -> Result<(u32, u32), String> {
+        self.settle()?;
+        Ok(self.content_size())
+    }
+
+    /// [`page_size`](Self::page_size) of the page as it is laid out now.
+    fn content_size(&self) -> (u32, u32) {
+        let dom = self.document.inner();
+        let layout = *dom.root_element().final_layout();
+        let side = |own: f32, reach: f32, least: u32| {
+            let content = f64::from(own.max(reach)).ceil();
+            if content.is_finite() { (content.clamp(0.0, f64::from(u32::MAX)) as u32).max(least) } else { least }
+        };
+        (
+            side(layout.size.width, layout.scrollable_overflow_rect.right, self.options.width),
+            side(layout.size.height, layout.scrollable_overflow_rect.bottom, self.options.height),
+        )
+    }
+
+    /// The part of the page [`page_frame`](Self::page_frame) draws.
+    pub(crate) fn page_region(&self) -> Region {
+        let (width, height) = self.content_size();
+        let side = |content: u32, limit: u32, viewport: u32| f64::from(content.min(limit.max(viewport)));
+        Region { x: 0.0, y: 0.0, width: side(width, PAGE_LIMIT.0, self.options.width), height: side(height, PAGE_LIMIT.1, self.options.height) }
     }
 
     /// The part of the page [`element_frame`](Self::element_frame) draws.

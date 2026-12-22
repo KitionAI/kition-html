@@ -44,7 +44,7 @@ features:
     commands: [file.render]
     paths: [kit.json, crates/kition-html-engine/src/elements.rs, crates/kition-html-kit/src/check.rs, crates/kition-html-kit/src/common.rs, crates/kition-html-kit/src/lib.rs, apps/kition-html/tests/agent_ready.rs]
     requirements: [AX13]
-    cases: [html.agent.preview/agent-ready, regressions/issue-check-target-preview]
+    cases: [html.agent.preview/agent-ready, regressions/issue-check-target-preview, regressions/issue-tall-page-preview]
     since: "2026-12-22"
   - id: html.agent.converse
     title: "An agent follows up on its own edit over a conversation"

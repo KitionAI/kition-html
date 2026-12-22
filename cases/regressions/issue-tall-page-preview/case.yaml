@@ -1,0 +1,23 @@
+format: 1
+id: regressions/issue-tall-page-preview
+feature: html.agent.preview
+intent: >-
+  file.render without a target draws the page to the end of its content: a page taller or wider than
+  its 640 x 480 viewport is not cut there, at scale 0.5, 1 and 2, and a short page is still 640 x
+  480. A picture shows at most 1920 x 2880 CSS pixels; a longer page is cut and the answer's `page`
+  gives its whole size, and its end is drawn as a target.
+layer: gate
+dimension: ai
+source:
+  kind: probe
+  from: html_inspect with preview true on a page 1500 pixels tall answered its first 480
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: render_target, filter: a_page_is_drawn_to_the_end_of_its_content }
+  - cargo-test: { package: kition-html-kit, test: render_target, filter: a_very_long_page_is_cut_and_says_how_long_it_is }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-22"

@@ -29,6 +29,7 @@ mod paths;
 mod scene;
 pub use autoplay::Recording;
 mod session_handle;
+pub use elements::PAGE_LIMIT;
 pub use session_handle::SessionHandle;
 
 pub const ENGINE_REVISION: &str = "21edc92d90d8f8bedadd3f9ecb14b1ad950952eb";
@@ -454,11 +455,11 @@ impl Session {
     }
 
     pub fn frame(&mut self, scale: f64) -> Result<Rendered, String> {
-        self.paint(scale, None)
+        self.paint(scale, elements::Part::Viewport)
     }
 
-    /// The page in its viewport, or the part of the page around the element `selector` names.
-    fn paint(&mut self, scale: f64, selector: Option<&str>) -> Result<Rendered, String> {
+    /// The part of the page `part` names, laid out in the page's viewport.
+    fn paint(&mut self, scale: f64, part: elements::Part<'_>) -> Result<Rendered, String> {
         let options = RenderOptions { scale, ..self.options.clone() };
         let (width, height) = dimensions(&options)?;
         self.document.inner_mut().set_viewport(Viewport::new(
@@ -497,7 +498,14 @@ impl Session {
                 "x":rect.x,"y":rect.y,"width":rect.width,"height":rect.height}))
             })
             .collect();
-        let region = selector.map(|selector| self.region(selector, scale)).transpose()?;
+        let region = match part {
+            elements::Part::Viewport => None,
+            // A page its viewport holds is drawn as the editor draws it.
+            elements::Part::Page => {
+                Some(self.page_region()).filter(|page| page.width > f64::from(options.width) || page.height > f64::from(options.height))
+            }
+            elements::Part::Element(selector) => Some(self.region(selector, scale)?),
+        };
         let document = &mut self.document;
         // What is painted reaches the region's far corner; only the region becomes pixels.
         let (reach_x, reach_y) = match region {
