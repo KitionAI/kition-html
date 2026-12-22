@@ -83,7 +83,8 @@ async fn a_draft_forks_compares_merges_and_discards_through_the_headless_kit() {
 
     // The agent's edit goes to its draft, a KDM state the headless kit forked; the file is as it was.
     let ran = f.set_in_draft(DRAFTED).await;
-    assert_eq!(ran["draft"], true, "{ran}");
+    assert_eq!(ran["draft"]["state"], "open", "{ran}");
+    assert!(ran["draft"]["version"].as_str().is_some_and(|version| !version.is_empty()), "{ran}");
     assert_eq!(f.file(), PAGE, "a draft leaves the file as it is");
     let listed = drafts::list(&f.workspace);
     assert_eq!(listed.len(), 1, "{listed:?}");
@@ -107,7 +108,7 @@ async fn a_draft_forks_compares_merges_and_discards_through_the_headless_kit() {
     // Ready for review, then merged: the file holds the draft, and the draft is gone.
     assert_eq!(f.ok("draft_ready", json!({})).await["state"], "ready");
     assert_eq!(f.compare().await["state"], "ready");
-    let merged = drafts::merge(&f.kits, FILE, false).await.unwrap_or_else(|error| panic!("merge: {}", error.message));
+    let merged = drafts::merge(&f.kits, FILE, false, None).await.unwrap_or_else(|error| panic!("merge: {}", error.message));
     assert_eq!(merged["merged"], true, "{merged}");
     assert_eq!(f.file(), DRAFTED, "the merged file holds the draft's source");
     assert!(drafts::list(&f.workspace).is_empty());
@@ -124,7 +125,7 @@ async fn a_draft_forks_compares_merges_and_discards_through_the_headless_kit() {
     f.set_in_draft(PAGE).await;
     let theirs = "<!doctype html><title>Plan</title><h1>Concert night</h1><p>Doors at eight.</p>";
     std::fs::write(f.workspace.join(FILE), theirs).unwrap();
-    let refused = drafts::merge(&f.kits, FILE, false).await.expect_err("a stale draft is not merged");
+    let refused = drafts::merge(&f.kits, FILE, false, None).await.expect_err("a stale draft is not merged");
     assert_eq!(refused.code, "stale", "{}", refused.message);
     assert_eq!(f.file(), theirs, "the refused merge leaves the file as it is");
     drafts::discard(&f.kits, FILE).await.unwrap_or_else(|error| panic!("discard: {}", error.message));
