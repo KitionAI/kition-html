@@ -1295,8 +1295,12 @@ impl ElementAnimationSet {
         E: TElement,
     {
         for animation in self.animations.iter_mut() {
-            if animation.is_cancelled_in_new_style(new_style) {
+            if animation.state != AnimationState::Canceled
+                && animation.is_cancelled_in_new_style(new_style)
+            {
                 animation.state = AnimationState::Canceled;
+                // Kition: the style of this pass was resolved with the animation's values.
+                self.dirty = true;
             }
         }
 

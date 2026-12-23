@@ -246,6 +246,7 @@ Modified upstream files:
 | `stylo/properties/shorthands.toml` | Make the container shorthand available to Servo behind the preference |
 | `stylo/properties/shorthands.rs` | Compile the existing shorthand parser and serializer for Servo |
 | `stylo/matching.rs` | Keep a finished animation while the element names it, so that `animation-fill-mode` holds through later style changes |
+| `stylo/servo/animation.rs` | Resolve the style again without an animation the element no longer names |
 | `stylo/values/computed/box.rs` | Remove an emoticon from a comment; no behavior change |
 
 Kition enables the preference before parsing CSS. The new
