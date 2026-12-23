@@ -182,7 +182,7 @@ diagnostics are new or resolved. The agent's guide is [agent/guide.md](agent/gui
 
 ## Maturity
 
-Version 0.2.6 · KHP 202612, conformance level `agent-ready`.
+Version 0.2.7 · KHP 202612, conformance level `agent-ready`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |

@@ -4,6 +4,8 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.7
+
 - KHP conformance level `agent-ready`: `html_inspect {path, preview: true}` draws through the kit's
   own `file.render`, at `scale` up to 2.
 - `agent.objectModel` is true, as the headless kit serves the object model: `html_query` reads it.
