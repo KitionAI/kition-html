@@ -4,7 +4,7 @@
 
 **Kition HTML: an editor and live preview for HTML pages, for people and AI agents**
 
-Source and live preview · Silent MP4 export · A check for what won't load · Undo per person · Find and replace · MCP tools for agents
+Source and live preview · MP4 export with sound · A check for what won't load · Undo per person · Find and replace · MCP tools for agents
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-5645d4)](LICENSE)
 [![npm: @kition/sdk](https://img.shields.io/npm/v/@kition/sdk?label=%40kition%2Fsdk&color=5645d4)](https://www.npmjs.com/package/@kition/sdk)
@@ -38,8 +38,8 @@ you see the change arrive.
   fixes what the check found. Its edits to a page you have open show up live.
 - **Undo that knows who did what.** Each change is one undo step, and your undo takes back your
   changes, not the agent's.
-- **Nothing leaves the page.** The preview fetches nothing from the network or the disk, so a page
-  can't reach out while you work on it.
+- **Nothing leaves the page.** The preview fetches nothing from the network. It reads only the files
+  the page links in its own folder or below it, so a page can't reach out while you work on it.
 - **Its own renderer, open source.** The preview is drawn by a Rust engine compiled to WebAssembly
   and run in a Web Worker. Apache-2.0, engine and editor.
 
@@ -73,11 +73,12 @@ Every sample is built with HTML's own commands. [See all of them](https://github
 
 | Opens | Creates | Exports |
 | --- | --- | --- |
-| `.html`, `.htm` | `.html` | — |
+| `.html`, `.htm` | `.html` | `.mp4` |
 
 A page is its source text. Editing means changing that text: in the editor you type in the source,
 and an agent replaces the whole source with the `file.setSource` command, one undo step each time.
-The file is saved as that text.
+The file is saved as that text. An MP4 plays the page from the moment it loads: its scripts, its CSS
+animations and its automatic sound.
 
 ## Quick start
 
@@ -185,10 +186,12 @@ Version 0.2.6 · KHP 202612, conformance level `agent-ready`.
 
 | Works today | Partly there | Not yet |
 | --- | --- | --- |
-| Editing the page's source, with undo and redo | Clicking the preview and moving its clock to run the page's scripts | Loading linked images, style sheets and scripts: write them into the page |
-| A live preview drawn by the kit's engine | Looking exactly as in a browser: the edges of text and curves can still differ | Choosing the preview's page size: pages are laid out 640 pixels wide |
-| A check for missing files and script errors | The browser APIs scripts can use | Editing on the preview itself: you edit the source |
-| Agents that edit, check and fix a page | Form controls: date, number and color inputs, select lists | Exporting to other formats |
+| Editing the page's source, with undo and redo | Clicking the preview runs the page's scripts; typing into the page does not work yet | Choosing the preview's page size: pages are laid out 640 pixels wide |
+| A live preview of the whole page, with its scripts and CSS animations | Looking exactly as in a browser: the edges of text and curves can still differ | Editing on the preview itself: you edit the source |
+| Images, style sheets, scripts and fonts from the page's own folder, in the editor | The same files for an agent: its check and preview report them missing | Exporting to formats other than MP4 |
+| A check for missing files and script errors | The browser APIs scripts can use | |
+| Agents that edit, check and fix a page | Form controls: date, number and color inputs, select lists | |
+| MP4 export of the page, with sound | | |
 
 Known gaps: [docs/gaps.md](docs/gaps.md). What's next: [docs/roadmap.md](docs/roadmap.md).
 

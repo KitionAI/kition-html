@@ -1,13 +1,16 @@
 //! Experimental KitDocument adapter. Rendering uses the same CPU engine as the CLI. Under engine
 //! contract 2 the page is a KDM state ([`model`], schema `kit.html` v1): commands are its
 //! transactions, undo is per person and per agent, and KDM states exchange changes.
-use kition_html_engine::{RenderOptions, Rendered, Resources, SessionHandle, default_resources};
+use kition_html_engine::{RenderOptions, Resources, SessionHandle, default_resources};
 
 /// Adds a font file for every page (Kition platform E9): see [`kition_html_engine::add_font`].
 pub use kition_html_engine::add_font;
+/// Whether a page drew text no face has since this was last asked, for the faces the editor loads
+/// only then: see [`kition_html_engine::wants_fonts`].
+pub use kition_html_engine::wants_fonts;
 use kition_kit::kdm::{ActorId, Origin, Schema, asset};
 use kition_kit::session::{Damage, KitModel, KitSession, KitSessionDocument, MemoryBlobs, history_scope};
-use kition_kit::{KitCommand, KitDocument, raster};
+use kition_kit::{KitCommand, KitDocument};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -55,6 +58,7 @@ mod movie;
 mod size_tests;
 #[cfg(test)]
 mod stored_values_tests;
+mod view;
 
 use model::{HtmlModel, validate_source, write_source};
 
@@ -122,8 +126,14 @@ pub struct HtmlDocument {
     previewed: String,
     revision: u64,
     options: RenderOptions,
+    /// Whether the page is shown to the end of its content, as it is until a host sets a viewport
+    /// ([`set_viewport`](Self::set_viewport)), which is then all that is shown.
+    whole_page: bool,
     resources: Resources,
-    cache: RefCell<Option<Rendered>>,
+    /// The part of the page drawn last, for what is drawn from it again ([`view::Shown`]).
+    cache: RefCell<Option<view::Shown>>,
+    /// The size of what is shown ([`KitDocument::width`], [`KitDocument::height`]), once laid out.
+    size: std::cell::Cell<Option<(u32, u32)>>,
     script: RefCell<Option<SessionHandle>>,
     /// The added fonts the page was last laid out with ([`kition_html_engine::fonts_generation`]).
     fonts: std::cell::Cell<u64>,
@@ -148,8 +158,10 @@ impl HtmlDocument {
             pending_save: RefCell::new(None),
             revision: 0,
             options: RenderOptions::default(),
+            whole_page: true,
             resources: default_resources(),
             cache: RefCell::new(None),
+            size: std::cell::Cell::new(None),
             script: RefCell::new(None),
             fonts: std::cell::Cell::new(kition_html_engine::fonts_generation()),
             find: common::FindState::default(),
@@ -161,8 +173,7 @@ impl HtmlDocument {
         let generation = kition_html_engine::fonts_generation();
         if self.fonts.get() != generation {
             self.fonts.set(generation);
-            self.cache.replace(None);
-            self.script.replace(None);
+            self.lay_out_again();
         }
     }
 
@@ -191,8 +202,7 @@ impl HtmlDocument {
             return Err("resource bundle exceeds 64 MiB".into());
         }
         self.resources.insert(key, bytes);
-        self.cache.replace(None);
-        self.script.replace(None);
+        self.lay_out_again();
         Ok(())
     }
 
@@ -221,7 +231,7 @@ impl HtmlDocument {
     /// anything but 64 lower-case hexadecimal characters) names no asset and is not one of them;
     /// like an asset the host does not hold, it stays reported missing.
     pub fn missing_assets(&self) -> Vec<String> {
-        let messages = self.with_frame(|frame| frame.diagnostics.clone()).unwrap_or_default();
+        let messages = self.diagnostics().unwrap_or_default();
         let mut found: Vec<String> = messages
             .iter()
             .filter_map(|message| message.split_once("resource-unavailable: ").map(|(_, url)| url))
@@ -239,7 +249,7 @@ impl HtmlDocument {
     /// fragment), each once. A reference that leaves the page's folder (`../`, `/x`) or names
     /// another address is not one of them: it stays reported missing.
     pub fn missing_resources(&self) -> Vec<String> {
-        let messages = self.with_frame(|frame| frame.diagnostics.clone()).unwrap_or_default();
+        let messages = self.diagnostics().unwrap_or_default();
         let mut found: Vec<String> = messages
             .iter()
             .filter_map(|message| message.split_once("resource-unavailable: ").map(|(_, url)| url))
@@ -259,8 +269,8 @@ impl HtmlDocument {
             return Err("viewport must contain 1 to 16,777,216 pixels".into());
         }
         self.options = RenderOptions { width, height, dark, scale: 1.0 };
-        self.cache.replace(None);
-        self.script.replace(None);
+        self.whole_page = false;
+        self.lay_out_again();
         Ok(())
     }
 
@@ -273,18 +283,8 @@ impl HtmlDocument {
         call(script.as_ref().ok_or("script session is unavailable")?)
     }
 
-    fn with_frame<T>(&self, call: impl FnOnce(&Rendered) -> T) -> Result<T, String> {
-        self.follow_fonts();
-        if self.cache.borrow().is_none() {
-            let frame = self.with_session(|session| session.frame(1.0))?;
-            self.cache.replace(Some(frame));
-        }
-        let cache = self.cache.borrow();
-        Ok(call(cache.as_ref().ok_or("render cache is unavailable")?))
-    }
-
     pub fn render_png(&self) -> Result<Vec<u8>, String> {
-        self.with_frame(Rendered::png)?
+        self.with_session(|session| if self.whole_page { session.page_frame(1.0) } else { session.frame(1.0) })?.png()
     }
 
     /// The element of the page under point (`x`, `y`) (CSS pixels from the page's top-left corner,
@@ -398,8 +398,7 @@ impl HtmlDocument {
         self.revision += 1;
         if self.previewed != self.source() {
             self.previewed = self.source().to_owned();
-            self.cache.replace(None);
-            self.script.replace(None);
+            self.lay_out_again();
         }
     }
 
@@ -481,13 +480,15 @@ impl KitDocument for HtmlDocument {
         let kdm_state = model::create_kdm_state(NEW_PAGE, ActorId::random(), &Origin::system("create"))?;
         let mut doc = Self::from_session(KitSession::from_kdm_state(kdm_state, Box::new(MemoryBlobs::default()))?);
         doc.set_viewport(width, height, false)?;
+        // The size a new page is made with is what it is laid out in, not the most it shows.
+        doc.whole_page = true;
         Ok(doc)
     }
     fn width(&self) -> u32 {
-        self.options.width
+        self.shown_size().0
     }
     fn height(&self) -> u32 {
-        self.options.height
+        self.shown_size().1
     }
     fn revision(&self) -> u64 {
         self.revision
@@ -505,25 +506,11 @@ impl KitDocument for HtmlDocument {
             || height == 0
             || width > kition_kit::MAX_RENDER_SIDE
             || height > kition_kit::MAX_RENDER_SIDE
-            || u64::from(width) * u64::from(height) > 16_777_216
-            || (f64::from(width) / scale).ceil() * (f64::from(height) / scale).ceil() > 16_777_216.0
+            || u64::from(width) * u64::from(height) > view::MAX_PIXELS
         {
             return Err("invalid render region".into());
         }
-        if scale > 1.0 {
-            let frame = self.with_session(|session| session.frame(scale))?;
-            return Ok(raster::render(
-                raster::Frame { rgba: &frame.rgba, width: frame.width, height: frame.height },
-                x * scale,
-                y * scale,
-                1.0,
-                width,
-                height,
-            ));
-        }
-        self.with_frame(|frame| {
-            raster::render(raster::Frame { rgba: &frame.rgba, width: frame.width, height: frame.height }, x, y, scale, width, height)
-        })
+        self.render_view(x, y, scale, width, height)
     }
     fn render_area(&self, x0: i32, y0: i32, x1: i32, y1: i32, width: u32, height: u32) -> Result<Vec<u8>, String> {
         if x1 <= x0
@@ -532,21 +519,19 @@ impl KitDocument for HtmlDocument {
             || height == 0
             || width > kition_kit::MAX_RENDER_SIDE
             || height > kition_kit::MAX_RENDER_SIDE
-            || u64::from(width) * u64::from(height) > 16_777_216
-            || (i64::from(x1) - i64::from(x0)).saturating_mul(i64::from(y1) - i64::from(y0)) > 16_777_216
+            || u64::from(width) * u64::from(height) > view::MAX_PIXELS
+            || (i64::from(x1) - i64::from(x0)).saturating_mul(i64::from(y1) - i64::from(y0)) > view::MAX_PIXELS as i64
         {
             return Err("invalid render area".into());
         }
-        self.with_frame(|frame| {
-            raster::render_area(raster::Frame { rgba: &frame.rgba, width: frame.width, height: frame.height }, x0, y0, x1, y1, width, height)
-        })
+        self.render_reduced([x0, y0, x1, y1], width, height)
     }
     fn execute(&mut self, command: &str, params: Value) -> Result<Value, String> {
         self.execute_as(command, params, &local_person())
     }
     fn inspect(&self) -> Result<Value, String> {
         Ok(json!({"canUndo":self.session.can_undo(),"canRedo":self.session.can_redo(),
-        "width":self.width(),"height":self.height(),"source":self.source(),"javascript":true,"engine":"Blitz CPU"}))
+        "width":self.options.width,"height":self.options.height,"source":self.source(),"javascript":true,"engine":"Blitz CPU"}))
     }
     /// What an agent reads through the person's editor (`ai/inspect`), as `html_inspect` answers it:
     /// [`KitDocument::inspect`] without the editor's state ([`EDITOR_STATE`], the person's viewport),
@@ -745,7 +730,7 @@ impl KitDocument for HtmlDocument {
         Ok(true)
     }
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
-        match self.with_frame(|frame| frame.diagnostics.clone()) {
+        match self.diagnostics() {
             Ok(messages) => {
                 let named = if messages.is_empty() { None } else { self.with_session(SessionHandle::elements_naming_files).ok() };
                 check::diagnostics(messages, &named.unwrap_or_default())
@@ -872,7 +857,7 @@ impl KitSessionDocument for HtmlDocument {
                     self.with_session(|session| session.click(x as f32, y as f32))?
                 };
                 if changed {
-                    self.cache.replace(None);
+                    self.draw_again();
                 }
                 Ok(json!({"changed":changed}))
             }
@@ -1014,6 +999,10 @@ mod web {
     #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
     pub fn add_font(bytes: Vec<u8>) -> usize {
         crate::add_font(&bytes)
+    }
+    #[wasm_bindgen(js_name = wantsFonts, wasm_bindgen = kition_kit::wasm_bindgen)]
+    pub fn wants_fonts() -> bool {
+        crate::wants_fonts()
     }
     #[wasm_bindgen(js_class="HtmlDocument",wasm_bindgen=kition_kit::wasm_bindgen)]
     impl WebDocument {

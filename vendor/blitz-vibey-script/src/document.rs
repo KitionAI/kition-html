@@ -136,6 +136,15 @@ impl ScriptDocument {
         self.runtime.ctx.state.borrow().clock.now()
     }
 
+    /// How long the page has run on its clock: what its scripts read as `performance.now()`.
+    pub fn page_time(&self) -> std::time::Duration {
+        let state = self.runtime.ctx.state.borrow();
+        state
+            .clock
+            .now()
+            .saturating_duration_since(state.clock.origin())
+    }
+
     /// Advance a virtual clock to `deadline` (never backwards). Does nothing
     /// unless [`with_virtual_time`](Self::with_virtual_time) was used.
     pub fn advance_clock_to(&mut self, deadline: Instant) {

@@ -2,11 +2,18 @@
 
 Inline and supplied external classic scripts, ES modules, DOM/CSSOM mutations,
 Promise jobs, load events, click listeners, timers, and requestAnimationFrame run
-in Boa. The editor forwards clicks and advances virtual time in 100 ms steps.
+in Boa. The editor forwards clicks and lets the page's virtual clock follow real time:
+about 30 times a second while something moves, every 100 ms at rest.
 Native PNG capture includes initial scripts and the first 16 ms of timers. The
 SDK exposes non-document-mutating `preview.click` and `preview.advance` commands; DOM
 state persists across frames and zoom changes. Saved bytes remain the HTML source.
 Changing source, resources, or viewport starts a fresh script session.
+
+One clock drives the page. It starts at 0 with the page: `performance.now()` is its time,
+`performance.timeOrigin` the date it started and `Date.now()` the two together. A
+`requestAnimationFrame` callback gets the time of its frame, every 16 ms. CSS animations
+and transitions run on the same clock from the page's first frame, in the preview, after
+`preview.advance` and in the exported MP4, which starts its own clock at 0.
 
 Scripts, module imports, and GET/HEAD fetches can read only supplied `https://kit.invalid`
 resources and data URLs. They cannot read local files or make host network requests.

@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-page-clock
+feature: html.page.interact
+intent: >-
+  The page's clock drives everything that moves on it. CSS animations and transitions run in the
+  preview and in the MP4 and stop at their end, a requestAnimationFrame callback gets the time of its
+  frame, and performance.now(), performance.timeOrigin and Date.now() agree with it.
+layer: gate
+dimension: fidelity
+source:
+  kind: probe
+  from: CSS animations stayed at their first frame and every frame callback got the time 16
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-engine, test: animations }
+  - cargo-test: { package: kition-html-kit, test: long_page, filter: a_movie_plays_css_animations }
+  - exec: { cmd: [node, web/tests/long-page.mjs, chromium] }
+  - exec: { cmd: [node, web/tests/long-page.mjs, webkit] }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-23"

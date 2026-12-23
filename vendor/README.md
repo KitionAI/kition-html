@@ -641,6 +641,14 @@ Local modifications to upstream files are:
   This activates the existing UA `noscript` hiding
   rule. The other scripting values parse but do not match.
 
+- `blitz-vibey-script/src/clock.rs`, `runtime.rs` and `document.rs`: a page's clock has an
+  origin, the moment the page started. A `requestAnimationFrame` callback gets the time of its
+  frame from there (upstream passes the callback's delay, 16 each time), and `performance.now()`
+  and `performance.timeOrigin` read it; `document.rs` `page_time()` gives it to the host.
+- `blitz-dom/src/document.rs`: `element_from_page_point` finds an element at a point of the page
+  beyond the viewport, and `has_running_css_animations` says whether an animation or a transition
+  still changes the page.
+
 The host-independent engine owns the live session and bounded virtual clock.
 Native KitDocument servers hold a message-passing handle to an owned script
 thread; WASM keeps the same session in its existing engine Worker. No unsafe

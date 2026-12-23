@@ -5,12 +5,12 @@ gate_budget_s: 600
 protected: []
 features:
   - id: html.preview.movie
-    title: Render the page from load time with automatic sound
+    title: Render the page from load time, to the end of its content, with automatic sound
     dimension: [conversion]
     priority: P1
     status: has
     paths: [crates/kition-html-kit/src/movie.rs, web/src/App.tsx]
-    cases: [html.preview.movie/timer, html.preview.movie/sound]
+    cases: [html.preview.movie/timer, html.preview.movie/sound, regressions/issue-long-page-shown, regressions/issue-page-clock]
     since: "2026-12-14"
   - id: html.agent.observe
     title: "An agent reads the page and writes what it found"
@@ -115,9 +115,10 @@ features:
     priority: P1
     status: partial
     commands: [preview.click, preview.advance]
-    paths: [crates/kition-html-kit/src/lib.rs]
+    paths: [crates/kition-html-kit/src/lib.rs, crates/kition-html-engine/src/lib.rs, vendor/blitz-vibey-script/src/clock.rs]
     target: "Chrome"
-    gap: "Clicks and time steps run the page's scripts without changing the saved source; no case yet checks the rendered page after a click or a time step."
+    cases: [regressions/issue-page-clock]
+    gap: "Clicks and time steps run the page's scripts without changing the saved source. Hovering and typing on the page do not reach it."
     since: "2026-11-16"
   - id: html.editor.preview-scroll
     title: "Scrolling the preview stops a margin past the page; a view larger than the page and its margin keeps it centred, so a fitted page does not scroll; a scrollbar is over the preview's right or bottom edge only while the page and its margin are longer than the view there"
@@ -128,6 +129,16 @@ features:
     gap: "The margin is 32 screen pixels on every side."
     cases: [regressions/issue-scroll-past-page]
     since: "2026-11-22"
+  - id: html.preview.whole-page
+    title: "The preview shows the page to the end of its content: a page longer or wider than its 640 x 480 viewport opens at its top and scrolls, and only the part looked at is drawn"
+    dimension: [function, performance]
+    priority: P0
+    status: has
+    paths: [crates/kition-html-kit/src/view.rs, crates/kition-html-kit/src/lib.rs, crates/kition-html-engine/src/lib.rs, web/src/App.tsx, web/tests/long-page.mjs]
+    target: "Chrome"
+    gap: "A page is laid out 640 CSS pixels wide, whatever the width of the editor; it is drawn up to 200,000 CSS pixels a side."
+    cases: [regressions/issue-long-page-shown]
+    since: "2026-12-23"
   - id: html.editor.view-state
     title: "The person's view (the page and the preview's camera) is kept by the host per person and device, never in the file: read when the page opens, written a second after the view rests, when the page goes away and with each save"
     dimension: [function]
@@ -201,7 +212,7 @@ features:
     priority: P1
     status: has
     paths: [crates/kition-html-engine/src/lib.rs, crates/kition-html-kit/src/lib.rs, vendor/blitz-dom/src/util.rs, vendor/blitz-dom/src/config.rs]
-    cases: [regressions/issue-1, regressions/issue-2]
+    cases: [regressions/issue-1, regressions/issue-2, regressions/issue-east-asian-text]
     since: "2026-11-16"
   - id: html.render.inline-layout
     title: "Inline elements take their horizontal margins, borders and paddings on the line"

@@ -1633,7 +1633,12 @@ impl BaseDocument {
         if x < 0.0 || y < 0.0 || x > viewport_width || y > viewport_height {
             return None;
         }
+        self.element_from_page_point(x, y)
+    }
 
+    /// [`element_from_point`](Self::element_from_point) of a page drawn beyond its viewport: a
+    /// point past the viewport's edges is answered like any other.
+    pub fn element_from_page_point(&self, x: f32, y: f32) -> Option<NodeId> {
         let Some(hit) = self.hit(x, y) else {
             // The point is within the viewport but over no box: the root element
             // (which covers the viewport in an HTML document) is the hit target
@@ -2128,6 +2133,11 @@ impl BaseDocument {
         self.get_node_mut(node_id)
             .and_then(|node| node.element_data_mut())
             .and_then(|el| el.sub_doc_data_mut())
+    }
+
+    /// Whether a CSS animation or transition was running when the document was last resolved.
+    pub fn has_running_css_animations(&self) -> bool {
+        self.has_active_animations
     }
 
     pub fn is_animating(&self) -> bool {

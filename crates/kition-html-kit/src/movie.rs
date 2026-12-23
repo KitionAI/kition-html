@@ -1,7 +1,7 @@
 //! Replay a page on a private script clock. Never advance the editor's preview.
 use std::io::Cursor;
 
-use kition_html_engine::SessionHandle;
+use kition_html_engine::{PAGE_LIMIT, SessionHandle};
 use kition_media_assembly::{MovieWriter, RawFrames};
 use serde_json::Value;
 
@@ -14,7 +14,26 @@ fn integer(params: &Value, key: &str, default: u64, min: u64, max: u64) -> Resul
     }
 }
 
+/// The largest picture a movie is made of: its pixels and its longest side.
+const MAX_PICTURE: (u32, u32) = (4_194_304, 4096);
+/// The most pixels all the pictures of one movie may have.
+const MAX_MOVIE_PIXELS: u64 = 600_000_000;
+
 impl HtmlDocument {
+    /// The size of a movie of the page, in CSS pixels: the page as it opens to the end of its
+    /// content, at most what a picture of it shows ([`PAGE_LIMIT`]) and a movie holds, or the
+    /// viewport alone once a host set one.
+    fn movie_size(&self, session: &SessionHandle) -> Result<(u32, u32), String> {
+        let viewport = (self.options.width, self.options.height);
+        if !self.whole_page {
+            return Ok(viewport);
+        }
+        let (width, height) = session.page_size()?;
+        let width = width.min(PAGE_LIMIT.0.max(viewport.0));
+        let tallest = PAGE_LIMIT.1.min(MAX_PICTURE.0 / width.next_multiple_of(2)).min(MAX_PICTURE.1) / 2 * 2;
+        Ok((width, height.min(tallest.max(viewport.1))))
+    }
+
     /// Export an animation starting at page load. Duration is in milliseconds.
     pub fn render_mp4(&self, options: &Value) -> Result<Vec<u8>, String> {
         if !options.is_object() && !options.is_null() {
@@ -26,13 +45,20 @@ impl HtmlDocument {
         let duration = integer(options, "duration", 3000, 1, 60_000)?;
         let fps = integer(options, "fps", 24, 1, 60)?;
         let count = (duration * fps).div_ceil(1000);
-        let (w, h) = (self.options.width, self.options.height);
+        let session = SessionHandle::new(self.source().to_owned(), self.resources.clone(), self.options.clone())?;
+        let (w, h) = self.movie_size(&session)?;
         let size = [w.next_multiple_of(2), h.next_multiple_of(2)];
         let pixels = u64::from(size[0]) * u64::from(size[1]);
-        if pixels > 4_194_304 || size[0] > 4096 || size[1] > 4096 || pixels * count > 600_000_000 {
-            return Err("reduce the viewport, duration or frame rate for MP4".into());
+        if pixels > u64::from(MAX_PICTURE.0) || size[0] > MAX_PICTURE.1 || size[1] > MAX_PICTURE.1 {
+            return Err(format!("reduce the viewport for MP4: a picture of {} x {} pixels is too large for a movie", size[0], size[1]));
         }
-        let session = SessionHandle::new(self.source().to_owned(), self.resources.clone(), self.options.clone())?;
+        if pixels * count > MAX_MOVIE_PIXELS {
+            let most = MAX_MOVIE_PIXELS / pixels;
+            return Err(format!(
+                "reduce the duration or frame rate for MP4: at {} x {} pixels a movie has at most {most} pictures, not {count}",
+                size[0], size[1]
+            ));
+        }
         let spec = RawFrames { size, fps: fps as u32, count: count as u32, rgba: true, quality: 18 };
         let mut output = Cursor::new(Vec::new());
         let mut track = kition_media_assembly::Soundtrack::new(spec.count, spec.fps, options).map_err(|e| e.to_string())?;
@@ -56,7 +82,8 @@ impl HtmlDocument {
                 session.advance(now - previous)?;
             }
             previous = now;
-            let frame = session.frame(1.)?;
+            let frame =
+                if (w, h) == (self.options.width, self.options.height) { session.frame(1.)? } else { session.area_frame([0, 0, w, h], 1.)? };
             if (frame.width, frame.height) != (w, h) || frame.rgba.len() != w as usize * h as usize * 4 {
                 return Err("unexpected movie frame size".into());
             }

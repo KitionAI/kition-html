@@ -65,6 +65,9 @@ impl SessionHandle {
     pub fn frame(&self, scale: f64) -> Result<Rendered, String> {
         self.call(move |session| session.frame(scale))
     }
+    pub fn area_frame(&self, area: [u32; 4], scale: f64) -> Result<Rendered, String> {
+        self.call(move |session| session.area_frame(area, scale))
+    }
     pub fn element_frame(&self, selector: &str, scale: f64) -> Result<Rendered, String> {
         let selector = selector.to_owned();
         self.call(move |session| session.element_frame(&selector, scale))

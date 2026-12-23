@@ -15,6 +15,9 @@ use web_time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 #[derive(Clone)]
 pub(crate) struct ScriptClock {
     inner: Rc<RefCell<ClockMode>>,
+    /// The page's time origin: what `performance.now()` and a `requestAnimationFrame` callback's
+    /// timestamp count from. A virtual clock starts at it.
+    origin: Instant,
 }
 
 enum ClockMode {
@@ -26,6 +29,7 @@ impl Default for ScriptClock {
     fn default() -> Self {
         Self {
             inner: Rc::new(RefCell::new(ClockMode::Real)),
+            origin: Instant::now(),
         }
     }
 }
@@ -39,14 +43,23 @@ impl ScriptClock {
         }
     }
 
-    /// Switch to virtual mode. Time stops at the current instant and only
-    /// advances via [`advance_to`](Self::advance_to).
+    /// The page's time origin.
+    pub fn origin(&self) -> Instant {
+        self.origin
+    }
+
+    /// `at` as a DOMHighResTimeStamp: milliseconds since the time origin. Taken from whole
+    /// nanoseconds, so that a whole number of milliseconds reads as one.
+    pub fn timestamp(&self, at: Instant) -> f64 {
+        at.saturating_duration_since(self.origin).as_nanos() as f64 / 1_000_000.0
+    }
+
+    /// Switch to virtual mode. Time stops at the time origin, so that a page reads the same times
+    /// however long it took to parse, and only advances via [`advance_to`](Self::advance_to).
     pub fn make_virtual(&self) {
         let mut mode = self.inner.borrow_mut();
         if matches!(*mode, ClockMode::Real) {
-            *mode = ClockMode::Virtual {
-                now: Instant::now(),
-            };
+            *mode = ClockMode::Virtual { now: self.origin };
         }
     }
 
@@ -71,7 +84,7 @@ pub(crate) struct BoaClockAdapter {
 
 impl BoaClockAdapter {
     pub fn new(clock: ScriptClock) -> Self {
-        let base = clock.now();
+        let base = clock.origin();
         let base_system_millis = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or(Duration::ZERO)

@@ -26,6 +26,10 @@ Third-party material
 - Mozilla Bullet 1.1 (vendor/blitz-dom/assets/moz-bullet-font.ttf, also as WOFF2 in default.css):
   Mozilla (designer Mats Palmgren), SIL Open Font License 1.1 (below).
 - Inter, JetBrains Mono and Lora (conformance/assets/*-Variable.ttf): SIL Open Font License 1.1 (below).
+- Fonts compiled into the kition-html executable and shipped in the editor package's fonts/, not in
+  this repository: Nanum Gothic (Copyright (c) 2010, NHN Corporation), SIL Open Font License 1.1
+  (below); Droid Sans Fallback (Copyright (c) 2005-2008 The Android Open Source Project), Apache
+  License 2.0 (LICENSE).
 - MPL-2.0 crates used unmodified (source on crates.io): selectors, stylo_atoms, stylo_derive, stylo_dom,
   stylo_static_prefs, stylo_traits, to_shmem, to_shmem_derive, app_units, cssparser, cssparser-macros,
   dtoa-short, uluru.
@@ -173,12 +177,16 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-SIL Open Font License 1.1 (Mozilla Bullet, Inter, JetBrains Mono, Lora)
+SIL Open Font License 1.1 (Mozilla Bullet, Inter, JetBrains Mono, Lora, Nanum Gothic)
 
 Mozilla Bullet 1.1, by Mozilla (designer Mats Palmgren); the font states no copyright line and no Reserved Font Name.
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 Copyright 2011 The Lora Project Authors (https://github.com/cyrealtype/Lora-Cyrillic), with Reserved Font Name "Lora".
+Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com),
+with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver
+NanumGothic, NanumMyeongjo, Naver NanumMyeongjo, NanumBrush, Naver
+NanumBrush, NanumPen, Naver NanumPen.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

@@ -17,6 +17,18 @@ struct Cli {
 
 mod preview;
 
+include!(concat!(env!("OUT_DIR"), "/shipped_fonts.rs"));
+
+/// Gives every page the Chinese, Japanese and Korean faces the kit ships (`build.rs`), the ones the
+/// editor gives it, so a picture drawn here has the text the person sees.
+fn add_shipped_fonts() {
+    for (file, bytes) in SHIPPED {
+        if kition_html_engine::add_font(bytes) == 0 {
+            eprintln!("kition-html: {file} is no font the renderer reads");
+        }
+    }
+}
+
 #[derive(Args)]
 struct RenderInput {
     /// HTML file, or - to read UTF-8 HTML from standard input.
@@ -173,6 +185,7 @@ fn headless() -> ExitCode {
 }
 
 fn main() -> ExitCode {
+    add_shipped_fonts();
     if std::env::args().nth(1).as_deref() == Some("--kition-kit") {
         return headless();
     }

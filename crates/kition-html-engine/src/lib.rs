@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicU64, AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
 };
 
 mod autoplay;
@@ -162,6 +162,26 @@ pub fn add_font(bytes: &[u8]) -> usize {
 /// Changes whenever [`add_font`] adds a font.
 pub fn fonts_generation() -> u64 {
     FONTS_GENERATION.load(Ordering::SeqCst)
+}
+
+/// Whether text drawn since [`wants_fonts`] was last asked needed a glyph no face had.
+static MISSING_GLYPHS: AtomicBool = AtomicBool::new(false);
+
+/// Whether a page drew text with a glyph no face has (an empty box) since this was last asked: a
+/// host that keeps faces back until they are needed ([`add_font`]) then hands them over.
+pub fn wants_fonts() -> bool {
+    MISSING_GLYPHS.swap(false, Ordering::SeqCst)
+}
+
+/// Remembers for [`wants_fonts`] that `scene` draws a missing glyph (glyph 0 of its face).
+fn note_missing_glyphs(scene: &anyrender::Scene) {
+    let missing = |command: &anyrender::recording::RenderCommand| match command {
+        anyrender::recording::RenderCommand::GlyphRun(run) => run.glyphs.iter().any(|glyph| glyph.id == 0),
+        _ => false,
+    };
+    if scene.commands.iter().any(missing) {
+        MISSING_GLYPHS.store(true, Ordering::SeqCst);
+    }
 }
 
 /// The fonts a page draws with: its resources' font files (the bundled Inter among them), then
@@ -316,6 +336,8 @@ pub struct Session {
     options: RenderOptions,
     diagnostics: Vec<String>,
     timers_paused: bool,
+    /// The page's time when it was first drawn, the start of its CSS animations; none before.
+    drawn_at: Option<std::time::Duration>,
 }
 
 impl Session {
@@ -349,29 +371,43 @@ impl Session {
         let document = document
             .without_timer_thread()
             .with_canvas_scene_preparer(|scene, width, height| {
+                note_missing_glyphs(scene);
                 opacity::prepare(scene);
                 paths::prepare(scene);
                 gradients::prepare_gradients(scene, width, height);
             })
             .with_virtual_time()
             .with_fetcher(ScriptResources(provider.clone()));
-        let mut session = Self { document, provider, options: options.clone(), diagnostics: Vec::new(), timers_paused: false };
+        let mut session = Self { document, provider, options: options.clone(), diagnostics: Vec::new(), timers_paused: false, drawn_at: None };
         session.settle()?;
         session.document.execute_scripts();
         session.advance(16)?;
+        session.drawn_at = Some(session.document.page_time());
         Ok(session)
     }
 
+    /// The time of the page's CSS animations and transitions, in seconds since its first frame, on
+    /// the clock its scripts read: a picture of the page as it opened shows their start.
+    fn animation_time(&self) -> f64 {
+        self.drawn_at.map_or(0.0, |start| self.document.page_time().saturating_sub(start).as_secs_f64())
+    }
+
+    /// Whether a CSS animation or transition runs, so that the page changes with time alone.
+    fn animating(&self) -> bool {
+        self.document.inner().has_running_css_animations()
+    }
+
     fn settle(&mut self) -> Result<(), String> {
+        let now = self.animation_time();
         let provider = &self.provider;
         let document = &mut self.document;
         let mut settled = false;
         for _ in 0..32 {
             let before = provider.requests.load(Ordering::SeqCst);
-            document.inner_mut().resolve(0.0);
+            document.inner_mut().resolve(now);
             if before == provider.requests.load(Ordering::SeqCst) {
                 // Consume responses from style-driven requests before painting.
-                document.inner_mut().resolve(0.0);
+                document.inner_mut().resolve(now);
                 if before == provider.requests.load(Ordering::SeqCst) {
                     settled = true;
                     break;
@@ -384,15 +420,28 @@ impl Session {
         Ok(())
     }
 
-    /// Drive timers in deadline order without wall-clock sleeps. Each call is bounded.
+    /// Runs the page's clock for `millis`: its timers in deadline order, without wall-clock
+    /// sleeps, then its CSS animations. Answers whether the page may look different. Each call is
+    /// bounded.
     pub fn advance(&mut self, millis: u64) -> Result<bool, String> {
         if millis > 1000 {
             return Err("time step must not exceed 1000 ms".into());
         }
+        let animating = self.animating();
+        let ran = self.run_timers(millis)?;
+        if ran || animating {
+            // Transitions the scripts began start now, and those that ended show their end.
+            self.settle()?;
+        }
+        Ok(ran || animating || self.animating())
+    }
+
+    fn run_timers(&mut self, millis: u64) -> Result<bool, String> {
+        let target = self.document.clock_now() + std::time::Duration::from_millis(millis);
         if self.timers_paused {
+            self.document.advance_clock_to(target);
             return Ok(false);
         }
-        let target = self.document.clock_now() + std::time::Duration::from_millis(millis);
         let mut changed = false;
         for _ in 0..128 {
             let Some(deadline) = self.document.next_timer_deadline().filter(|time| *time <= target) else {
@@ -414,7 +463,7 @@ impl Session {
         self.settle()?;
         let event = {
             let doc = self.document.inner();
-            doc.element_from_point(x, y).and_then(|id| doc.get_node(id)).map(|node| {
+            doc.element_from_page_point(x, y).and_then(|id| doc.get_node(id)).map(|node| {
                 let mut event = node.synthetic_click_event_data(Default::default());
                 event.coords.client_x = x;
                 event.coords.client_y = y;
@@ -442,7 +491,7 @@ impl Session {
         }
         self.settle()?;
         let doc = self.document.inner();
-        let Some(id) = doc.element_from_point(x, y) else { return Ok(None) };
+        let Some(id) = doc.element_from_page_point(x, y) else { return Ok(None) };
         let Some(node) = doc.get_node(id) else { return Ok(None) };
         let Some(element) = node.element_data() else { return Ok(None) };
         let tag = element.name.local.to_string();
@@ -456,6 +505,17 @@ impl Session {
 
     pub fn frame(&mut self, scale: f64) -> Result<Rendered, String> {
         self.paint(scale, elements::Part::Viewport)
+    }
+
+    /// `width` by `height` CSS pixels of the page from (`x`, `y`), wherever on the page they are:
+    /// what an editor shows of a page longer than its viewport.
+    pub fn area_frame(&mut self, [x, y, width, height]: [u32; 4], scale: f64) -> Result<Rendered, String> {
+        let (across, down) = (f64::from(width) * scale, f64::from(height) * scale);
+        if width == 0 || height == 0 || across > 16384.0 || down > 16384.0 || across * down > 16_777_216.0 {
+            return Err("render target must contain 1 to 16,777,216 pixels".into());
+        }
+        let area = elements::Region { x: f64::from(x), y: f64::from(y), width: f64::from(width), height: f64::from(height) };
+        self.paint(scale, elements::Part::Area(area))
     }
 
     /// The part of the page `part` names, laid out in the page's viewport.
@@ -505,6 +565,7 @@ impl Session {
                 Some(self.page_region()).filter(|page| page.width > f64::from(options.width) || page.height > f64::from(options.height))
             }
             elements::Part::Element(selector) => Some(self.region(selector, scale)?),
+            elements::Part::Area(area) => Some(area),
         };
         let document = &mut self.document;
         // What is painted reaches the region's far corner; only the region becomes pixels.
@@ -522,6 +583,7 @@ impl Session {
         );
         let paint_diagnostics =
             blitz_paint::paint_scene_with_diagnostics(&mut recording, &mut document.inner_mut(), options.scale, reach_x, reach_y, 0, 0);
+        note_missing_glyphs(&recording);
         let mut diagnostics = provider.diagnostics.lock().map_err(|_| "resource diagnostics unavailable")?.clone();
         diagnostics.extend(paint_diagnostics);
         if document.inner().layout_dependencies_unstable() {

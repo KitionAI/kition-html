@@ -12,6 +12,14 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 - `file.render` takes `target: { path }`, a CSS selector, and draws that element with a margin,
   wherever on the page it is. `html.resource-unavailable` names the element that asks for the missing
   file in the same form (`target.path`).
+- The preview and the exported MP4 show a page to the end of its content, not only its first
+  640 x 480 pixels. A long page opens at its top and scrolls; the preview draws up to 200,000 CSS
+  pixels of a page, an MP4 up to 1920 x 2880.
+- Chinese, Japanese and Korean text draws instead of boxes: the editor loads a face for each once a
+  page needs it, and the headless kit has both built in.
+- CSS animations and transitions run in the preview and in the MP4.
+- `requestAnimationFrame` gives its callback the time of the frame, and `performance.now()` and
+  `performance.timeOrigin` exist, so an animation that counts time moves.
 
 ## 0.2.6
 

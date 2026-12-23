@@ -8,7 +8,9 @@ sit at points of the rendered page, with pins over the preview; the host keeps e
 view of the page (its camera), never in the file ([architecture](../architecture.md)). HTML source is UTF-8, limited to
 8 MiB (a larger page is refused as `too-large`), and may be empty; nonempty source must begin with markup. Binary
 control characters are rejected.
-JavaScript executes inside the engine Worker. Nothing is fetched from the network. Files the page
+The preview shows the page to the end of its content; a page taller than its 480 pixel viewport
+opens at its top and scrolls. JavaScript executes inside the engine Worker. Nothing the page asks for
+is fetched from the network. Files the page
 links in its own folder or below it (`<img src="photo.jpg">`, a stylesheet, a script, a font, a CSS
 `url()`) are read from the workspace through the host and shown (`web/src/pageFiles.ts`); a
 reference above the page's folder (`../`), from a root (`/x.png`) or to another address is never

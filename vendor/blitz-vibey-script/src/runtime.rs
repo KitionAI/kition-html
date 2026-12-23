@@ -1356,6 +1356,22 @@ impl ScriptRuntime {
             .build();
         register_global(&mut context, "navigator", navigator.into());
 
+        // `performance`: the page's own clock. The origin is the page's start, before any script.
+        let elapsed = {
+            let state = ctx.state.borrow();
+            state.clock.timestamp(state.clock.now())
+        };
+        let time_origin = (context.clock().system_time_millis() as f64 - elapsed).round();
+        let performance = ObjectInitializer::new(&mut context)
+            .function(
+                NativeFunction::from_fn_ptr(performance_now),
+                js_string!("now"),
+                0,
+            )
+            .property(js_string!("timeOrigin"), time_origin, Attribute::ENUMERABLE)
+            .build();
+        register_global(&mut context, "performance", performance.into());
+
         // Timers and window event listeners
         register_global_fn(&mut context, "setTimeout", 2, set_timeout);
         register_global_fn(&mut context, "clearTimeout", 1, clear_timer);
@@ -2005,18 +2021,23 @@ fn request_animation_frame(
     else {
         return Ok(JsValue::from(0));
     };
-    // Approximate the next frame as ~16ms away
-    let timestamp = JsValue::from(16.0);
+    // Approximate the next frame as ~16ms away. The callback is given that frame's time, on the
+    // clock `performance.now()` reads.
+    let frame = Duration::from_millis(16);
     let mut state = ctx.state.borrow_mut();
     let now = state.clock.now();
-    let id = state.timers.add(
-        now,
-        Duration::from_millis(16),
-        None,
-        callback,
-        vec![timestamp],
-    );
+    let timestamp = JsValue::from(state.clock.timestamp(now + frame));
+    let id = state
+        .timers
+        .add(now, frame, None, callback, vec![timestamp]);
     Ok(JsValue::from(id as f64))
+}
+
+/// `performance.now()`: milliseconds since the time origin, on the clock timers and `Date` use.
+fn performance_now(_: &JsValue, _: &[JsValue], context: &mut Context) -> JsResult<JsValue> {
+    let ctx = dom_ctx(context)?;
+    let state = ctx.state.borrow();
+    Ok(JsValue::from(state.clock.timestamp(state.clock.now())))
 }
 
 // === Viewport dimensions ===

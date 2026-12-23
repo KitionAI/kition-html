@@ -25,6 +25,8 @@ pub(crate) enum Part<'a> {
     Page,
     /// The first element a CSS selector names, with what is around it.
     Element(&'a str),
+    /// A part of the page, wherever on it.
+    Area(Region),
 }
 
 /// A part of the page, in whole CSS pixels from its top-left corner.

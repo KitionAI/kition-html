@@ -23,6 +23,18 @@ on native and WASM. Browser APIs, glyph rasterization and curve coverage are inc
 expected values the engine tests read are described in
 [conformance/README.md](../conformance/README.md).
 
+A page is laid out in its viewport, 640 x 480 CSS pixels (`100vh` is 480), and drawn as large as its
+content: the kit's `width` and `height` are the page's to its end, at least the viewport
+(`crates/kition-html-kit/src/view.rs`), up to 200,000 CSS pixels a side. A page no larger than its
+viewport is drawn once at the zoom asked for and kept until it changes. Of a larger one only the part
+looked at is drawn (the engine's `area_frame`), so its length does not set what a view costs. A host
+that sets a viewport itself (`setViewport`) is shown that viewport. The MP4 (`src/movie.rs`) shows the
+page to its end, at most 1920 x 2880 CSS pixels.
+
+Only Inter is always there. When a page draws a character no face has, the engine says so
+(`wantsFonts`) and the editor hands it the faces of `web/src/fonts.ts`: Droid Sans Fallback (Chinese
+and Japanese), then Nanum Gothic (Korean). The headless executable has the same two built in.
+
 ## The document
 
 The engine contract is 2: the page is a KDM state, schema `kit.html` v1 in

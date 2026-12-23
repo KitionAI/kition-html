@@ -17,6 +17,7 @@ import { CommentKeyboard, CommentPlacePrompt, createPlaceRequests } from './Comm
 import { SourceComments, sourceRange, type FieldRange } from './SourceComments'
 import { useHtmlViewState } from './viewState'
 import { loadPageFiles } from './pageFiles'
+import { lazyFonts } from './fonts'
 
 type HtmlState = { source: string }
 const describe = (info: KitEngineInfo): HtmlState => ({ source: String(info.inspected.source ?? '') })
@@ -82,7 +83,7 @@ type Writes = { current: Map<string, boolean> }
 const writesOf = (writes: Writes) => (command: string) => writes.current.get(command)
 
 export function App({ host }: { host: HostConnection }) {
-  const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument', commentCommands: COMMENT_COMMANDS, sharedComments: manifest.collaboration.comments.shared, collaboration: manifest.collaboration }), [])
+  const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument', lazyFonts: lazyFonts(), commentCommands: COMMENT_COMMANDS, sharedComments: manifest.collaboration.comments.shared, collaboration: manifest.collaboration }), [])
   const writes = useRef(new Map<string, boolean>())
   // The person's view (page and camera) as the host keeps it after each save (viewState.ts).
   const keptView = useRef<(() => KitViewState | undefined) | null>(null)
@@ -138,6 +139,14 @@ export function App({ host }: { host: HostConnection }) {
 
 type Session = ReturnType<typeof useKitSession<HtmlState>>
 
+/** How long the preview waits before it runs the page's clock on: while the page moves, and while it rests. */
+const MOVING_MS = 30
+const RESTING_MS = 100
+/** The least time between two checks of a page that moves on its own. */
+const CHECK_EVERY_MS = 500
+/** How much of a long page the preview opens on, in CSS pixels: the viewport it is laid out in. */
+const OPENING_HEIGHT = 480
+
 function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session: Session; typeSource: Session['run']; pendingSource: { current: Promise<unknown> }; keptView: { current: (() => KitViewState | undefined) | null } }) {
   const editor = useKitEditor()
   const ui = useUi()
@@ -154,11 +163,14 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
   // memory is first populated by the fitted view in the resize observer.
   const viewMemory = useRef<RasterView | null>(null)
   const [laidOut, setLaidOut] = useState(false)
+  // A long page opens at its top, as wide as the preview: fitted whole, its text could not be read.
+  const initialArea = useMemo(() => (pageHeight > OPENING_HEIGHT ? { x0: 0, y0: 0, x1: pageWidth, y1: OPENING_HEIGHT } : null), [pageWidth, pageHeight])
   const pageSize = useMemo(() => ({ width: pageWidth, height: pageHeight }), [pageWidth, pageHeight])
   const kept = useHtmlViewState(editor.host, session.doc, canvas, pageSize, laidOut)
   keptView.current = kept.current
   const [source, setSource] = useState('')
   const [pending, setPending] = useState(0)
+  const [, resized] = useState(0)
   const inFlight = useRef(0)
   const [diagnostics, setDiagnostics] = useState<string[]>([])
   const sourceField = useRef<HTMLTextAreaElement>(null)
@@ -363,23 +375,42 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
 
   useEffect(() => {
     if (!session.doc) return
+    const doc = session.doc
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
+    let last = performance.now()
+    let checked = 0
+    let unchecked = false
     const tick = async () => {
+      let changed = false
       try {
-        const result = await session.run('preview.advance', { duration: 100 }, null, { refresh: 'none' })
-        if (!stopped && result && JSON.parse(result).changed) {
+        // The page's clock keeps up with the person's, however long the last picture took.
+        const now = performance.now()
+        const duration = Math.min(1000, Math.max(1, Math.round(now - last)))
+        last = now
+        const { height, width } = doc
+        const result = await session.run('preview.advance', { duration }, null, { refresh: 'none' })
+        changed = !!result && JSON.parse(result).changed === true
+        if (!stopped && changed) {
+          // A script that made the page longer: the scrolling and the scrollbars follow.
+          if (doc.width !== width || doc.height !== height) resized((count) => count + 1)
           await canvas.current?.retryRender()
-          const items = await session.doc!.check()
+          unchecked = true
+        }
+        // An animation changes the picture many times a second, its messages hardly ever.
+        if (!stopped && unchecked && (!changed || performance.now() - checked >= CHECK_EVERY_MS)) {
+          unchecked = false
+          const items = await doc.check()
+          checked = performance.now()
           if (!stopped) setDiagnostics(items.map(shown))
         }
       } catch (error) {
         if (!stopped) setDiagnostics([String(error)])
         return
       }
-      if (!stopped) timer = setTimeout(() => void tick(), 100)
+      if (!stopped) timer = setTimeout(() => void tick(), changed ? MOVING_MS : RESTING_MS)
     }
-    timer = setTimeout(() => void tick(), 100)
+    timer = setTimeout(() => void tick(), RESTING_MS)
     return () => { stopped = true; clearTimeout(timer) }
   }, [session.doc, session.run])
 
@@ -500,7 +531,7 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
             if (point.x >= 0 && point.y >= 0 && point.x <= pageWidth && point.y <= pageHeight) choosePlace(point)
             setMenu({ at: { x: event.clientX, y: event.clientY }, where: 'preview' })
           }}>
-          <KitDocumentCanvas tool={previewTool} canvas={canvas} viewMemory={viewMemory} testId="html-preview" panBounds={panBounds} onView={(view) => {
+          <KitDocumentCanvas tool={previewTool} canvas={canvas} viewMemory={viewMemory} testId="html-preview" initialArea={initialArea} panBounds={panBounds} onView={(view) => {
             setZoom(view.zoom)
             views.set(view)
             if (viewMemory.current && view.width > 0 && view.height > 0) setLaidOut(true)
