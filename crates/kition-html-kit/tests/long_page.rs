@@ -105,7 +105,8 @@ fn a_movie_shows_the_page_to_its_end() {
     let end = pixel(&picture.rgba, 640, 300, 692);
     assert!(end[1] > 240 && end[0] < 16 && end[2] < 16, "{end:?}");
     // As much of a longer one as a picture of it shows.
-    let picture = movie(&tall(9000, ""), json!({ "fps": 2, "duration": 500 })).at(0.0).unwrap();
+    let mut video = movie(&tall(9000, ""), json!({ "fps": 2, "duration": 500 }));
+    let picture = video.at(0.0).unwrap();
     assert_eq!((picture.width, picture.height), (640, 2880));
     // More pictures than a movie may hold says what to lower.
     let refused = tall(9000, "").export("mp4", &json!({ "fps": 30, "duration": 60_000 })).unwrap_err();

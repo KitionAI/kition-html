@@ -2084,7 +2084,7 @@ fn window_scroll_to(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsR
     let parsed = crate::dom::element::parse_scroll_to_args(args, context)?;
     let ctx = dom_ctx(context)?;
     let mut doc = ctx.doc.borrow_mut();
-    doc.resolve(0.0);
+    doc.resolve_now();
     let Some(root_id) = doc.try_root_element().map(|root| root.id) else {
         return Ok(JsValue::undefined());
     };
@@ -2102,7 +2102,7 @@ fn window_scroll_by(_: &JsValue, args: &[JsValue], context: &mut Context) -> JsR
     let parsed = crate::dom::element::parse_scroll_to_args(args, context)?;
     let ctx = dom_ctx(context)?;
     let mut doc = ctx.doc.borrow_mut();
-    doc.resolve(0.0);
+    doc.resolve_now();
     let Some(root_id) = doc.try_root_element().map(|root| root.id) else {
         return Ok(JsValue::undefined());
     };

@@ -404,10 +404,11 @@ impl Session {
         let mut settled = false;
         for _ in 0..32 {
             let before = provider.requests.load(Ordering::SeqCst);
-            document.inner_mut().resolve(now);
+            document.inner_mut().set_animation_time(now);
+            document.inner_mut().resolve_now();
             if before == provider.requests.load(Ordering::SeqCst) {
                 // Consume responses from style-driven requests before painting.
-                document.inner_mut().resolve(now);
+                document.inner_mut().resolve_now();
                 if before == provider.requests.load(Ordering::SeqCst) {
                     settled = true;
                     break;
@@ -449,6 +450,9 @@ impl Session {
                 return Ok(changed);
             };
             self.document.advance_clock_to(deadline);
+            // A script that reads a size sees the animations as they are at its time.
+            let now = self.animation_time();
+            self.document.inner_mut().set_animation_time(now);
             changed |= self.document.poll(None);
         }
         self.timers_paused = true;

@@ -39,6 +39,27 @@ fn a_css_animation_runs_and_ends() -> Result<(), String> {
 }
 
 #[test]
+fn a_script_leaves_a_css_animation_at_its_time() -> Result<(), String> {
+    // Setting a style and reading a size both lay the page out in the middle of a script. Before,
+    // that put the animation back to its start, and one that had ended stayed there.
+    for script in [
+        "const other=document.getElementById('other');const step=time=>{other.style.width=time/10+'px';requestAnimationFrame(step)};requestAnimationFrame(step)",
+        "const step=()=>{box.getBoundingClientRect();box.offsetWidth;requestAnimationFrame(step)};requestAnimationFrame(step)",
+    ] {
+        let style = "@keyframes grow{from{width:0}to{width:100px}}#box{animation:grow .4s linear forwards}#other{height:10px;width:0}";
+        let html = format!(
+            "<!doctype html><style>body{{margin:0}}#box{{height:10px;background:#5645d4}}{style}</style><main><div id=box></div><div id=other></div></main><script>const box=document.getElementById('box');{script}</script>"
+        );
+        let mut session = Session::new(&html, Resources::new(), &RenderOptions { width: 320, height: 200, ..Default::default() })?;
+        for step in 0..=20 {
+            near(&mut session, f64::from(step * 50).min(400.0) / 4.0).map_err(|error| format!("at {} ms, {script}: {error}", step * 50))?;
+            session.advance(50)?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn a_transition_starts_when_a_script_asks_and_runs() -> Result<(), String> {
     let mut session = page("#box{width:0;transition:width 1s linear}", "setTimeout(()=>box.style.width='100px',116)")?;
     near(&mut session, 0.0)?;

@@ -24,7 +24,7 @@ Modified upstream files:
 | `blitz-dom/Cargo.toml` | Standalone manifest with explicit pinned dependencies |
 | `blitz-dom/src/stylo_to_parley.rs` | Resolve automatic optical size before shaping; preserve explicit axis overrides |
 | `blitz-dom/src/font_metrics.rs` | Use the same optical-size settings for font metrics |
-| `blitz-dom/src/document.rs` | Cache generated counter text per element and pseudo-element; deliver loaded border images; track style/layout dependency convergence |
+| `blitz-dom/src/document.rs` | Cache generated counter text per element and pseudo-element; deliver loaded border images; track style/layout dependency convergence; keep the animations' time (`set_animation_time`) for a layout a script starts (`resolve_now`) |
 | `blitz-dom/src/util.rs` | Add the border image resource kind; an SVG image's linked pictures are drawn only from `data:` URLs, never read by path, and kept for `take_unread_svg_images` |
 | `blitz-dom/src/node/text.rs` | Carry optional geometric-marker metadata through layout brushes |
 | `blitz-dom/src/node/element.rs` | Store, clone, and debug border image resources; retain transient subgrid layout styles |
@@ -648,6 +648,9 @@ Local modifications to upstream files are:
 - `blitz-dom/src/document.rs`: `element_from_page_point` finds an element at a point of the page
   beyond the viewport, and `has_running_css_animations` says whether an animation or a transition
   still changes the page.
+- `blitz-dom/src/document.rs`: `set_animation_time` keeps the animations' time and `resolve_now` lays
+  the page out at it; every read and scroll in `blitz-vibey-script/src/dom/` and `runtime.rs` calls
+  it. Upstream resolves at time 0 there, which starts an animation again.
 
 The host-independent engine owns the live session and bounded virtual clock.
 Native KitDocument servers hold a message-passing handle to an owned script

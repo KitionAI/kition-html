@@ -329,6 +329,9 @@ pub struct BaseDocument {
     // TODO: collapse animating state into a bitflags
     /// Whether there are active CSS animations/transitions (so we should re-render every frame)
     pub(crate) has_active_animations: bool,
+    /// The time of the animations and transitions, for a style pass a script's read starts
+    /// ([`BaseDocument::resolve_now`]).
+    pub(crate) animation_time: f64,
     /// Whether there is a `<canvas>` element in the DOM (so we should re-render every frame)
     pub(crate) has_canvas: bool,
     /// Whether there are subdocuments that are animating (so we should re-render every frame)
@@ -541,6 +544,7 @@ impl BaseDocument {
             active_node_id: None,
             mousedown_node_id: None,
             has_active_animations: false,
+            animation_time: 0.0,
             subdoc_is_animating: false,
             has_canvas: false,
             sub_document_nodes: HashSet::new(),
@@ -2133,6 +2137,17 @@ impl BaseDocument {
         self.get_node_mut(node_id)
             .and_then(|node| node.element_data_mut())
             .and_then(|el| el.sub_doc_data_mut())
+    }
+
+    /// Sets the time [`BaseDocument::resolve_now`] resolves animations and transitions at.
+    pub fn set_animation_time(&mut self, seconds: f64) {
+        self.animation_time = seconds;
+    }
+
+    /// Resolves styles and layout as they are at the time set ([`BaseDocument::set_animation_time`]):
+    /// a script that reads a size neither starts an animation again nor ends a transition early.
+    pub fn resolve_now(&mut self) {
+        self.resolve(self.animation_time);
     }
 
     /// Whether a CSS animation or transition was running when the document was last resolved.
