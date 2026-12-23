@@ -39,6 +39,28 @@ fn a_css_animation_runs_and_ends() -> Result<(), String> {
 }
 
 #[test]
+fn a_finished_animation_keeps_what_it_fills_through_later_style_changes() -> Result<(), String> {
+    let script = "setTimeout(()=>box.style.height='20px',616);setTimeout(()=>box.className='again',816)";
+    let grow = "@keyframes grow{from{width:0}to{width:100px}}#box{width:40px;animation:grow .4s linear}";
+    // Filled, it holds its last keyframe; not filled, the element has its own width again. Neither
+    // starts a second time.
+    for (fill, end) in [("#box{animation-fill-mode:forwards}", 100.0), ("", 40.0)] {
+        let mut session = page(&format!("{grow}{fill}.again{{opacity:.5}}"), script)?;
+        for (step, at, wanted) in [(200, 200, 50.0), (300, 500, end), (200, 700, end), (200, 900, end), (900, 1800, end)] {
+            session.advance(step)?;
+            near(&mut session, wanted).map_err(|error| format!("at {at} ms, {fill:?}: {error}"))?;
+        }
+    }
+    // An animation the element no longer names lets go of it.
+    let mut session =
+        page(&format!("{grow}#box{{animation-fill-mode:forwards}}#box.none{{animation:none}}"), "setTimeout(()=>box.className='none',616)")?;
+    session.advance(500)?;
+    near(&mut session, 100.0)?;
+    session.advance(500)?;
+    near(&mut session, 40.0)
+}
+
+#[test]
 fn a_script_leaves_a_css_animation_at_its_time() -> Result<(), String> {
     // Setting a style and reading a size both lay the page out in the middle of a script. Before,
     // that put the animation back to its start, and one that had ended stayed there.
@@ -48,7 +70,7 @@ fn a_script_leaves_a_css_animation_at_its_time() -> Result<(), String> {
     ] {
         let style = "@keyframes grow{from{width:0}to{width:100px}}#box{animation:grow .4s linear forwards}#other{height:10px;width:0}";
         let html = format!(
-            "<!doctype html><style>body{{margin:0}}#box{{height:10px;background:#5645d4}}{style}</style><main><div id=box></div><div id=other></div></main><script>const box=document.getElementById('box');{script}</script>"
+            "<!doctype html><style>body{{margin:0}}#box{{height:10px;background:#5645d4}}{style}</style><main id=stage><div id=box></div><div id=other></div></main><script>const box=document.getElementById('box');{script}</script>"
         );
         let mut session = Session::new(&html, Resources::new(), &RenderOptions { width: 320, height: 200, ..Default::default() })?;
         for step in 0..=20 {

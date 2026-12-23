@@ -29,7 +29,7 @@ Modified upstream files:
 | `blitz-dom/src/node/text.rs` | Carry optional geometric-marker metadata through layout brushes |
 | `blitz-dom/src/node/element.rs` | Store, clone, and debug border image resources; retain transient subgrid layout styles |
 | `blitz-dom/src/layout/damage.rs` | Load border image sources through the shared image cache |
-| `blitz-dom/src/stylo.rs` | Invalidate border image resources after style changes; supply container content sizes |
+| `blitz-dom/src/stylo.rs` | Invalidate border image resources after style changes; supply container content sizes; restyle for time only the elements an animation or transition still runs on |
 | `blitz-dom/src/resolve.rs` | Resolve counters in document order and invalidate changed text before layout; iterate style/layout after container dimensions or inherited grid tracks change |
 | `blitz-dom/src/layout/mod.rs` | Register generated-counter resolution, table captions, and content-weighted automatic column allocation; apply size containment before descendant layout |
 | `blitz-dom/src/layout/table.rs` | Preserve caption construction; include captions in layout children; reserve resolved half borders in collapsed-cell layout styles; allow per-layout column track overrides; retain fixed-layout mode and cell width preferences before grid stretching |
@@ -245,6 +245,7 @@ Modified upstream files:
 | `stylo/properties/longhands.toml` | Expose the existing accent-color property in Servo builds |
 | `stylo/properties/shorthands.toml` | Make the container shorthand available to Servo behind the preference |
 | `stylo/properties/shorthands.rs` | Compile the existing shorthand parser and serializer for Servo |
+| `stylo/matching.rs` | Keep a finished animation while the element names it, so that `animation-fill-mode` holds through later style changes |
 | `stylo/values/computed/box.rs` | Remove an emoticon from a comment; no behavior change |
 
 Kition enables the preference before parsing CSS. The new

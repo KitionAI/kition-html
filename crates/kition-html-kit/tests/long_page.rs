@@ -53,7 +53,7 @@ fn a_part_of_the_page_is_the_same_wherever_it_is_drawn_from() {
         let row = |rgba: &[u8], from: usize| rgba[from * 200 * 4..(from + 60) * 200 * 4].to_vec();
         let far = page.render(0.0, 1200.0, scale, 200, 120).unwrap();
         let near = page.render(0.0, 1200.0 + 60.0 / scale, scale, 200, 120).unwrap();
-        assert!(far.chunks_exact(4).any(|pixel| pixel[0] < 128), "text at {scale}");
+        assert!(far.as_chunks::<4>().0.iter().any(|pixel| pixel[0] < 128), "text at {scale}");
         assert!(row(&far, 60) == row(&near, 0), "the same rows at {scale}");
     }
 }

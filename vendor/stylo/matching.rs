@@ -768,9 +768,9 @@ trait PrivateMatchMethods: TElement {
             .transitions
             .retain(|transition| transition.state != AnimationState::Finished);
 
-        animation_set
-            .animations
-            .retain(|animation| animation.state != AnimationState::Finished);
+        // Kition: a finished animation stays while the element names it. With `animation-fill-mode`
+        // `forwards` or `both` it still gives its last keyframe, and any style change after its end
+        // resolves the style again. `is_cancelled_in_new_style` removes one that is no longer named.
 
         // If the ElementAnimationSet is empty, and don't store it in order to
         // save memory and to avoid extra processing later.
