@@ -31,9 +31,11 @@ looked at is drawn (the engine's `area_frame`), so its length does not set what 
 that sets a viewport itself (`setViewport`) is shown that viewport. The MP4 (`src/movie.rs`) shows the
 page to its end, at most 1920 x 2880 CSS pixels.
 
-Only Inter is always there. When a page draws a character no face has, the engine says so
-(`wantsFonts`) and the editor hands it the faces of `web/src/fonts.ts`: Droid Sans Fallback (Chinese
-and Japanese), then Nanum Gothic (Korean). The headless executable has the same two built in.
+Only Inter is always there. When a page's source, or a file it loads, has a character Inter lacks,
+the engine names the font file that has it (`packageFonts`, the platform's rule E9c;
+`crates/kition-html-engine/src/package.rs`) and the editor reads that one from the package: Droid Sans
+Fallback (Chinese and Japanese), else Nanum Gothic (Korean). The headless executable has the same two
+built in.
 
 ## The document
 

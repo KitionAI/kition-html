@@ -3,11 +3,9 @@
 //! transactions, undo is per person and per agent, and KDM states exchange changes.
 use kition_html_engine::{RenderOptions, Resources, SessionHandle, default_resources};
 
-/// Adds a font file for every page (Kition platform E9): see [`kition_html_engine::add_font`].
+/// Adds a font file for every page: see [`kition_html_engine::add_font`].
 pub use kition_html_engine::add_font;
-/// Whether a page drew text no face has since this was last asked, for the faces the editor loads
-/// only then: see [`kition_html_engine::wants_fonts`].
-pub use kition_html_engine::wants_fonts;
+use kition_html_engine::package;
 use kition_kit::kdm::{ActorId, Origin, Schema, asset};
 use kition_kit::session::{Damage, KitModel, KitSession, KitSessionDocument, MemoryBlobs, history_scope};
 use kition_kit::{KitCommand, KitDocument};
@@ -137,6 +135,8 @@ pub struct HtmlDocument {
     script: RefCell<Option<SessionHandle>>,
     /// The added fonts the page was last laid out with ([`kition_html_engine::fonts_generation`]).
     fonts: std::cell::Cell<u64>,
+    /// Whether the source as it is was looked through for the package's fonts it needs.
+    fonts_looked: std::cell::Cell<bool>,
     /// Where the last `edit.find` stood in the source (not part of the page).
     find: common::FindState,
 }
@@ -164,11 +164,12 @@ impl HtmlDocument {
             size: std::cell::Cell::new(None),
             script: RefCell::new(None),
             fonts: std::cell::Cell::new(kition_html_engine::fonts_generation()),
+            fonts_looked: std::cell::Cell::new(false),
             find: common::FindState::default(),
         }
     }
 
-    /// A page laid out before the host added fonts draws again with them.
+    /// A page laid out before a font came draws again with it.
     fn follow_fonts(&self) {
         let generation = kition_html_engine::fonts_generation();
         if self.fonts.get() != generation {
@@ -200,6 +201,9 @@ impl HtmlDocument {
         let total: usize = self.resources.iter().filter(|(known, _)| *known != &key).map(|(_, v)| v.len()).sum();
         if total.saturating_add(bytes.len()) > 64 * 1024 * 1024 {
             return Err("resource bundle exceeds 64 MiB".into());
+        }
+        if let Ok(text) = std::str::from_utf8(&bytes) {
+            package::want_for(text);
         }
         self.resources.insert(key, bytes);
         self.lay_out_again();
@@ -398,6 +402,7 @@ impl HtmlDocument {
         self.revision += 1;
         if self.previewed != self.source() {
             self.previewed = self.source().to_owned();
+            self.fonts_looked.set(false);
             self.lay_out_again();
         }
     }
@@ -489,6 +494,16 @@ impl KitDocument for HtmlDocument {
     }
     fn height(&self) -> u32 {
         self.shown_size().1
+    }
+    /// The files of the package the page's source, and the files it loads, need.
+    fn package_fonts(&self) -> Vec<String> {
+        if !self.fonts_looked.replace(true) {
+            package::want_for(self.source());
+        }
+        package::wanted()
+    }
+    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
+        package::add(file, &bytes)
     }
     /// What is in the page: its title and how long its source is, `empty` for a new one.
     fn summary(&self) -> String {
@@ -1009,15 +1024,10 @@ mod web {
     use crate::__kition_kit_export::WebDocument;
     use kition_kit::wasm_bindgen::prelude::*;
 
-    /// Adds a font file for every page (Kition platform E9; kit-editor calls it for each of its
-    /// `fonts` before a page opens); answers how many faces it added.
+    /// Adds a font file of a host's own for every page; answers how many faces it added.
     #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
     pub fn add_font(bytes: Vec<u8>) -> usize {
         crate::add_font(&bytes)
-    }
-    #[wasm_bindgen(js_name = wantsFonts, wasm_bindgen = kition_kit::wasm_bindgen)]
-    pub fn wants_fonts() -> bool {
-        crate::wants_fonts()
     }
     #[wasm_bindgen(js_class="HtmlDocument",wasm_bindgen=kition_kit::wasm_bindgen)]
     impl WebDocument {

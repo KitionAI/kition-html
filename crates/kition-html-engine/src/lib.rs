@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::{
     Arc, Mutex,
-    atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+    atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 
 mod autoplay;
@@ -25,6 +25,7 @@ mod blur;
 mod elements;
 mod gradients;
 mod opacity;
+pub mod package;
 mod paths;
 mod scene;
 pub use autoplay::Recording;
@@ -130,24 +131,18 @@ impl NetProvider for ResourceProvider {
 
 /// Fonts a host added for every page of the process ([`add_font`]), in the order added.
 static ADDED_FONTS: Mutex<Vec<Arc<Vec<u8>>>> = Mutex::new(Vec::new());
-/// How many times [`ADDED_FONTS`] changed: an open page draws again with the new set.
+/// How many times the fonts changed ([`add_font`], [`package::add`]): an open page draws again with
+/// the new set.
 static FONTS_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// Adds a font file (TrueType, OpenType or a collection; WOFF when built with it) for every page
-/// of the process, as a host hands an engine its faces (Kition platform E9). Answers how many
+/// of the process: the executable's built-in ones, the CLI's. Answers how many
 /// faces it added: 0 for bytes that are no font, or a file added before. The CSS generic families
 /// take the faces their family names say ([`FaceRole`]): a serif face serves `serif`, a monospace
 /// one `monospace`, an emoji face emoji, and a Chinese, Japanese or Korean face the characters the
 /// others lack.
 pub fn add_font(bytes: &[u8]) -> usize {
-    let bytes = blitz_dom::util::decode_font_bytes(bytes).into_owned();
-    let faces = match skrifa::raw::FileRef::new(&bytes) {
-        Ok(file) => file.fonts().filter(Result::is_ok).count(),
-        Err(_) => 0,
-    };
-    if faces == 0 {
-        return 0;
-    }
+    let Some((bytes, faces)) = read_font(bytes) else { return 0 };
     let Ok(mut added) = ADDED_FONTS.lock() else {
         return 0;
     };
@@ -159,39 +154,35 @@ pub fn add_font(bytes: &[u8]) -> usize {
     faces
 }
 
-/// Changes whenever [`add_font`] adds a font.
+/// A font file as it is registered, and how many faces it has; `None` for bytes that are no font.
+fn read_font(bytes: &[u8]) -> Option<(Vec<u8>, usize)> {
+    let bytes = blitz_dom::util::decode_font_bytes(bytes).into_owned();
+    let faces = skrifa::raw::FileRef::new(&bytes).ok()?.fonts().filter(Result::is_ok).count();
+    (faces > 0).then_some((bytes, faces))
+}
+
+/// Changes whenever a font is added.
 pub fn fonts_generation() -> u64 {
     FONTS_GENERATION.load(Ordering::SeqCst)
 }
 
-/// Whether text drawn since [`wants_fonts`] was last asked needed a glyph no face had.
-static MISSING_GLYPHS: AtomicBool = AtomicBool::new(false);
-
-/// Whether a page drew text with a glyph no face has (an empty box) since this was last asked: a
-/// host that keeps faces back until they are needed ([`add_font`]) then hands them over.
-pub fn wants_fonts() -> bool {
-    MISSING_GLYPHS.swap(false, Ordering::SeqCst)
-}
-
-/// Remembers for [`wants_fonts`] that `scene` draws a missing glyph (glyph 0 of its face).
-fn note_missing_glyphs(scene: &anyrender::Scene) {
-    let missing = |command: &anyrender::recording::RenderCommand| match command {
+/// Whether `scene` draws a glyph its face does not have (glyph 0).
+fn misses_a_glyph(scene: &anyrender::Scene) -> bool {
+    scene.commands.iter().any(|command| match command {
         anyrender::recording::RenderCommand::GlyphRun(run) => run.glyphs.iter().any(|glyph| glyph.id == 0),
         _ => false,
-    };
-    if scene.commands.iter().any(missing) {
-        MISSING_GLYPHS.store(true, Ordering::SeqCst);
-    }
+    })
 }
 
-/// The fonts a page draws with: its resources' font files (the bundled Inter among them), then
-/// the fonts the host added.
+/// The fonts a page draws with: its resources' font files (the bundled Inter among them), the
+/// package's that came, then the fonts the host added.
 fn page_fonts(resources: &Resources) -> Vec<Arc<Vec<u8>>> {
     let mut fonts: Vec<Arc<Vec<u8>>> = resources
         .iter()
         .filter(|(path, _)| path.ends_with(".ttf") || path.ends_with(".otf") || path.ends_with(".ttc"))
         .map(|(_, bytes)| Arc::new(bytes.clone()))
         .collect();
+    fonts.extend(package::came());
     if let Ok(added) = ADDED_FONTS.lock() {
         fonts.extend(added.iter().cloned());
     }
@@ -371,7 +362,10 @@ impl Session {
         let document = document
             .without_timer_thread()
             .with_canvas_scene_preparer(|scene, width, height| {
-                note_missing_glyphs(scene);
+                // What a script writes on a canvas is not known here.
+                if misses_a_glyph(scene) {
+                    package::want_all();
+                }
                 opacity::prepare(scene);
                 paths::prepare(scene);
                 gradients::prepare_gradients(scene, width, height);
@@ -587,7 +581,14 @@ impl Session {
         );
         let paint_diagnostics =
             blitz_paint::paint_scene_with_diagnostics(&mut recording, &mut document.inner_mut(), options.scale, reach_x, reach_y, 0, 0);
-        note_missing_glyphs(&recording);
+        // Text a script put together is not in the source ([`package::want_for`]), and what it wrote
+        // in a field is not in the page's text either.
+        if package::awaits() && misses_a_glyph(&recording) {
+            let text = document.inner().try_root_element().map(|root| root.text_content()).unwrap_or_default();
+            if !package::want_for(&text) {
+                package::want_all();
+            }
+        }
         let mut diagnostics = provider.diagnostics.lock().map_err(|_| "resource diagnostics unavailable")?.clone();
         diagnostics.extend(paint_diagnostics);
         if document.inner().layout_dependencies_unstable() {

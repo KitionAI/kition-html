@@ -4,6 +4,7 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- The editor loads only the font a page's text needs: Droid Sans Fallback for Chinese and Japanese, Nanum Gothic for Korean. It loaded both (5.8 MB) for either.
 - The summary of a page says what is in it (`Spring fair: 42 lines of HTML`, or `empty`). It was the size the page is laid out in.
 
 ## 0.2.7

@@ -17,7 +17,6 @@ import { CommentKeyboard, CommentPlacePrompt, createPlaceRequests } from './Comm
 import { SourceComments, sourceRange, type FieldRange } from './SourceComments'
 import { useHtmlViewState } from './viewState'
 import { loadPageFiles } from './pageFiles'
-import { lazyFonts } from './fonts'
 
 type HtmlState = { source: string }
 const describe = (info: KitEngineInfo): HtmlState => ({ source: String(info.inspected.source ?? '') })
@@ -83,7 +82,7 @@ type Writes = { current: Map<string, boolean> }
 const writesOf = (writes: Writes) => (command: string) => writes.current.get(command)
 
 export function App({ host }: { host: HostConnection }) {
-  const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument', lazyFonts: lazyFonts(), commentCommands: COMMENT_COMMANDS, sharedComments: manifest.collaboration.comments.shared, collaboration: manifest.collaboration }), [])
+  const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument', packageFonts: new URL('./fonts/', document.baseURI).href, commentCommands: COMMENT_COMMANDS, sharedComments: manifest.collaboration.comments.shared, collaboration: manifest.collaboration }), [])
   const writes = useRef(new Map<string, boolean>())
   // The person's view (page and camera) as the host keeps it after each save (viewState.ts).
   const keptView = useRef<(() => KitViewState | undefined) | null>(null)

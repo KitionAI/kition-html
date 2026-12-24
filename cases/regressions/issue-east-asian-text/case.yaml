@@ -3,9 +3,9 @@ id: regressions/issue-east-asian-text
 feature: html.render.fonts
 intent: >-
   Chinese, Japanese and Korean text draws, in the editor and in the headless kit. A page that has
-  such text says that it wants fonts, the editor then loads the two faces the kit ships, the text
-  draws in them, and Latin text keeps Inter. Needs the kition-fonts checkout (KITION_FONTS_DIR, else
-  ../kition-fonts).
+  such text names the file of the face that has it, however the page writes the text; the editor
+  then loads that file, the text draws in it whichever file came first, and Latin text keeps Inter.
+  Needs the kition-fonts checkout (KITION_FONTS_DIR, else ../kition-fonts).
 layer: gate
 dimension: fidelity
 source:

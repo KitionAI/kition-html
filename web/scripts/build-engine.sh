@@ -7,8 +7,8 @@ cp -R "$kit_root/engine/." "$kit_root/web/public/engine/"
 cp "$kit_root/conformance/assets/Inter-Variable.ttf" "$kit_root/web/public/fonts/"
 cp "$kit_root/conformance/assets/Inter-OFL.txt" "$kit_root/web/public/fonts/"
 # The faces of Chinese and Japanese, then Korean, which Inter lacks: from the kition-fonts checkout
-# next to the repository (or KITION_FONTS_DIR). The editor hands them to the engine only once a page
-# draws such text (web/src/fonts.ts).
+# next to the repository (or KITION_FONTS_DIR). The engine asks for the one a page's text needs
+# (crates/kition-html-engine/src/package.rs) and the editor reads it.
 fonts="${KITION_FONTS_DIR:-$kit_root/../kition-fonts}/fonts"
 cp "$fonts/droid-sans-fallback/DroidSansFallbackFull.ttf" "$kit_root/web/public/fonts/"
 cp "$fonts/droid-sans-fallback/NOTICE" "$kit_root/web/public/fonts/DroidSansFallback-NOTICE.txt"

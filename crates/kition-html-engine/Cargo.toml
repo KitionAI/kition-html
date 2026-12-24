@@ -19,12 +19,13 @@ blitz-traits.workspace = true
 anyrender.workspace = true
 anyrender_vello_cpu.workspace = true
 parley.workspace = true
+kition-fontbook.workspace = true
 png.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 data-url = "0.3"
 peniko = "0.6"
-# Reads a host's font files (`add_font`) before they are registered.
+# Reads font files (`add_font`, `package::add`) before they are registered.
 skrifa = "0.44"
 # The font database SVG text draws with (the version blitz-dom's usvg uses).
 usvg = { version = "0.48.1", default-features = false }

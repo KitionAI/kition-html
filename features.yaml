@@ -211,7 +211,7 @@ features:
     dimension: [fidelity, platform]
     priority: P1
     status: has
-    paths: [crates/kition-html-engine/src/lib.rs, crates/kition-html-kit/src/lib.rs, vendor/blitz-dom/src/util.rs, vendor/blitz-dom/src/config.rs]
+    paths: [crates/kition-html-engine/src/lib.rs, crates/kition-html-engine/src/package.rs, crates/kition-html-kit/src/lib.rs, vendor/blitz-dom/src/util.rs, vendor/blitz-dom/src/config.rs]
     cases: [regressions/issue-1, regressions/issue-2, regressions/issue-east-asian-text]
     since: "2026-11-16"
   - id: html.render.inline-layout
