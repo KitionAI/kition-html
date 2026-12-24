@@ -1,0 +1,16 @@
+format: 1
+id: regressions/issue-summary-is-a-size
+feature: html.agent.observe
+intent: >-
+  The one line `html_inspect` sums a page up with says what is in it (`Spring fair: 42 lines of HTML`,
+  `empty` for a new one). It was the size the page is laid out in (`640 × 480`).
+layer: gate
+dimension: ai
+source: { kind: issue, from: "an app that reads and writes files with the agent tools", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: summary, filter: a_page_is_summed_up_by_what_is_in_it }
+expected:
+  - { actual: out:cargo-test, compare: exit, value: 0 }
+since: "2026-12-24"
+timeout_s: 900

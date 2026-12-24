@@ -140,7 +140,7 @@ pub(crate) fn inspect(source: &str) -> Value {
     inspected
 }
 
-fn lines(source: &str) -> usize {
+pub(crate) fn lines(source: &str) -> usize {
     if source.is_empty() { 0 } else { source.lines().count() }
 }
 

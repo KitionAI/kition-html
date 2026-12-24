@@ -490,6 +490,21 @@ impl KitDocument for HtmlDocument {
     fn height(&self) -> u32 {
         self.shown_size().1
     }
+    /// What is in the page: its title and how long its source is, `empty` for a new one.
+    fn summary(&self) -> String {
+        let source = self.source();
+        if source.trim().is_empty() || source == NEW_PAGE {
+            return "empty".to_owned();
+        }
+        let size = match common::lines(source) {
+            1 => "1 line of HTML".to_owned(),
+            lines => format!("{lines} lines of HTML"),
+        };
+        match common::title(source) {
+            Some(title) => format!("{title}: {size}"),
+            None => size,
+        }
+    }
     fn revision(&self) -> u64 {
         self.revision
     }

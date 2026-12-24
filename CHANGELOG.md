@@ -4,6 +4,8 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- The summary of a page says what is in it (`Spring fair: 42 lines of HTML`, or `empty`). It was the size the page is laid out in.
+
 ## 0.2.7
 
 - KHP conformance level `agent-ready`: `html_inspect {path, preview: true}` draws through the kit's

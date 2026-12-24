@@ -18,7 +18,7 @@ features:
     priority: P0
     status: has
     requirements: [AX13]
-    cases: [html.agent.observe/concert-day]
+    cases: [html.agent.observe/concert-day, regressions/issue-summary-is-a-size]
     since: "2026-11-16"
   - id: html.agent.act
     title: "An agent edits the page's style"
