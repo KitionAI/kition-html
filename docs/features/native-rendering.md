@@ -8,10 +8,10 @@ target/debug/kition-html render conformance/basic.html \
 ```
 
 The output must be a new file. The CLI and SDK share a bundled Inter default
-font, so plain HTML text renders without an asset directory. A host adds more faces for every page
-with `add_font` (`addFont` on the web): the CSS generic families take them by their family names
-(serif, monospace, emoji, and a Chinese, Japanese or Korean face for the characters the others
-lack). SVG text uses the same faces. Its [OFL license](../../conformance/assets/Inter-OFL.txt)
+font, so plain HTML text renders without an asset directory. A native host adds more faces for every
+page with `add_font`: the CSS generic families take them by their family names (serif, monospace,
+emoji, and a Chinese, Japanese or Korean face for the characters the others lack). SVG text uses the
+same faces. Its [OFL license](../../conformance/assets/Inter-OFL.txt)
 must accompany redistributed binaries/packages; the WASM build copies it into
 `engine/`; vendored source licenses are copied into `engine/licenses/`. Supplied resources can replace the default font. The CLI reads only the supplied HTML and asset
 directory. Asset files are exposed under `/assets/`; the engine itself reads

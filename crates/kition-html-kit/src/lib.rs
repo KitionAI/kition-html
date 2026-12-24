@@ -1024,11 +1024,6 @@ mod web {
     use crate::__kition_kit_export::WebDocument;
     use kition_kit::wasm_bindgen::prelude::*;
 
-    /// Adds a font file of a host's own for every page; answers how many faces it added.
-    #[wasm_bindgen(js_name = addFont, wasm_bindgen = kition_kit::wasm_bindgen)]
-    pub fn add_font(bytes: Vec<u8>) -> usize {
-        crate::add_font(&bytes)
-    }
     #[wasm_bindgen(js_class="HtmlDocument",wasm_bindgen=kition_kit::wasm_bindgen)]
     impl WebDocument {
         #[wasm_bindgen(js_name=setResource)]
