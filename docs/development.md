@@ -88,8 +88,8 @@ the development host (`web/dev.html`).
 Neither the engine nor the executable holds a font. `kit.json` names the groups the kit draws with
 (`resources`): Inter, Droid Sans Fallback (Chinese, Japanese) and Nanum Gothic (Korean).
 `resources.lock.json` lists their files with their SHA-256, license and npm package; kition-sdk's
-`tools/resources.mjs lock --kit .` writes it from a [kition-fonts](https://github.com/KitionAI/kition-fonts)
-checkout beside this repository (or `KITION_FONTS_DIR`). `pnpm engine` copies them into
+`tools/resources.mjs lock --kit .` writes it from a [kition-resources](https://github.com/KitionAI/kition-resources)
+checkout beside this repository (or `KITION_RESOURCES_DIR`). `pnpm engine` copies them into
 `web/public/resources/`, and `apps/kition-html/build.rs` beside the executable it builds, each named by
 its SHA-256; the packages have the list and not the fonts, which the host lends. The font tests need the
 checkout too, and say which file is missing. The other tests draw with the Inter in

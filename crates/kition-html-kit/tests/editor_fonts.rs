@@ -37,9 +37,9 @@ const FACES: [&str; 2] = ["droid-sans-fallback/DroidSansFallbackFull.ttf", "nanu
 const NONE: [&str; 0] = [];
 
 fn face(name: &str) -> Vec<u8> {
-    let fonts = std::env::var_os("KITION_FONTS_DIR").map(PathBuf::from).unwrap_or_else(|| Path::new(REPO).join("../kition-fonts"));
+    let fonts = std::env::var_os("KITION_RESOURCES_DIR").map(PathBuf::from).unwrap_or_else(|| Path::new(REPO).join("../kition-resources"));
     std::fs::read(fonts.join("fonts").join(name))
-        .unwrap_or_else(|error| panic!("{name}: {error} (needs the kition-fonts checkout; set KITION_FONTS_DIR)"))
+        .unwrap_or_else(|error| panic!("{name}: {error} (needs the kition-resources checkout; set KITION_RESOURCES_DIR)"))
 }
 
 fn give(name: &str) {

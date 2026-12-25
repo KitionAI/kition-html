@@ -3,7 +3,7 @@
 //! with the fonts it added instead of as boxes. Pages already open pick up fonts added later.
 //!
 //! Lora and JetBrains Mono come from `conformance/assets`; Droid Sans Fallback and Noto Color Emoji
-//! from the kition-fonts checkout (`KITION_FONTS_DIR`, else the repository's sibling `kition-fonts`).
+//! from the kition-resources checkout (`KITION_RESOURCES_DIR`, else the repository's sibling `kition-resources`).
 //! The whole regression is one test: added fonts are the process's, so steps must not interleave.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -19,12 +19,12 @@ fn repo() -> &'static Path {
 }
 
 fn kition_fonts() -> PathBuf {
-    std::env::var_os("KITION_FONTS_DIR").map(PathBuf::from).unwrap_or_else(|| repo().join("../kition-fonts")).join("fonts")
+    std::env::var_os("KITION_RESOURCES_DIR").map(PathBuf::from).unwrap_or_else(|| repo().join("../kition-resources")).join("fonts")
 }
 
 fn read(path: PathBuf) -> Vec<u8> {
     std::fs::read(&path)
-        .unwrap_or_else(|error| panic!("{}: {error} (this regression needs the kition-fonts checkout; set KITION_FONTS_DIR)", path.display()))
+        .unwrap_or_else(|error| panic!("{}: {error} (this regression needs the kition-resources checkout; set KITION_RESOURCES_DIR)", path.display()))
 }
 
 const W: u32 = 360;

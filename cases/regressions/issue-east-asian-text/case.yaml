@@ -6,7 +6,7 @@ intent: >-
   such text names the file of the face that has it, however the page writes the text; the editor
   then loads that file, the text draws in it whichever file came first, and Latin text keeps Inter.
   The executable reads the same files and holds none of them.
-  Needs the kition-fonts checkout (KITION_FONTS_DIR, else ../kition-fonts).
+  Needs the kition-resources checkout (KITION_RESOURCES_DIR, else ../kition-resources).
 layer: gate
 dimension: fidelity
 source:

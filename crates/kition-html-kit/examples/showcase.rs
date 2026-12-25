@@ -25,7 +25,7 @@ use kition_kit::KitDocument;
 use serde_json::{Map, Value, json};
 
 /// The page draws with the kit's fonts and the faces its host adds: this builder is the host
-/// here, adding a sample's `fonts:` (kition-fonts).
+/// here, adding a sample's `fonts:` (kition-resources).
 fn add_font(bytes: &[u8]) -> usize {
     kition_html_kit::add_font(bytes)
 }
