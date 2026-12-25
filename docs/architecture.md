@@ -32,7 +32,7 @@ that sets a viewport itself (`setViewport`) is shown that viewport. The MP4 (`sr
 page to its end, at most 1920 x 2880 CSS pixels.
 
 Only Inter is always there. When a page's source, or a file it loads, has a character Inter lacks,
-the engine names the font file that has it (`packageFonts`, the platform's rule E9c;
+the engine names the font file that has it (`packageResources`, the platform's rule E9c;
 `crates/kition-html-engine/src/package.rs`) and the editor reads that one from the package: Droid Sans
 Fallback (Chinese and Japanese), else Nanum Gothic (Korean). The headless executable has the same two
 built in.

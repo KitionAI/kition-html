@@ -496,14 +496,14 @@ impl KitDocument for HtmlDocument {
         self.shown_size().1
     }
     /// The files of the package the page's source, and the files it loads, need.
-    fn package_fonts(&self) -> Vec<String> {
+    fn package_resources(&self) -> Vec<String> {
         if !self.fonts_looked.replace(true) {
             package::want_for(self.source());
         }
-        package::wanted()
+        kition_kit::resources::paths(kition_kit::resources::FONTS, package::wanted())
     }
-    fn add_package_font(file: &str, bytes: Vec<u8>) -> usize {
-        package::add(file, &bytes)
+    fn add_package_resource(path: &str, bytes: Vec<u8>) -> bool {
+        kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| package::add(file, &bytes) > 0)
     }
     /// What is in the page: its title and how long its source is, `empty` for a new one.
     fn summary(&self) -> String {

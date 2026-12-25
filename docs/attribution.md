@@ -3,7 +3,7 @@
 Third-party code and non-code assets in this repository, with their source and license. Kition
 HTML's own code is under the Apache License 2.0 ([LICENSE](../LICENSE)); [NOTICE](../NOTICE) names the
 projects it includes. The kit package also carries its Rust dependencies' licenses in
-`engine/licenses/` and the licenses of the fonts it bundles in `fonts/`: Inter (OFL-1.1), Droid Sans
+`engine/licenses/` and the licenses of the fonts it bundles in `resources/fonts/`: Inter (OFL-1.1), Droid Sans
 Fallback (Apache-2.0) and Nanum Gothic (OFL-1.1). The last two are also built into the `kition-html`
 executable; they come from a kition-fonts checkout ([development.md](development.md#fonts)) and are
 not in this repository.

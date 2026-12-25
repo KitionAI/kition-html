@@ -79,7 +79,7 @@ first (`pnpm --filter @kition/sdk build` in kition-sdk, `pnpm build` in kition-t
 `pnpm engine` in `web/` runs `web/scripts/build-engine.sh`: it runs `tools/build-wasm.sh`, which
 builds the WebAssembly engine (`crates/kition-html-kit`) into `engine/` and needs wasm-bindgen-cli
 0.2.129 (set `WASM_BINDGEN` to that executable; without one it downloads it), then copies `engine/`
-to `web/public/engine/` and the fonts (below) to `web/public/fonts/`; [features/wasm-engine.md](features/wasm-engine.md) describes
+to `web/public/engine/` and the fonts (below) to `web/public/resources/fonts/`; [features/wasm-engine.md](features/wasm-engine.md) describes
 building and checking it. `pnpm dev` in `web/` serves the editor in
 the development host (`web/dev.html`).
 

@@ -8,7 +8,7 @@ import manifest from '../../kit.json'
 import './commandIcons'
 
 const root = createRoot(document.getElementById('root')!)
-const font = new FontFace('Inter', `url(${new URL('./fonts/Inter-Variable.ttf', document.baseURI).href})`, { weight: '100 900' })
+const font = new FontFace('Inter', `url(${new URL('./resources/fonts/Inter-Variable.ttf', document.baseURI).href})`, { weight: '100 900' })
 document.fonts.add(font)
 void font.load().catch(() => undefined)
 const alone = window.setTimeout(() => root.render(<p className="kui-message">Open an HTML file from your workspace to use this editor.</p>), 3000)

@@ -6,7 +6,7 @@ use, and the Kit Harness Protocol conformance fixtures.
 ## Fonts
 
 Inter, Lora and JetBrains Mono in `assets/` are copied from Kition's font repository, with their
-licenses. The engine bundles Inter, the editor's build copies it into `web/public/fonts/`, and the
+licenses. The engine bundles Inter, the editor's build copies it into `web/public/resources/fonts/`, and the
 engine tests supply all three as page resources; system font discovery is disabled in Rust.
 
 ## Expected values

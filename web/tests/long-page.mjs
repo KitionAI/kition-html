@@ -16,7 +16,7 @@ page.setDefaultTimeout(15000)
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
 const loaded = []
-page.on('response', (response) => { if (response.url().includes('/fonts/') && response.ok()) loaded.push(response.url().split('/').at(-1)) })
+page.on('response', (response) => { if (response.url().includes('/resources/fonts/') && response.ok()) loaded.push(response.url().split('/').at(-1)) })
 let failures = 0
 const step = (name, ok, detail = '') => {
   if (!ok) failures += 1
