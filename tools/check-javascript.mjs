@@ -4,6 +4,11 @@ import {readFile} from 'node:fs/promises';
 import init, {HtmlDocument} from '../engine/kition_html_kit.js';
 
 await init({module_or_path:await readFile(new URL('../engine/kition_html_kit_bg.wasm',import.meta.url))});
+// The fonts the kit brings, given to the engine as a host gives them (resources.lock.json).
+const lock=JSON.parse(await readFile(new URL('../resources.lock.json',import.meta.url),'utf8'));
+for(const {path,sha256} of lock.files.filter(file=>file.path.endsWith('.ttf'))){
+  assert.ok(HtmlDocument.addPackageResource(path,await readFile(new URL(`../web/public/resources/fonts/${sha256}.ttf`,import.meta.url))),path);
+}
 const encode=text=>new TextEncoder().encode(text);
 const source=script=>`<!doctype html><style>html,body{margin:0;height:100%;background:red}</style><body><script>${script}</script></body>`;
 const purple=[86,69,212,255];
