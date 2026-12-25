@@ -36,11 +36,21 @@ pub use session_handle::SessionHandle;
 pub const ENGINE_REVISION: &str = "21edc92d90d8f8bedadd3f9ecb14b1ad950952eb";
 pub type Resources = BTreeMap<String, Vec<u8>>;
 
+/// The path a page's resources have the bundled Inter at.
+const INTER: &str = "/assets/Inter-Variable.ttf";
+
 /// Portable defaults shared by the CLI and SDK. Callers may replace this font
 /// or add resources before rendering; no operating-system fonts are consulted.
 /// The bundled Inter font is distributed under conformance/assets/Inter-OFL.txt.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn default_resources() -> Resources {
-    Resources::from([("/assets/Inter-Variable.ttf".into(), include_bytes!("../../../conformance/assets/Inter-Variable.ttf").to_vec())])
+    Resources::from([(INTER.into(), include_bytes!("../../../conformance/assets/Inter-Variable.ttf").to_vec())])
+}
+
+/// None in a page: Inter is a file of the kit's package there, as the other faces are ([`package`]).
+#[cfg(target_arch = "wasm32")]
+pub fn default_resources() -> Resources {
+    Resources::new()
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -174,14 +184,18 @@ fn misses_a_glyph(scene: &anyrender::Scene) -> bool {
     })
 }
 
-/// The fonts a page draws with: its resources' font files (the bundled Inter among them), the
-/// package's that came, then the fonts the host added.
+/// The fonts a page draws with: its resources' font files (the bundled Inter among them, also where
+/// it came as a file of the package), the package's others that came, then the fonts the host added.
 fn page_fonts(resources: &Resources) -> Vec<Arc<Vec<u8>>> {
-    let mut fonts: Vec<Arc<Vec<u8>>> = resources
+    let mut own: BTreeMap<&str, Arc<Vec<u8>>> = resources
         .iter()
         .filter(|(path, _)| path.ends_with(".ttf") || path.ends_with(".otf") || path.ends_with(".ttc"))
-        .map(|(_, bytes)| Arc::new(bytes.clone()))
+        .map(|(path, bytes)| (path.as_str(), Arc::new(bytes.clone())))
         .collect();
+    if let Some(inter) = package::inter() {
+        own.entry(INTER).or_insert(inter);
+    }
+    let mut fonts: Vec<Arc<Vec<u8>>> = own.into_values().collect();
     fonts.extend(package::came());
     if let Ok(added) = ADDED_FONTS.lock() {
         fonts.extend(added.iter().cloned());
@@ -363,7 +377,7 @@ impl Session {
             .without_timer_thread()
             .with_canvas_scene_preparer(|scene, width, height| {
                 // What a script writes on a canvas is not known here.
-                if misses_a_glyph(scene) {
+                if !package::awaits_inter() && misses_a_glyph(scene) {
                     package::want_all();
                 }
                 opacity::prepare(scene);
@@ -583,7 +597,7 @@ impl Session {
             blitz_paint::paint_scene_with_diagnostics(&mut recording, &mut document.inner_mut(), options.scale, reach_x, reach_y, 0, 0);
         // Text a script put together is not in the source ([`package::want_for`]), and what it wrote
         // in a field is not in the page's text either.
-        if package::awaits() && misses_a_glyph(&recording) {
+        if package::awaits() && !package::awaits_inter() && misses_a_glyph(&recording) {
             let text = document.inner().try_root_element().map(|root| root.text_content()).unwrap_or_default();
             if !package::want_for(&text) {
                 package::want_all();

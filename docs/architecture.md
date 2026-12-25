@@ -31,7 +31,8 @@ looked at is drawn (the engine's `area_frame`), so its length does not set what 
 that sets a viewport itself (`setViewport`) is shown that viewport. The MP4 (`src/movie.rs`) shows the
 page to its end, at most 1920 x 2880 CSS pixels.
 
-Only Inter is always there. When a page's source, or a file it loads, has a character Inter lacks,
+In a page the fonts are files of the package, Inter too, which every page asks for; only in the
+executable is it built in. When a page's source, or a file it loads, has a character Inter lacks,
 the engine names the font file that has it (`packageResources`, the platform's rule E9c;
 `crates/kition-html-engine/src/package.rs`) and the editor reads that one from the package: Droid Sans
 Fallback (Chinese and Japanese), else Nanum Gothic (Korean). The headless executable has the same two

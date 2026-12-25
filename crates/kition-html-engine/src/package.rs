@@ -1,7 +1,8 @@
-//! The fonts that are files of the kit's package in a page (Kition platform E9c): Droid Sans
-//! Fallback for Chinese and Japanese and Nanum Gothic for Korean, 5.8 MB together; Inter is in the
-//! engine. The engine knows which characters each has before it has it, and asks for the file of the
-//! first that has what a page's text needs ([`wanted`]). A page is laid out again once it came.
+//! The fonts that are files of the kit's package in a page (Kition platform E9c): Inter, which every
+//! page needs, Droid Sans Fallback for Chinese and Japanese and Nanum Gothic for Korean, 5.8 MB
+//! together. The engine knows which characters each has before it has it, and asks for Inter and for
+//! the file of the first that has what a page's text needs ([`wanted`]). A page is laid out again once
+//! it came. Natively Inter is built in ([`crate::default_resources`]).
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,25 +13,45 @@ use kition_fontbook::{Package, PackagedFont};
 
 use crate::{FONTS_GENERATION, read_font};
 
-/// In the order a character looks for its face ([`crate::font_context`]), after Inter.
-static PACKAGE: [&PackagedFont; 2] = [&DROID_SANS_FALLBACK_FULL, &NANUM_GOTHIC_REGULAR];
-static STATE: Mutex<State> = Mutex::new(State { files: Package::new(&PACKAGE), came: [None, None] });
+/// In the order a character looks for its face ([`crate::font_context`]).
+static PACKAGE: [&PackagedFont; 3] = [&INTER_VARIABLE, &DROID_SANS_FALLBACK_FULL, &NANUM_GOTHIC_REGULAR];
+/// Inter's place in [`PACKAGE`].
+const INTER: usize = 0;
+/// Whether Inter is in this build: everywhere but in a page.
+const INTER_BUILT_IN: bool = cfg!(not(target_arch = "wasm32"));
+static STATE: Mutex<State> = Mutex::new(State { files: Package::new(&PACKAGE), came: [None, None, None] });
 /// Whether the engine's faces are files of the package: in a page.
 static IN_USE: AtomicBool = AtomicBool::new(cfg!(target_arch = "wasm32"));
 
 struct State {
     files: Package,
     /// The files that came, each at its font's place.
-    came: [Option<Arc<Vec<u8>>>; 2],
+    came: [Option<Arc<Vec<u8>>>; 3],
+}
+
+impl State {
+    /// Every file still to come, but Inter's where it is built in (`inter`).
+    fn new(inter: bool) -> Self {
+        let mut files = Package::new(&PACKAGE);
+        if inter {
+            files.settle(INTER_VARIABLE.file);
+        }
+        Self { files, came: [None, None, None] }
+    }
 }
 
 fn state() -> MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The files that came, in the fonts' order, whichever came first.
+/// The files that came besides Inter's, in the fonts' order, whichever came first.
 pub(crate) fn came() -> Vec<Arc<Vec<u8>>> {
-    state().came.iter().flatten().cloned().collect()
+    state().came.iter().skip(INTER + 1).flatten().cloned().collect()
+}
+
+/// Inter's file, once it came.
+pub(crate) fn inter() -> Option<Arc<Vec<u8>>> {
+    state().came.get(INTER).cloned().flatten()
 }
 
 /// Whether a file of the package is still to come; false in a process with every font built in.
@@ -38,9 +59,20 @@ pub fn awaits() -> bool {
     IN_USE.load(Ordering::Relaxed) && state().files.fonts().any(|(_, _, to_come)| to_come)
 }
 
-/// The files of the package that text needs and that have not come, by name.
+/// Whether Inter is still to come: until then a page lacks every glyph, which says nothing of the
+/// other files. It is drawn again with Inter, and what it lacks then is asked for.
+pub(crate) fn awaits_inter() -> bool {
+    IN_USE.load(Ordering::Relaxed) && state().files.fonts().any(|(at, _, to_come)| at == INTER && to_come)
+}
+
+/// The files of the package that have not come, by name: Inter's, and those that text needs.
 pub fn wanted() -> Vec<String> {
-    state().files.wanted().into_iter().map(str::to_owned).collect()
+    if !IN_USE.load(Ordering::Relaxed) {
+        return Vec::new();
+    }
+    let mut state = state();
+    state.files.want(INTER);
+    state.files.wanted().into_iter().map(str::to_owned).collect()
 }
 
 /// Asks for the files the characters written in `source` (HTML, a style sheet, a script, an SVG) are
@@ -81,10 +113,22 @@ pub fn add(file: &str, bytes: &[u8]) -> usize {
     faces
 }
 
-/// Has this process use the fonts a page has: the package's, as files still to come. For the tests.
+/// Has this process use the fonts a page has: the package's, as files still to come, but for Inter
+/// where this build has it. For the tests.
 #[doc(hidden)]
 pub fn as_in_a_page() {
-    *state() = State { files: Package::new(&PACKAGE), came: [None, None] };
+    page_with(INTER_BUILT_IN);
+}
+
+/// [`as_in_a_page`], with Inter still to come too: the page's resources are then those of a page
+/// ([`crate::default_resources`] gives it none). For the tests.
+#[doc(hidden)]
+pub fn as_in_a_page_without_inter() {
+    page_with(false);
+}
+
+fn page_with(inter: bool) {
+    *state() = State::new(inter);
     IN_USE.store(true, Ordering::Relaxed);
     FONTS_GENERATION.fetch_add(1, Ordering::SeqCst);
 }

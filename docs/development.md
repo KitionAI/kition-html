@@ -85,7 +85,7 @@ the development host (`web/dev.html`).
 
 ### Fonts
 
-Inter is in this repository (`conformance/assets/`) and in the engine. The faces of Chinese,
+Inter is in this repository (`conformance/assets/`) and in the executable. The faces of Chinese,
 Japanese and Korean come from a [kition-fonts](https://github.com/KitionAI/kition-fonts) checkout
 next to this repository, or the one `KITION_FONTS_DIR` names. Building the executable, `pnpm engine`
 and the font tests need it, and say which file is missing. Without the checkout, put the files in a
