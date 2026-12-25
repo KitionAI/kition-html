@@ -1,6 +1,7 @@
 //! Inter is a file the kit brings, as the other faces are (Kition platform E9c): it is asked for
 //! whatever the page holds, nothing else is before it came, and with it a page is drawn as one that
 //! brings Inter itself.
+#![allow(clippy::unwrap_used)]
 
 mod common;
 
