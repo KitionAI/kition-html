@@ -33,8 +33,6 @@ fi
 "$BINDGEN" --target web --out-dir engine \
   target/wasm-build/wasm32-unknown-unknown/release/kition_html_kit.wasm
 
-# The default font is embedded in the WASM module; retain its redistribution terms.
-cp conformance/assets/Inter-OFL.txt engine/Inter-OFL.txt
 # Ship the terms for vendored sources and adapted rendering arithmetic.
 mkdir -p engine/licenses
 for component in blitz-html blitz-vibey-script blitz-dom blitz-paint glifo parley stylo vello_cpu boa_parser; do

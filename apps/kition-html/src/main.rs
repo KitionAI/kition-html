@@ -1,6 +1,7 @@
 //! Native boundary: render explicitly supplied resources to a PNG or terminal.
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use kition_html_engine::{RenderOptions, Rendered, Resources, default_resources, render};
+use kition_html_engine::{RenderOptions, Rendered, Resources, package, render};
+use kition_resources::{Folder, Lock};
 use std::{
     fs,
     io::{self, IsTerminal, Read, Write},
@@ -17,15 +18,33 @@ struct Cli {
 
 mod preview;
 
-include!(concat!(env!("OUT_DIR"), "/shipped_fonts.rs"));
+/// The files the kit brings, the fonts of its pages: the executable has the list and not the files.
+const LOCK: &str = include_str!("../../../resources.lock.json");
 
-/// Gives every page the Chinese, Japanese and Korean faces the kit ships (`build.rs`), the ones the
-/// editor gives it, so a picture drawn here has the text the person sees.
-fn add_shipped_fonts() {
-    for (file, bytes) in SHIPPED {
-        if kition_html_engine::add_font(bytes) == 0 {
-            eprintln!("kition-html: {file} is no font the renderer reads");
+/// The fonts of a page drawn with no host (`render`, `preview`), from the folders this machine may have
+/// them in: beside the executable, where a build puts them, and the one Kition keeps for every kit.
+struct Fonts {
+    lock: Lock,
+    folders: Vec<Folder>,
+}
+
+impl Fonts {
+    fn new() -> Result<Self, String> {
+        let beside = std::env::current_exe().ok().and_then(|program| program.parent().map(Path::to_path_buf));
+        let home = std::env::var_os("KITION_HOME").filter(|home| !home.is_empty()).map(PathBuf::from);
+        let home = home.or_else(|| std::env::home_dir().map(|home| home.join(".kition")));
+        let folders = [beside, home].into_iter().flatten().map(|folder| Folder::new(folder.join("resources"))).collect();
+        Ok(Self { lock: Lock::parse(LOCK)?, folders })
+    }
+
+    /// Gives the renderer the fonts it asks for.
+    fn give(&self) -> Result<(), String> {
+        for name in package::wanted() {
+            let file = self.lock.file(&format!("fonts/{name}")).ok_or_else(|| format!("resources.lock.json lists no {name}"))?;
+            let bytes = self.folders.iter().find_map(|folder| folder.read(file));
+            package::add(&name, &bytes.ok_or_else(|| format!("the page needs {name}, a font of the kit that is not on this machine yet"))?);
         }
+        Ok(())
     }
 }
 
@@ -93,11 +112,21 @@ fn render_input(input: RenderInput) -> Result<Rendered, String> {
     } else {
         read_html(fs::File::open(input.input).map_err(|e| e.to_string())?)?
     };
-    let mut resources = default_resources();
+    let mut resources = Resources::new();
     if let Some(root) = input.assets {
         collect_assets(&root, &root, &mut resources, &mut 0)?;
     }
-    render(&html, resources, &RenderOptions { width: input.width, height: input.height, scale: input.scale, dark: input.dark })
+    let options = RenderOptions { width: input.width, height: input.height, scale: input.scale, dark: input.dark };
+    let fonts = Fonts::new()?;
+    package::want_for(&html);
+    // What a script or a file of the page writes is known once it is drawn: it may ask for another font.
+    loop {
+        fonts.give()?;
+        let rendered = render(&html, resources.clone(), &options)?;
+        if package::wanted().is_empty() {
+            return Ok(rendered);
+        }
+    }
 }
 
 fn collect_assets(root: &Path, folder: &Path, resources: &mut Resources, total: &mut u64) -> Result<(), String> {
@@ -169,7 +198,9 @@ fn run() -> Result<(), String> {
 fn headless() -> ExitCode {
     // An agent's preview is always the same size: a new page takes no other.
     kition_html_kit::agent_viewport_only();
-    let kit = match kition_headless::KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_html_kit::EDITOR_STATE) {
+    let kit = kition_headless::KitInfo::from_manifest(include_str!("../../../kit.json"), &[], kition_html_kit::EDITOR_STATE)
+        .and_then(|kit| kit.with_resources(LOCK));
+    let kit = match kit {
         Ok(kit) => kit,
         Err(error) => {
             eprintln!("kit: {error}");
@@ -185,7 +216,7 @@ fn headless() -> ExitCode {
 }
 
 fn main() -> ExitCode {
-    add_shipped_fonts();
+    package::fonts_from_package();
     if std::env::args().nth(1).as_deref() == Some("--kition-kit") {
         return headless();
     }

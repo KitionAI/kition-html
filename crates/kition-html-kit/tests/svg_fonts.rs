@@ -1,8 +1,10 @@
-//! Regression: SVG `<text>` draws with the page's fonts (the bundled
-//! Inter, the page's font resources and the fonts the host added), never the machine's, and
+//! Regression: SVG `<text>` draws with the page's fonts (Inter,
+//! the page's font resources and the fonts the host added), never the machine's, and
 //! follows `font-family` and its generic families as HTML text does. A test binary of its own:
 //! added fonts are the process's.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod common;
 
 use std::path::Path;
 
@@ -27,6 +29,7 @@ fn inked(rgba: &[u8]) -> usize {
 
 #[test]
 fn svg_text_draws_with_the_pages_fonts_only() {
+    common::give_inter();
     let inter = svg("Inter");
     assert!(inked(&inter) > 300, "the text draws");
     // Families the page does not have fall back to its own faces, whatever the machine has.

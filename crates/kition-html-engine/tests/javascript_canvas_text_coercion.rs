@@ -1,4 +1,7 @@
-use kition_html_engine::{RenderOptions, default_resources, render};
+mod common;
+
+use common::with_inter;
+use kition_html_engine::{RenderOptions, render};
 
 #[test]
 fn text_setters_observe_resets_and_exception_order_during_string_conversion() -> Result<(), String> {
@@ -11,7 +14,7 @@ fn text_setters_observe_resets_and_exception_order_during_string_conversion() ->
         let html = format!(
             "<!doctype html><canvas id=canvas></canvas><script>const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');ctx.font='32px Inter';if(!(()=>{{{script}}})())throw Error('{id}');</script>"
         );
-        let image = render(&html, default_resources(), &RenderOptions { width: 320, height: 128, ..Default::default() })?;
+        let image = render(&html, with_inter(), &RenderOptions { width: 320, height: 128, ..Default::default() })?;
         if !image.diagnostics.is_empty() {
             failures.push((id.to_owned(), image.diagnostics));
         }

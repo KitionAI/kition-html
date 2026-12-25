@@ -1,11 +1,14 @@
-use kition_html_engine::{RenderOptions, Rendered, default_resources, render};
+mod common;
+
+use common::with_inter;
+use kition_html_engine::{RenderOptions, Rendered, render};
 
 fn frame(css: &str, body: &str, scale: f64) -> Result<Rendered, String> {
     render(
         &format!(
             "<!doctype html><style>body{{margin:0;background:black}}span{{position:absolute;left:20px;top:20px;font:32px/48px Inter;color:white}}{css}</style>{body}"
         ),
-        default_resources(),
+        with_inter(),
         &RenderOptions { width: 240, height: 120, scale, ..Default::default() },
     )
 }

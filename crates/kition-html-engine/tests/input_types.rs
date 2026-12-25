@@ -1,6 +1,9 @@
+mod common;
+
 use blitz_dom::DocumentConfig;
 use blitz_vibey_script::ScriptDocument;
-use kition_html_engine::{RenderOptions, default_resources, render};
+use common::with_inter;
+use kition_html_engine::{RenderOptions, render};
 
 #[test]
 fn enumerated_input_type_preserves_attribute_bytes_and_uses_the_text_default() {
@@ -30,7 +33,7 @@ fn uppercase_and_invalid_input_types_use_the_same_layout_and_paint_as_their_stat
     let frame = |kind: &str| {
         render(
             &format!("<!doctype html><style>body{{margin:0}}input{{font:14px Inter}}</style><input {kind} value='42' checked>"),
-            default_resources(),
+            with_inter(),
             &options,
         )
     };
@@ -43,7 +46,7 @@ fn uppercase_and_invalid_input_types_use_the_same_layout_and_paint_as_their_stat
     }
     let number = render(
         "<!doctype html><style>body{margin:0}input{font:14px Inter;padding:10px;border:1px solid}</style><main id=stage><input id=number type=number value=42></main>",
-        default_resources(),
+        with_inter(),
         &options,
     )?;
     let control = number.geometry.iter().find(|node| node["id"] == "number").ok_or("missing number")?;

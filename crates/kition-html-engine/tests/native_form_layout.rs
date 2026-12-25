@@ -1,4 +1,7 @@
-use kition_html_engine::{RenderOptions, Rendered, Session, default_resources, render};
+mod common;
+
+use common::with_inter;
+use kition_html_engine::{RenderOptions, Rendered, Session, render};
 
 fn source(css: &str, body: &str) -> String {
     format!("<!doctype html><style>body{{margin:0;font:16px/24px Inter}}select{{font:14px Inter}}{css}</style><main id=stage>{body}</main>")
@@ -14,7 +17,7 @@ fn geometry(image: &Rendered, id: &str) -> [f64; 4] {
 }
 
 fn frame(css: &str, body: &str) -> Result<Rendered, String> {
-    render(&source(css, body), default_resources(), &options())
+    render(&source(css, body), with_inter(), &options())
 }
 
 #[test]
@@ -82,7 +85,7 @@ fn grouped_menu_width_uses_normal_weight_while_plain_options_inherit() -> Result
 fn regrouping_unchanged_option_labels_rebuilds_intrinsic_width() -> Result<(), String> {
     let html = source("", "<select id=control><option>English</option><option>French</option></select>")
         + "<script>const choice=document.getElementById('control'),group=document.createElement('optgroup');setTimeout(()=>{while(choice.firstChild)group.appendChild(choice.firstChild);choice.appendChild(group)},100);setTimeout(()=>{while(group.firstChild)choice.insertBefore(group.firstChild,group);group.remove()},200)</script>";
-    let mut session = Session::new(&html, default_resources(), &options())?;
+    let mut session = Session::new(&html, with_inter(), &options())?;
     assert_eq!(geometry(&session.frame(1.)?, "control")[2], 70.);
     session.advance(100)?;
     assert_eq!(geometry(&session.frame(1.)?, "control")[2], 86.);
@@ -110,10 +113,10 @@ fn narrow_native_labels_can_extend_beneath_the_arrow() -> Result<(), String> {
 #[test]
 fn checkable_and_grouped_select_layout_survive_scale_changes() -> Result<(), String> {
     let html = source("", "<input type=checkbox checked><select><optgroup label=A><option>English</option></optgroup></select>");
-    let mut session = Session::new(&html, default_resources(), &options())?;
+    let mut session = Session::new(&html, with_inter(), &options())?;
     for scale in [1., 1.5, 2., 1.] {
         let actual = session.frame(scale)?;
-        let expected = render(&html, default_resources(), &RenderOptions { scale, ..options() })?;
+        let expected = render(&html, with_inter(), &RenderOptions { scale, ..options() })?;
         assert_eq!(actual.rgba, expected.rgba, "scale {scale}");
     }
     Ok(())

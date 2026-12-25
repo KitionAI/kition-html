@@ -3,6 +3,8 @@
 //! background covers its padding, as in a browser.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod common;
+
 use kition_html_kit::HtmlDocument;
 use kition_kit::KitDocument;
 
@@ -10,6 +12,7 @@ const W: u32 = 400;
 const H: u32 = 60;
 
 fn render(body: &str) -> Vec<u8> {
+    common::give_inter();
     let html = format!(
         "<!doctype html><style>body{{margin:0;background:#fff;color:#000}}p{{margin:0;padding:8px;font:32px/44px Inter}}</style><p>{body}</p>"
     );

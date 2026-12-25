@@ -1,8 +1,11 @@
-use kition_html_engine::{RenderOptions, Rendered, default_resources, render};
+mod common;
+
+use common::with_inter;
+use kition_html_engine::{RenderOptions, Rendered, render};
 use serde_json::Value;
 
 fn frame(script: &str) -> Result<Rendered, String> {
-    let mut resources = default_resources();
+    let mut resources = with_inter();
     resources.insert("/assets/Lora.ttf".into(), include_bytes!("../../../conformance/assets/Lora-Variable.ttf").to_vec());
     resources.insert("/assets/JetBrainsMono.ttf".into(), include_bytes!("../../../conformance/assets/JetBrainsMono-Variable.ttf").to_vec());
     let html = format!(

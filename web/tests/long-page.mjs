@@ -4,6 +4,8 @@
 // and requestAnimationFrame's time stood still; East Asian text was boxes, since only Inter was
 // loaded. The colours are read from the canvas the person sees.
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
+import { readFileSync } from 'node:fs'
+import { basename, extname } from 'node:path'
 import { chromium, webkit } from '@playwright/test'
 import { createServer } from 'vite'
 
@@ -15,8 +17,13 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
 page.setDefaultTimeout(15000)
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
+// The files the kit brings, by the names their files have in `resources/`: their content's.
+const brought = new Map(JSON.parse(readFileSync(new URL('../../resources.lock.json', import.meta.url), 'utf8')).files.map((file) => [`${file.sha256}${extname(file.path)}`, basename(file.path)]))
 const loaded = []
-page.on('response', (response) => { if (response.url().includes('/resources/fonts/') && response.ok()) loaded.push(response.url().split('/').at(-1)) })
+page.on('response', (response) => {
+  const file = brought.get(basename(new URL(response.url()).pathname))
+  if (file && response.ok()) loaded.push(file)
+})
 let failures = 0
 const step = (name, ok, detail = '') => {
   if (!ok) failures += 1

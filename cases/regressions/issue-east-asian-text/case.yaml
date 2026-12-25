@@ -5,6 +5,7 @@ intent: >-
   Chinese, Japanese and Korean text draws, in the editor and in the headless kit. A page that has
   such text names the file of the face that has it, however the page writes the text; the editor
   then loads that file, the text draws in it whichever file came first, and Latin text keeps Inter.
+  The executable reads the same files and holds none of them.
   Needs the kition-fonts checkout (KITION_FONTS_DIR, else ../kition-fonts).
 layer: gate
 dimension: fidelity

@@ -1,10 +1,13 @@
-use kition_html_engine::{RenderOptions, Rendered, default_resources, render};
+mod common;
+
+use common::with_inter;
+use kition_html_engine::{RenderOptions, Rendered, render};
 
 fn frame(script: &str) -> Result<Rendered, String> {
     let html = format!(
         "<!doctype html><style>body{{margin:0}}canvas{{display:block}}</style><canvas id=canvas width=320 height=180></canvas><script>function check(value,message){{if(!value)throw Error(message)}}const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');ctx.font='32px Inter';{script}</script>"
     );
-    let frame = render(&html, default_resources(), &RenderOptions { width: 320, height: 180, ..Default::default() })?;
+    let frame = render(&html, with_inter(), &RenderOptions { width: 320, height: 180, ..Default::default() })?;
     assert!(frame.diagnostics.is_empty(), "{:?}", frame.diagnostics);
     Ok(frame)
 }

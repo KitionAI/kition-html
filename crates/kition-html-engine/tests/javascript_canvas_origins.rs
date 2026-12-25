@@ -1,10 +1,13 @@
-use kition_html_engine::{RenderOptions, Rendered, default_resources, render};
+mod common;
+
+use common::with_inter;
+use kition_html_engine::{RenderOptions, Rendered, render};
 
 fn frame(script: &str) -> Result<Rendered, String> {
     let html = format!(
         "<!doctype html><style>body{{margin:0}}canvas{{display:block}}</style><canvas id=c width=160 height=128></canvas><script>const ctx=document.getElementById('c').getContext('2d');ctx.font='16px Inter';{script}</script>"
     );
-    let frame = render(&html, default_resources(), &RenderOptions { width: 160, height: 128, ..Default::default() })?;
+    let frame = render(&html, with_inter(), &RenderOptions { width: 160, height: 128, ..Default::default() })?;
     assert!(frame.diagnostics.is_empty(), "{:?}", frame.diagnostics);
     assert!(frame.rgba.as_chunks::<4>().0.iter().any(|p| p[0] < 128), "glyph is absent");
     Ok(frame)

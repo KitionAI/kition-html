@@ -1,8 +1,8 @@
-//! The fonts that are files of the kit's package in a page (Kition platform E9c): Inter, which every
+//! The fonts the kit brings as files (Kition platform E9c, `kit.json` `resources`): Inter, which every
 //! page needs, Droid Sans Fallback for Chinese and Japanese and Nanum Gothic for Korean, 5.8 MB
 //! together. The engine knows which characters each has before it has it, and asks for Inter and for
 //! the file of the first that has what a page's text needs ([`wanted`]). A page is laid out again once
-//! it came. Natively Inter is built in ([`crate::default_resources`]).
+//! it came.
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -17,10 +17,8 @@ use crate::{FONTS_GENERATION, read_font};
 static PACKAGE: [&PackagedFont; 3] = [&INTER_VARIABLE, &DROID_SANS_FALLBACK_FULL, &NANUM_GOTHIC_REGULAR];
 /// Inter's place in [`PACKAGE`].
 const INTER: usize = 0;
-/// Whether Inter is in this build: everywhere but in a page.
-const INTER_BUILT_IN: bool = cfg!(not(target_arch = "wasm32"));
-static STATE: Mutex<State> = Mutex::new(State { files: Package::new(&PACKAGE), came: [None, None, None] });
-/// Whether the engine's faces are files of the package: in a page.
+static STATE: Mutex<State> = Mutex::new(State::new());
+/// Whether the process asks for them ([`fonts_from_package`]).
 static IN_USE: AtomicBool = AtomicBool::new(cfg!(target_arch = "wasm32"));
 
 struct State {
@@ -30,13 +28,9 @@ struct State {
 }
 
 impl State {
-    /// Every file still to come, but Inter's where it is built in (`inter`).
-    fn new(inter: bool) -> Self {
-        let mut files = Package::new(&PACKAGE);
-        if inter {
-            files.settle(INTER_VARIABLE.file);
-        }
-        Self { files, came: [None, None, None] }
+    /// Every file still to come.
+    const fn new() -> Self {
+        Self { files: Package::new(&PACKAGE), came: [None, None, None] }
     }
 }
 
@@ -54,7 +48,7 @@ pub(crate) fn inter() -> Option<Arc<Vec<u8>>> {
     state().came.get(INTER).cloned().flatten()
 }
 
-/// Whether a file of the package is still to come; false in a process with every font built in.
+/// Whether a file of the package is still to come; false in a process that does not ask for them.
 pub fn awaits() -> bool {
     IN_USE.load(Ordering::Relaxed) && state().files.fonts().any(|(_, _, to_come)| to_come)
 }
@@ -113,22 +107,11 @@ pub fn add(file: &str, bytes: &[u8]) -> usize {
     faces
 }
 
-/// Has this process use the fonts a page has: the package's, as files still to come, but for Inter
-/// where this build has it. For the tests.
-#[doc(hidden)]
-pub fn as_in_a_page() {
-    page_with(INTER_BUILT_IN);
-}
-
-/// [`as_in_a_page`], with Inter still to come too: the page's resources are then those of a page
-/// ([`crate::default_resources`] gives it none). For the tests.
-#[doc(hidden)]
-pub fn as_in_a_page_without_inter() {
-    page_with(false);
-}
-
-fn page_with(inter: bool) {
-    *state() = State::new(inter);
+/// Has this process draw with the kit's fonts, their files still to come: what a page does by itself,
+/// and `kition-html` before it draws. Without it a process has the faces it is given ([`add`],
+/// [`crate::add_font`]) and asks for none.
+pub fn fonts_from_package() {
+    *state() = State::new();
     IN_USE.store(true, Ordering::Relaxed);
     FONTS_GENERATION.fetch_add(1, Ordering::SeqCst);
 }

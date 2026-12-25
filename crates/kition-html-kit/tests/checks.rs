@@ -5,6 +5,8 @@
 //! by the crate's `conformance` test.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod common;
+
 use std::path::Path;
 
 use kition_html_kit::HtmlDocument;
@@ -18,6 +20,7 @@ fn repo() -> &'static Path {
 }
 
 fn open(name: &str) -> HtmlDocument {
+    common::give_inter();
     let bytes = std::fs::read(repo().join("conformance").join(name)).unwrap_or_else(|error| panic!("{name}: {error}"));
     HtmlDocument::open(name, &bytes).unwrap()
 }

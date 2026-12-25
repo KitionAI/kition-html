@@ -1,4 +1,7 @@
-use kition_html_engine::{RenderOptions, Rendered, Session, default_resources, render};
+mod common;
+
+use common::with_inter;
+use kition_html_engine::{RenderOptions, Rendered, Session, render};
 
 fn source(options: &str, script: &str) -> String {
     format!(
@@ -9,7 +12,7 @@ fn options() -> RenderOptions {
     RenderOptions { width: 240, height: 80, ..Default::default() }
 }
 fn frame(options: &str, script: &str) -> Result<Rendered, String> {
-    let frame = render(&source(options, script), default_resources(), &self::options())?;
+    let frame = render(&source(options, script), with_inter(), &self::options())?;
     assert!(frame.diagnostics.is_empty(), "{:?}", frame.diagnostics);
     Ok(frame)
 }
@@ -43,7 +46,7 @@ fn selection_and_option_mutations_repaint_an_existing_session() -> Result<(), St
             frame("<option>Updated option</option><option>French</option>", "")?,
         ),
     ] {
-        let mut session = Session::new(&source(CHOICES, &format!("setTimeout(()=>{{{change}}},100)")), default_resources(), &options())?;
+        let mut session = Session::new(&source(CHOICES, &format!("setTimeout(()=>{{{change}}},100)")), with_inter(), &options())?;
         let before = session.frame(1.)?;
         session.advance(100)?;
         let after = session.frame(1.)?;
@@ -57,7 +60,7 @@ fn selection_and_option_mutations_repaint_an_existing_session() -> Result<(), St
 #[test]
 fn form_reset_restores_the_displayed_default_option() -> Result<(), String> {
     let script = "const choice=document.getElementById('choice');choice.value='fr';setTimeout(()=>document.getElementById('form').reset(),100)";
-    let mut session = Session::new(&source(CHOICES, script), default_resources(), &options())?;
+    let mut session = Session::new(&source(CHOICES, script), with_inter(), &options())?;
     assert_eq!(session.frame(1.)?.rgba, frame(CHOICES, "document.getElementById('choice').value='fr'")?.rgba);
     session.advance(100)?;
     assert_eq!(session.frame(1.)?.rgba, frame(CHOICES, "")?.rgba);
@@ -67,10 +70,10 @@ fn form_reset_restores_the_displayed_default_option() -> Result<(), String> {
 #[test]
 fn select_glyphs_rebuild_when_the_preview_scale_changes() -> Result<(), String> {
     let html = source(CHOICES, "");
-    let mut session = Session::new(&html, default_resources(), &options())?;
+    let mut session = Session::new(&html, with_inter(), &options())?;
     let first = session.frame(1.)?;
     let enlarged = session.frame(2.)?;
-    let expected = render(&html, default_resources(), &RenderOptions { scale: 2., ..options() })?;
+    let expected = render(&html, with_inter(), &RenderOptions { scale: 2., ..options() })?;
     assert_eq!(enlarged.rgba, expected.rgba);
     assert_eq!(session.frame(1.)?.rgba, first.rgba);
     Ok(())

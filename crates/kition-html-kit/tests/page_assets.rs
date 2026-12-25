@@ -6,6 +6,8 @@
 //! asset and is never resolved; a relative path to a file beside the page works as before.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod common;
+
 use std::path::Path;
 
 use base64::Engine as _;
@@ -21,7 +23,7 @@ const GREEN: [u8; 3] = [23, 211, 97];
 fn green_png() -> Vec<u8> {
     let page = "<!doctype html><style>html,body{margin:0;background:#17d361}</style>";
     let options = kition_html_engine::RenderOptions { width: 4, height: 4, ..Default::default() };
-    kition_html_engine::render(page, kition_html_engine::default_resources(), &options).unwrap().png().unwrap()
+    kition_html_engine::render(page, kition_html_engine::Resources::new(), &options).unwrap().png().unwrap()
 }
 
 fn pixel(rgba: &[u8], x: u32, y: u32) -> [u8; 3] {
@@ -73,6 +75,7 @@ fn a_page_draws_the_assets_it_names_once_the_preview_holds_their_bytes() {
 
 #[test]
 fn a_font_face_source_resolves_through_the_asset_store() {
+    common::give_inter();
     let lora = std::fs::read(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../conformance/assets/Lora-Variable.ttf"))).unwrap();
     let reference = asset_ref(&sha256_hex(&lora));
     let html = |source: &str| {

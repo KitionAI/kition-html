@@ -3,6 +3,8 @@
 //! from `fonts.rs`, whose fonts are added for the whole process.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod common;
+
 use std::path::Path;
 
 use kition_html_kit::HtmlDocument;
@@ -13,6 +15,7 @@ const H: u32 = 80;
 
 #[test]
 fn resource_fonts_take_the_generic_family_of_their_name() {
+    common::give_inter();
     let lora = std::fs::read(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../conformance/assets/Lora-Variable.ttf"))).unwrap();
     let draw = |family: &str| {
         let html = format!("<!doctype html><style>body{{margin:0;background:#fff}}p{{margin:8px;font:40px {family}}}</style><p>Hamburgefonts</p>");

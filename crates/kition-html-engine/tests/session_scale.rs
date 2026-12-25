@@ -1,4 +1,7 @@
-use kition_html_engine::{RenderOptions, Session, default_resources, render};
+mod common;
+
+use common::with_inter;
+use kition_html_engine::{RenderOptions, Session, render};
 
 #[test]
 fn changing_scale_rebuilds_transforms_overflow_and_device_rounded_borders() -> Result<(), String> {
@@ -14,10 +17,10 @@ fn changing_scale_rebuilds_transforms_overflow_and_device_rounded_borders() -> R
         let html = format!(
             "<!doctype html><style>body{{margin:24px;font:16px/24px Inter}}#box{{width:160px;height:64px;background:#5645d4}}{css}</style><main id=stage><section><div id=box></div></section></main>"
         );
-        let mut session = Session::new(&html, default_resources(), &options)?;
+        let mut session = Session::new(&html, with_inter(), &options)?;
         for scale in [1., 1.5, 2., 1., 2., 1.5] {
             let actual = session.frame(scale)?;
-            let expected = render(&html, default_resources(), &RenderOptions { scale, ..options.clone() })?;
+            let expected = render(&html, with_inter(), &RenderOptions { scale, ..options.clone() })?;
             assert_eq!(actual.geometry, expected.geometry, "geometry: {css} at {scale}");
             assert!(actual.rgba == expected.rgba, "pixels: {css} at {scale}");
         }
@@ -28,7 +31,7 @@ fn changing_scale_rebuilds_transforms_overflow_and_device_rounded_borders() -> R
 #[test]
 fn scale_changes_preserve_live_script_state_and_do_not_repeat_initialization() -> Result<(), String> {
     let html = "<!doctype html><style>body{margin:0}#box{width:100px;height:80px;transform:translate(20px,20px);background:red}</style><div id=box></div><script>let clicks=0;document.body.onclick=()=>{document.getElementById('box').style.background=++clicks===1?'#5645d4':'#1f9d4c'}</script>";
-    let mut session = Session::new(html, default_resources(), &RenderOptions::default())?;
+    let mut session = Session::new(html, with_inter(), &RenderOptions::default())?;
     session.click(30., 30.)?;
     for scale in [2., 1.5, 1.] {
         let image = session.frame(scale)?;

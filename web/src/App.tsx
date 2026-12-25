@@ -5,6 +5,7 @@ import {
   type CommentAnchor, type CommentsOptions, type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool, type KitViewState, type RasterView,
 } from '@kition/sdk/editor'
 import manifest from '../../kit.json'
+import { engineManifest } from './engine'
 import { SourceBox, type SourceMatch } from './SourceBox'
 import { charOffset, displayed, fileOffset, inputSource, updateField, utf16Offset } from './sourceText'
 import { PageReplacement } from './PageReplacement'
@@ -74,15 +75,12 @@ const ZH_DIAGNOSTICS: Record<string, (message: string) => string> = {
 const diagnosticText = (locale: string) => (item: { code: string; message: string }) =>
   `${item.code}: ${locale.startsWith('zh') ? ZH_DIAGNOSTICS[item.code]?.(item.message) ?? item.message : item.message}`
 
-/** The commands that write only comment threads (kit.json `collaboration.comments.commands`): a commenter runs them. */
-const COMMENT_COMMANDS = manifest.collaboration.comments.commands
-
 /** Whether each of the engine's commands writes, from its catalogue: read once per page. */
 type Writes = { current: Map<string, boolean> }
 const writesOf = (writes: Writes) => (command: string) => writes.current.get(command)
 
 export function App({ host }: { host: HostConnection }) {
-  const engine = useMemo(() => ({ kitId: manifest.id, base: new URL('./engine/', document.baseURI).href, module: 'kition_html_kit', documentClass: 'HtmlDocument', commentCommands: COMMENT_COMMANDS, sharedComments: manifest.collaboration.comments.shared, collaboration: manifest.collaboration }), [])
+  const engine = useMemo(engineManifest, [])
   const writes = useRef(new Map<string, boolean>())
   // The person's view (page and camera) as the host keeps it after each save (viewState.ts).
   const keptView = useRef<(() => KitViewState | undefined) | null>(null)

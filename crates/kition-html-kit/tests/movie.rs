@@ -1,5 +1,7 @@
 //! The export clock starts at page load and is separate from the running preview.
 #![allow(clippy::unwrap_used)]
+mod common;
+
 use kition_html_kit::HtmlDocument;
 use kition_kit::KitDocument;
 use kition_media_playback::VideoClock;
@@ -7,6 +9,7 @@ use serde_json::json;
 
 #[test]
 fn movie_has_its_own_timer_and_preserves_preview() {
+    common::give_inter();
     let html = br#"<!doctype html><style>body{margin:0}div{width:64px;height:64px;background:red}</style><div></div><script>setTimeout(()=>document.querySelector('div').style.background='blue',400)</script>"#;
     let mut page = HtmlDocument::open("Page.html", html).unwrap();
     page.set_viewport(63, 47, false).unwrap();

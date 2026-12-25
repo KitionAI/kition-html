@@ -1,5 +1,6 @@
 //! Regression: the executable drew Chinese, Japanese and Korean as boxes, so an agent's preview had
-//! none of such text. The faces of the editor are built in (`build.rs`).
+//! none of such text. It draws with the faces of the editor, files the kit's lock lists, read beside the
+//! executable or in the machine's folder for all kits; the executable holds none of them.
 use std::{
     fs,
     io::Write,
@@ -40,6 +41,19 @@ fn the_executable_draws_chinese_japanese_and_korean() -> Result {
         let picture = drawn(name, text)?;
         assert!(!pictures.contains(&picture), "{name} draws its own glyph");
         pictures.push(picture);
+    }
+    Ok(())
+}
+
+#[test]
+fn the_executable_holds_no_font() -> Result {
+    let program = fs::read(env!("CARGO_BIN_EXE_kition-html"))?;
+    let files = kition_resources::RepositoryFiles::of(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?;
+    for path in files.paths() {
+        let font = files.read(path)?;
+        // A stretch from its middle, where outlines are: no other file has the same.
+        let part = font.get(font.len() / 2..font.len() / 2 + 64).ok_or("a font of some size")?;
+        assert!(!program.windows(part.len()).any(|window| window == part), "{path} is compiled in");
     }
     Ok(())
 }

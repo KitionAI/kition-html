@@ -31,12 +31,11 @@ looked at is drawn (the engine's `area_frame`), so its length does not set what 
 that sets a viewport itself (`setViewport`) is shown that viewport. The MP4 (`src/movie.rs`) shows the
 page to its end, at most 1920 x 2880 CSS pixels.
 
-In a page the fonts are files of the package, Inter too, which every page asks for; only in the
-executable is it built in. When a page's source, or a file it loads, has a character Inter lacks,
-the engine names the font file that has it (`packageResources`, the platform's rule E9c;
-`crates/kition-html-engine/src/package.rs`) and the editor reads that one from the package: Droid Sans
-Fallback (Chinese and Japanese), else Nanum Gothic (Korean). The headless executable has the same two
-built in.
+The fonts are files the kit brings (`resources.lock.json`), in neither the engine nor the executable.
+Every page asks for Inter. When a page's source, or a file it loads, has a character Inter lacks, the
+engine names the font file that has it (`packageResources`, the platform's rule E9c;
+`crates/kition-html-engine/src/package.rs`), and the editor or the executable gives it that one: Droid
+Sans Fallback (Chinese and Japanese), else Nanum Gothic (Korean).
 
 ## The document
 
@@ -80,7 +79,7 @@ back (`setAsset`). The headless executable reads no linked file and no asset.
 ## Guides
 
 - [Native rendering](features/native-rendering.md): the `kition-html` executable renders a page
-  to PNG (`render`) or previews it in a terminal (`preview`), with a bundled Inter font and no file
+  to PNG (`render`) or previews it in a terminal (`preview`), with the kit's fonts and no other file
   or network access beyond the page and its asset directory.
 - [Shared WASM engine](features/wasm-engine.md): the `KitDocument` engine contract and the
   WebAssembly build (`tools/build-wasm.sh`, `tools/check-sdk.sh`).

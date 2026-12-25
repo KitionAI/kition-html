@@ -1,4 +1,7 @@
-use kition_html_engine::{RenderOptions, Rendered, Session, default_resources, render};
+mod common;
+
+use common::with_inter;
+use kition_html_engine::{RenderOptions, Rendered, Session, render};
 
 fn source(css: &str, value: &str) -> String {
     format!(
@@ -35,7 +38,7 @@ fn single_line_controls_contribute_a_font_baseline_without_extra_descender_space
         ("input{height:64px}", 86.),
     ] {
         for text in ["", "Input text"] {
-            let image = render(&source(css, text), default_resources(), &options())?;
+            let image = render(&source(css, text), with_inter(), &options())?;
             assert_eq!(geometry(&image, "input")?["height"], expected_height, "{css}");
             assert_eq!(geometry(&image, "line")?["height"], expected_height, "{css}");
             assert_eq!(geometry(&image, "after")?["y"], expected_height, "{css}");
@@ -46,7 +49,7 @@ fn single_line_controls_contribute_a_font_baseline_without_extra_descender_space
 
 #[test]
 fn input_text_alignment_uses_the_content_width_and_direction() -> Result<(), String> {
-    let frame = |css| render(&source(css, "Input"), default_resources(), &options());
+    let frame = |css| render(&source(css, "Input"), with_inter(), &options());
     let left = ink_bounds(&frame("")?).ok_or("missing left text")?;
     let center = ink_bounds(&frame("input{text-align:center}")?).ok_or("missing centered text")?;
     let right = ink_bounds(&frame("input{text-align:right}")?).ok_or("missing right text")?;
@@ -61,12 +64,12 @@ fn input_text_alignment_uses_the_content_width_and_direction() -> Result<(), Str
 
 #[test]
 fn long_input_values_stay_on_one_line_and_keep_repeated_spaces() -> Result<(), String> {
-    let short = render(&source("input{width:80px}", "Input"), default_resources(), &options())?;
-    let long = render(&source("input{width:80px}", "Input text must stay on a single line"), default_resources(), &options())?;
+    let short = render(&source("input{width:80px}", "Input"), with_inter(), &options())?;
+    let long = render(&source("input{width:80px}", "Input text must stay on a single line"), with_inter(), &options())?;
     assert_eq!(geometry(&short, "after")?["y"], geometry(&long, "after")?["y"]);
     assert_eq!(ink_bounds(&short).ok_or("short text")?[3], ink_bounds(&long).ok_or("long text")?[3]);
-    let spaced = render(&source("", "Input    text"), default_resources(), &options())?;
-    let collapsed = render(&source("", "Input text"), default_resources(), &options())?;
+    let spaced = render(&source("", "Input    text"), with_inter(), &options())?;
+    let collapsed = render(&source("", "Input text"), with_inter(), &options())?;
     assert!(ink_bounds(&spaced).ok_or("spaced text")?[2] > ink_bounds(&collapsed).ok_or("collapsed text")?[2] + 8);
     Ok(())
 }
@@ -74,10 +77,10 @@ fn long_input_values_stay_on_one_line_and_keep_repeated_spaces() -> Result<(), S
 #[test]
 fn input_alignment_and_baseline_survive_scale_changes() -> Result<(), String> {
     let html = source("input{text-align:right}", "Input text");
-    let mut session = Session::new(&html, default_resources(), &options())?;
+    let mut session = Session::new(&html, with_inter(), &options())?;
     let initial = session.frame(1.)?;
     let scaled = session.frame(2.)?;
-    let fresh = render(&html, default_resources(), &RenderOptions { scale: 2., ..options() })?;
+    let fresh = render(&html, with_inter(), &RenderOptions { scale: 2., ..options() })?;
     assert_eq!(scaled.rgba, fresh.rgba);
     assert_eq!(session.frame(1.)?.rgba, initial.rgba);
     Ok(())

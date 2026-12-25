@@ -7,6 +7,8 @@
 //! The whole regression is one test: added fonts are the process's, so steps must not interleave.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod common;
+
 use std::path::{Path, PathBuf};
 
 use kition_html_kit::{HtmlDocument, add_font};
@@ -56,6 +58,7 @@ fn same(a: &[u8], b: &[u8]) -> bool {
 
 #[test]
 fn added_fonts_serve_generic_families_chinese_and_emoji() {
+    common::give_inter();
     let assets = repo().join("conformance/assets");
     let lora = read(assets.join("Lora-Variable.ttf"));
     let mono = read(assets.join("JetBrainsMono-Variable.ttf"));

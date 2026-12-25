@@ -36,22 +36,8 @@ pub use session_handle::SessionHandle;
 pub const ENGINE_REVISION: &str = "21edc92d90d8f8bedadd3f9ecb14b1ad950952eb";
 pub type Resources = BTreeMap<String, Vec<u8>>;
 
-/// The path a page's resources have the bundled Inter at.
+/// The path Inter has among a page's font files: a page that brings its own there draws with that.
 const INTER: &str = "/assets/Inter-Variable.ttf";
-
-/// Portable defaults shared by the CLI and SDK. Callers may replace this font
-/// or add resources before rendering; no operating-system fonts are consulted.
-/// The bundled Inter font is distributed under conformance/assets/Inter-OFL.txt.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn default_resources() -> Resources {
-    Resources::from([(INTER.into(), include_bytes!("../../../conformance/assets/Inter-Variable.ttf").to_vec())])
-}
-
-/// None in a page: Inter is a file of the kit's package there, as the other faces are ([`package`]).
-#[cfg(target_arch = "wasm32")]
-pub fn default_resources() -> Resources {
-    Resources::new()
-}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct RenderOptions {
@@ -146,7 +132,7 @@ static ADDED_FONTS: Mutex<Vec<Arc<Vec<u8>>>> = Mutex::new(Vec::new());
 static FONTS_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// Adds a font file (TrueType, OpenType or a collection; WOFF when built with it) for every page
-/// of the process: the executable's built-in ones, the CLI's. Answers how many
+/// of the process. Answers how many
 /// faces it added: 0 for bytes that are no font, or a file added before. The CSS generic families
 /// take the faces their family names say ([`FaceRole`]): a serif face serves `serif`, a monospace
 /// one `monospace`, an emoji face emoji, and a Chinese, Japanese or Korean face the characters the
@@ -184,8 +170,8 @@ fn misses_a_glyph(scene: &anyrender::Scene) -> bool {
     })
 }
 
-/// The fonts a page draws with: its resources' font files (the bundled Inter among them, also where
-/// it came as a file of the package), the package's others that came, then the fonts the host added.
+/// The fonts a page draws with: its resources' font files, Inter among them once it came, the kit's
+/// others that came ([`package`]), then the fonts the host added; no font of the operating system.
 fn page_fonts(resources: &Resources) -> Vec<Arc<Vec<u8>>> {
     let mut own: BTreeMap<&str, Arc<Vec<u8>>> = resources
         .iter()

@@ -3,6 +3,8 @@
 //! shows the page to its end.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod common;
+
 use kition_html_kit::HtmlDocument;
 use kition_kit::KitDocument;
 use kition_media_playback::VideoClock;
@@ -13,6 +15,7 @@ const WHITE: [u8; 4] = [255, 255, 255, 255];
 
 /// A page of `height` CSS pixels whose last 20 are green.
 fn tall(height: u32, script: &str) -> HtmlDocument {
+    common::give_inter();
     let source = format!(
         "<!doctype html><style>body{{margin:0;background:#fff}}#top{{height:{}px}}#end{{height:20px;background:#0f0}}</style><div id=top></div><div id=end></div><script>{script}</script>",
         height - 20
@@ -46,6 +49,7 @@ fn the_editor_shows_a_page_to_its_end() {
 
 #[test]
 fn a_part_of_the_page_is_the_same_wherever_it_is_drawn_from() {
+    common::give_inter();
     let lines: String = (0..120).map(|line| format!("<p>Line {line} of a long page</p>")).collect();
     let page = HtmlDocument::open("Lines.html", format!("<!doctype html><body>{lines}").as_bytes()).unwrap();
     assert!(page.height() > 2000, "{}", page.height());
@@ -60,6 +64,7 @@ fn a_part_of_the_page_is_the_same_wherever_it_is_drawn_from() {
 
 #[test]
 fn the_size_follows_edits_and_scripts() {
+    common::give_inter();
     let mut page = tall(1500, "setTimeout(()=>document.getElementById('end').style.height='900px',400)");
     page.execute("preview.advance", json!({ "duration": 500 })).unwrap();
     assert_eq!(page.height(), 2380, "a script made it longer");
@@ -115,6 +120,7 @@ fn a_movie_shows_the_page_to_its_end() {
 
 #[test]
 fn a_movie_plays_css_animations() {
+    common::give_inter();
     let page = "<!doctype html><style>body{margin:0}@keyframes turn{from{background:#ff0000}to{background:#0000ff}}div{height:480px;animation:turn 1s linear forwards}</style><div></div>";
     let mut video = movie(&HtmlDocument::open("Turn.html", page.as_bytes()).unwrap(), json!({ "fps": 4, "duration": 1250 }));
     for (time, red, blue) in [(0.0, 255, 0), (0.5, 128, 128), (1.0, 0, 255)] {

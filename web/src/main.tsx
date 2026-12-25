@@ -1,16 +1,14 @@
 import { createRoot } from 'react-dom/client'
-import { connectHost, createKitStrings, defineKitUi } from '@kition/sdk/editor'
+import { connectHost, createKitStrings, defineKitUi, pageFonts } from '@kition/sdk/editor'
 import '@kition/sdk/editor/styles.css'
 import './app.css'
 import { App } from './App'
+import { engineManifest, FONTS } from './engine'
 import { htmlMenus } from './menus'
 import manifest from '../../kit.json'
 import './commandIcons'
 
 const root = createRoot(document.getElementById('root')!)
-const font = new FontFace('Inter', `url(${new URL('./resources/fonts/Inter-Variable.ttf', document.baseURI).href})`, { weight: '100 900' })
-document.fonts.add(font)
-void font.load().catch(() => undefined)
 const alone = window.setTimeout(() => root.render(<p className="kui-message">Open an HTML file from your workspace to use this editor.</p>), 3000)
 // `agent`: kit.json's agent section, so an agent's `ai/run` through the editor is refused the
 // commands and parameters kept for a person (`agent.editorOnly`), as the headless kit refuses them.
@@ -20,6 +18,7 @@ void connectHost({
   ui: defineKitUi({ menus: htmlMenus(createKitStrings({}, 'en-US')), tools: [], panels: [{ id: 'panel:source', label: 'source' }], tabs: [], groups: [], controls: [] }),
 }).then((host) => {
   window.clearTimeout(alone)
+  pageFonts(engineManifest(), FONTS)
   root.render(<App host={host} />)
 }).catch((error: unknown) => {
   window.clearTimeout(alone)

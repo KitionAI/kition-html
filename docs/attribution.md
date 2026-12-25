@@ -3,10 +3,10 @@
 Third-party code and non-code assets in this repository, with their source and license. Kition
 HTML's own code is under the Apache License 2.0 ([LICENSE](../LICENSE)); [NOTICE](../NOTICE) names the
 projects it includes. The kit package also carries its Rust dependencies' licenses in
-`engine/licenses/` and the licenses of the fonts it bundles in `resources/fonts/`: Inter (OFL-1.1), Droid Sans
-Fallback (Apache-2.0) and Nanum Gothic (OFL-1.1). The last two are also built into the `kition-html`
-executable; they come from a kition-fonts checkout ([development.md](development.md#fonts)) and are
-not in this repository.
+`engine/licenses/`. The fonts pages are drawn with, Inter (OFL-1.1), Droid Sans Fallback (Apache-2.0) and
+Nanum Gothic (OFL-1.1), are in neither the package nor the `kition-html` executable:
+`resources.lock.json` lists them, each with its SHA-256, its license file and the npm package it comes
+in, and the host lends the ones a page needs ([development.md](development.md#fonts)).
 
 ## Vendored code
 
@@ -31,7 +31,7 @@ changed in each is listed in [vendor/README.md](../vendor/README.md).
 |---|---|---|---|---|
 | `vendor/blitz-dom/assets/default.css` | Mozilla contributors (the file keeps Mozilla's MPL-2.0 header, the XUL namespace and Mozilla bug references); Blitz contributors; modified by Kition HTML contributors | Blitz, same revision | MPL-2.0, per the file's header (not Blitz's MIT OR Apache-2.0); license text in `vendor/stylo/LICENSE-MPL-2.0` | The user-agent style sheet, compiled into the engine (`DEFAULT_CSS` in `vendor/blitz-dom/src/lib.rs`); changes in vendor/README.md |
 | `vendor/blitz-dom/assets/moz-bullet-font.ttf` | Mozilla (designer Mats Palmgren) | Mozilla Bullet 1.1 from [Mozilla Gecko](https://hg.mozilla.org/mozilla-central/rev/7d5056c95c12) (`layout/style/res/Mozilla_Bullet.ttf`, Bug 1903922), a byte copy; `default.css` embeds the same font (`Mozilla_Bullet.woff2`) in its `-moz-bullet-font` `@font-face`, as Gecko's `html.css` does | SIL Open Font License 1.1, named in the font's metadata | `BULLET_FONT` in `vendor/blitz-dom/src/lib.rs`; Kition HTML paints list markers as shapes and does not draw with it; see `vendor/blitz-dom/assets/moz-bullet-font.LICENSE.md` |
-| `conformance/assets/Inter-Variable.ttf` | The Inter Project Authors | [Inter](https://github.com/rsms/inter) | SIL Open Font License 1.1 | `conformance/assets/Inter-OFL.txt` |
+| `conformance/assets/Inter-Variable.ttf` | The Inter Project Authors | [Inter](https://github.com/rsms/inter) | SIL Open Font License 1.1 | `conformance/assets/Inter-OFL.txt`; for the tests |
 | `conformance/assets/JetBrainsMono-Variable.ttf` | The JetBrains Mono Project Authors | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | SIL Open Font License 1.1 | `conformance/assets/JetBrainsMono-OFL.txt` |
 | `conformance/assets/Lora-Variable.ttf` | The Lora Project Authors | [Lora](https://github.com/cyrealtype/Lora-Cyrillic) | SIL Open Font License 1.1 | `conformance/assets/Lora-OFL.txt` |
 | `conformance/basic.html`, `conformance/check-*.html`, `conformance/edit.json`, `conformance/*-cases.json`, `conformance/*-metrics.json`, `conformance/canvas-spacing-grammar.json` | Kition HTML contributors | written for this repository | Apache-2.0 | The KHP conformance fixtures and the engine tests' expected values |

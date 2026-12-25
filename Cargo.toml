@@ -14,6 +14,8 @@ publish = false
 [workspace.dependencies]
 # kition-sdk, pinned by commit (one revision for every crate of it)
 kition-headless = { git = "https://github.com/KitionAI/kition-sdk", rev = "0a76ab86284206d45ac8601386e5b4d72a9657f0" }
+# The files the kit brings, beside the executable a build writes.
+kition-resources = { git = "https://github.com/KitionAI/kition-sdk", rev = "0a76ab86284206d45ac8601386e5b4d72a9657f0" }
 kition-media-assembly = { git = "https://github.com/KitionAI/kition-sdk", rev = "0a76ab86284206d45ac8601386e5b4d72a9657f0" }
 kition-media-playback = { git = "https://github.com/KitionAI/kition-sdk", rev = "0a76ab86284206d45ac8601386e5b4d72a9657f0" }
 kition-kit-server = { git = "https://github.com/KitionAI/kition-sdk", rev = "0a76ab86284206d45ac8601386e5b4d72a9657f0" }

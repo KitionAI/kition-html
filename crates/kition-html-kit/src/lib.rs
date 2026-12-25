@@ -1,7 +1,7 @@
 //! Experimental KitDocument adapter. Rendering uses the same CPU engine as the CLI. Under engine
 //! contract 2 the page is a KDM state ([`model`], schema `kit.html` v1): commands are its
 //! transactions, undo is per person and per agent, and KDM states exchange changes.
-use kition_html_engine::{RenderOptions, Resources, SessionHandle, default_resources};
+use kition_html_engine::{RenderOptions, Resources, SessionHandle};
 
 /// Adds a font file for every page: see [`kition_html_engine::add_font`].
 pub use kition_html_engine::add_font;
@@ -56,6 +56,9 @@ mod movie;
 mod size_tests;
 #[cfg(test)]
 mod stored_values_tests;
+#[cfg(test)]
+#[path = "../tests/common/mod.rs"]
+mod test_fonts;
 mod view;
 
 use model::{HtmlModel, validate_source, write_source};
@@ -133,7 +136,7 @@ pub struct HtmlDocument {
     /// The size of what is shown ([`KitDocument::width`], [`KitDocument::height`]), once laid out.
     size: std::cell::Cell<Option<(u32, u32)>>,
     script: RefCell<Option<SessionHandle>>,
-    /// The added fonts the page was last laid out with ([`kition_html_engine::fonts_generation`]).
+    /// The fonts the page was last laid out with ([`kition_html_engine::fonts_generation`]).
     fonts: std::cell::Cell<u64>,
     /// Whether the source as it is was looked through for the package's fonts it needs.
     fonts_looked: std::cell::Cell<bool>,
@@ -150,6 +153,8 @@ impl HtmlDocument {
     }
 
     fn from_session(session: KitSession<HtmlModel>) -> Self {
+        #[cfg(test)]
+        test_fonts::give_inter();
         Self {
             saved: session.model().source().to_owned(),
             saved_threads: comments::fingerprint(session.kdm_state()),
@@ -159,7 +164,7 @@ impl HtmlDocument {
             revision: 0,
             options: RenderOptions::default(),
             whole_page: true,
-            resources: default_resources(),
+            resources: Resources::new(),
             cache: RefCell::new(None),
             size: std::cell::Cell::new(None),
             script: RefCell::new(None),
@@ -1135,7 +1140,7 @@ mod tests {
         let source = "<!doctype html><style>body{margin:0;background:white;color:black;font:24px/32px Inter}</style>Shared default text";
         let mut doc = HtmlDocument::open("text.html", source.as_bytes())?;
         doc.set_viewport(300, 64, false)?;
-        let native = kition_html_engine::render(source, default_resources(), &RenderOptions { width: 300, height: 64, ..Default::default() })?;
+        let native = kition_html_engine::render(source, Resources::new(), &RenderOptions { width: 300, height: 64, ..Default::default() })?;
         assert_eq!(doc.render_png()?, native.png()?);
         assert!(native.rgba.as_chunks::<4>().0.iter().filter(|pixel| pixel[0] < 200).count() > 300);
         assert!(native.diagnostics.is_empty());

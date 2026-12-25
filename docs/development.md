@@ -79,22 +79,21 @@ first (`pnpm --filter @kition/sdk build` in kition-sdk, `pnpm build` in kition-t
 `pnpm engine` in `web/` runs `web/scripts/build-engine.sh`: it runs `tools/build-wasm.sh`, which
 builds the WebAssembly engine (`crates/kition-html-kit`) into `engine/` and needs wasm-bindgen-cli
 0.2.129 (set `WASM_BINDGEN` to that executable; without one it downloads it), then copies `engine/`
-to `web/public/engine/` and the fonts (below) to `web/public/resources/fonts/`; [features/wasm-engine.md](features/wasm-engine.md) describes
+to `web/public/engine/` and the fonts (below) to `web/public/resources/`; [features/wasm-engine.md](features/wasm-engine.md) describes
 building and checking it. `pnpm dev` in `web/` serves the editor in
 the development host (`web/dev.html`).
 
 ### Fonts
 
-Inter is in this repository (`conformance/assets/`) and in the executable. The faces of Chinese,
-Japanese and Korean come from a [kition-fonts](https://github.com/KitionAI/kition-fonts) checkout
-next to this repository, or the one `KITION_FONTS_DIR` names. Building the executable, `pnpm engine`
-and the font tests need it, and say which file is missing. Without the checkout, put the files in a
-folder of the same layout and set `KITION_FONTS_DIR` to it:
-
-| File | Face | License | Source |
-|---|---|---|---|
-| `fonts/droid-sans-fallback/DroidSansFallbackFull.ttf` | Droid Sans Fallback (Chinese, Japanese) | Apache-2.0, `fonts/droid-sans-fallback/NOTICE` | <https://android.googlesource.com/platform/frameworks/base/+/cac6285b48e88e118f69992d5c97d56163b6274c/data/fonts/DroidSansFallbackFull.ttf>, license: the `NOTICE` file in the same folder |
-| `fonts/nanum-gothic/NanumGothic-Regular.ttf` | Nanum Gothic (Korean) | OFL-1.1, `fonts/nanum-gothic/OFL.txt` | <https://github.com/google/fonts/raw/45e3d5269e4a17d823f6d84470bc084dc5ae46f6/ofl/nanumgothic/NanumGothic-Regular.ttf>, license `ofl/nanumgothic/OFL.txt` at the same commit |
+Neither the engine nor the executable holds a font. `kit.json` names the groups the kit draws with
+(`resources`): Inter, Droid Sans Fallback (Chinese, Japanese) and Nanum Gothic (Korean).
+`resources.lock.json` lists their files with their SHA-256, license and npm package; kition-sdk's
+`tools/resources.mjs lock --kit .` writes it from a [kition-fonts](https://github.com/KitionAI/kition-fonts)
+checkout beside this repository (or `KITION_FONTS_DIR`). `pnpm engine` copies them into
+`web/public/resources/`, and `apps/kition-html/build.rs` beside the executable it builds, each named by
+its SHA-256; the packages have the list and not the fonts, which the host lends. The font tests need the
+checkout too, and say which file is missing. The other tests draw with the Inter in
+`conformance/assets/`.
 
 ### Render a page from the command line
 
@@ -107,6 +106,9 @@ target/debug/kition-html render conformance/basic.html \
 target/debug/kition-html preview conformance/basic.html \
   --assets conformance/assets --columns 100 --max-rows 40
 ```
+
+It reads the kit's fonts from `resources/` beside it, or from the folder Kition keeps for every kit
+(`~/.kition/resources`), and says which one is missing.
 
 ### The headless executable and MCP
 

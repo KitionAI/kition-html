@@ -7,14 +7,13 @@ target/debug/kition-html render conformance/basic.html \
   --assets conformance/assets --width 640 --height 480 --output preview.png
 ```
 
-The output must be a new file. The CLI and SDK share a bundled Inter default
-font, so plain HTML text renders without an asset directory. A native host adds more faces for every
-page with `add_font`: the CSS generic families take them by their family names (serif, monospace,
-emoji, and a Chinese, Japanese or Korean face for the characters the others lack). SVG text uses the
-same faces. Its [OFL license](../../conformance/assets/Inter-OFL.txt)
-must accompany redistributed binaries/packages; the WASM build copies it into
-`engine/`; vendored source licenses are copied into `engine/licenses/`. Supplied resources can replace the default font. The CLI reads only the supplied HTML and asset
-directory. Asset files are exposed under `/assets/`; the engine itself reads
+The output must be a new file. The CLI and the SDK draw with the fonts the kit brings
+([development.md](../development.md#fonts)): Inter, and the faces of Chinese, Japanese and Korean when the
+page has such text, so plain HTML text renders without an asset directory. A native host adds more faces
+for every page with `add_font`: the CSS generic families take them by their family names (serif,
+monospace, emoji, and a Chinese, Japanese or Korean face for the characters the others lack). SVG text
+uses the same faces. Supplied resources can replace the default font. Vendored source licenses are copied
+into `engine/licenses/`. The CLI reads only the supplied HTML, the asset directory and the kit's fonts. Asset files are exposed under `/assets/`; the engine itself reads
 neither the filesystem nor the network. Missing resources and unsupported
 filters are reported in the command's JSON result. PNG output is available to
 terminal tools, agents, image viewers, and the WASM SDK's `renderPng()` method.

@@ -3,6 +3,8 @@
 //! it is, and a missing file's diagnostic names the element that asks for it in the same form.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 
+mod common;
+
 use base64::Engine as _;
 use kition_html_kit::HtmlDocument;
 use kition_kit::KitDocument;
@@ -14,6 +16,7 @@ const PAGE: &str = "<!doctype html><html><head><title>Rows</title><style>body{ma
 <p><img src=\"one.png\" width=\"40\" height=\"20\"><img src=\"two.png\" width=\"40\" height=\"20\"></p></body></html>";
 
 fn page() -> HtmlDocument {
+    common::give_inter();
     HtmlDocument::open("Rows.html", PAGE.as_bytes()).unwrap()
 }
 
@@ -83,6 +86,7 @@ fn a_target_that_is_not_drawn_is_refused() {
 
 /// A page of `height` CSS pixels whose last 20 are green.
 fn tall(height: u32) -> HtmlDocument {
+    common::give_inter();
     let source = format!(
         "<!doctype html><style>body{{margin:0;background:#fff}}#top{{height:{}px}}#end{{height:20px;background:#0f0}}</style><div id=top></div><div id=end></div>",
         height - 20
@@ -92,6 +96,7 @@ fn tall(height: u32) -> HtmlDocument {
 
 #[test]
 fn a_page_is_drawn_to_the_end_of_its_content() {
+    common::give_inter();
     for (height, scale) in [(1500, 1.0), (1500, 2.0), (700, 0.5)] {
         let answer = tall(height).execute("file.render", json!({ "scale": scale })).unwrap();
         let picture = decoded(&answer).unwrap();

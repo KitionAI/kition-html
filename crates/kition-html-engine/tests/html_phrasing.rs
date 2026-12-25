@@ -1,11 +1,14 @@
-use kition_html_engine::{RenderOptions, Rendered, default_resources, render};
+mod common;
+
+use common::with_inter;
+use kition_html_engine::{RenderOptions, Rendered, render};
 
 fn frame(css: &str, markup: &str, scale: f64) -> Result<Rendered, String> {
     render(
         &format!(
             "<!doctype html><style>body{{margin:24px;background:white;color:#1a1a1a;font:16px/24px Inter}}p{{margin:0;width:70px;border:1px solid #5645d4;{css}}}</style><main id=stage><p id=box>{markup}</p></main>"
         ),
-        default_resources(),
+        with_inter(),
         &RenderOptions { width: 400, height: 260, scale, ..Default::default() },
     )
 }

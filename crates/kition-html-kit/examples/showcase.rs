@@ -24,7 +24,7 @@ use kition_html_kit::HtmlDocument as Doc;
 use kition_kit::KitDocument;
 use serde_json::{Map, Value, json};
 
-/// The page draws with the bundled Inter and the faces its host adds: this builder is the host
+/// The page draws with the kit's fonts and the faces its host adds: this builder is the host
 /// here, adding a sample's `fonts:` (kition-fonts).
 fn add_font(bytes: &[u8]) -> usize {
     kition_html_kit::add_font(bytes)
@@ -99,6 +99,10 @@ fn render(doc: &Doc, max: u32, area: Option<&Value>, path: &str) -> Result<[u32;
 
 fn build(request: &Value) -> Result<Value, String> {
     let started = Instant::now();
+    let kit = kition_resources::RepositoryFiles::of(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?;
+    for path in kit.paths() {
+        Doc::add_package_resource(path, kit.read(path)?);
+    }
     for font in request["fonts"].as_array().map(Vec::as_slice).unwrap_or_default() {
         let path = font.as_str().ok_or("fonts: a path")?;
         let bytes = std::fs::read(path).map_err(|error| format!("{path}: {error}"))?;
