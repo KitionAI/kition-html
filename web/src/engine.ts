@@ -14,7 +14,6 @@ export function engineManifest(): KitModuleManifest {
     base: new URL('./engine/', document.baseURI).href,
     module: 'kition_html_kit',
     documentClass: 'HtmlDocument',
-    locked: true,
     commentCommands: COMMENT_COMMANDS,
     sharedComments: manifest.collaboration.comments.shared,
     collaboration: manifest.collaboration,
