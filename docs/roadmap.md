@@ -4,7 +4,7 @@
 
 ## Where it stands
 
-- Version 0.2.7 (`kit.json`), KHP level `agent-ready`, engine contract 2: the page is a KDM state, so
+- Version 0.2.2026122601 (`kit.json`), KHP level `agent-ready`, engine contract 2: the page is a KDM state, so
   KDM states exchange changes in order and undo is per person and per agent. One command edits the
   page: `file.setSource` writes the source as one undo step ([writing-format.md](writing-format.md)).
 - Fourteen catalogued features in [features.yaml](../features.yaml): twelve `has`, and two
