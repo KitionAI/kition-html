@@ -23,6 +23,7 @@ changed in each is listed in [vendor/README.md](../vendor/README.md).
 | `vendor/glifo/` | [Vello](https://github.com/linebender/vello) | 0.4.0 | Apache-2.0 OR MIT | `LICENSE-MIT`, `LICENSE-APACHE` |
 | `vendor/parley/` | [Parley](https://github.com/linebender/parley) | 0.12.0 | Apache-2.0 OR MIT | `LICENSE-MIT`, `LICENSE-APACHE` |
 | `vendor/stylo/` | [Stylo](https://github.com/servo/stylo) | 0.22.0 | MPL-2.0 | `LICENSE-MPL-2.0` |
+| `vendor/usvg/` | [resvg](https://github.com/linebender/resvg) | 0.48.1 | Apache-2.0 OR MIT | `LICENSE-MIT`, `LICENSE-APACHE` |
 | `vendor/vello_cpu/` | [Vello](https://github.com/linebender/vello) | 0.3.0 | Apache-2.0 OR MIT | `LICENSE-MIT`, `LICENSE-APACHE`; `LICENSE.skia` (BSD-style, Google Inc.) for code derived from Skia |
 
 ## Assets

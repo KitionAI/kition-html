@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/kition-html-engine", "crates/kition-html-kit", "apps/kition-html"]
-exclude = ["vendor/blitz-html", "vendor/blitz-vibey-script", "vendor/blitz-paint", "vendor/blitz-dom", "vendor/glifo", "vendor/parley", "vendor/stylo", "vendor/vello_cpu", "vendor/boa_parser"]
+exclude = ["vendor/blitz-html", "vendor/blitz-vibey-script", "vendor/blitz-paint", "vendor/blitz-dom", "vendor/glifo", "vendor/parley", "vendor/stylo", "vendor/usvg", "vendor/vello_cpu", "vendor/boa_parser"]
 default-members = ["crates/kition-html-engine", "apps/kition-html"]
 
 [workspace.package]
@@ -61,6 +61,7 @@ boa_parser = { path = "vendor/boa_parser" }
 vello_cpu = { path = "vendor/vello_cpu" }
 glifo = { path = "vendor/glifo" }
 parley = { path = "vendor/parley" }
+usvg = { path = "vendor/usvg" }
 
 [patch."https://github.com/DioxusLabs/stylo"]
 stylo = { path = "vendor/stylo" }

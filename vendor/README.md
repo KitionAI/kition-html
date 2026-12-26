@@ -5,6 +5,7 @@
 Their original MIT and Apache licenses are retained. `glifo` contains a separate
 glyph expansion fix documented below; `parley` contains logical-pixel metric
 quantization. `stylo` enables the existing container-query parser in Servo builds.
+`usvg` sets SVG text, described below.
 `vello_cpu` contains low-precision layer compositing and glyph coverage patches described below.
 `boa_parser` contains the EOF handling fix for named module exports described below.
 Other Blitz packages and all transitive versions stay pinned through Cargo.lock.
@@ -178,6 +179,15 @@ diagnostic and remains unsupported, as do complete mixed-script vertical font
 metrics and vertical atomic-inline placement. This is partial support for
 [CSS Writing Modes](https://www.w3.org/TR/css-writing-modes-3/#text-orientation).
 
+
+## usvg 0.48.1
+
+`usvg/` contains the runtime sources, normalized manifest, README, and original MIT and Apache
+licenses of [usvg 0.48.1](https://crates.io/crates/usvg/0.48.1), the SVG parser that sets the text of SVG
+images. Original crate checksum:
+`977d0a4abdef933f424a99fe09f95576e089b90aebc6f016a3bc813762493e91`.
+The root Cargo patch uses this copy on native and WASM. The command-line program and its dependency
+are omitted.
 
 ## Parley 0.12.0
 

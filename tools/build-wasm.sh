@@ -35,7 +35,7 @@ fi
 
 # Ship the terms for vendored sources and adapted rendering arithmetic.
 mkdir -p engine/licenses
-for component in blitz-html blitz-vibey-script blitz-dom blitz-paint glifo parley stylo vello_cpu boa_parser; do
+for component in blitz-html blitz-vibey-script blitz-dom blitz-paint glifo parley stylo usvg vello_cpu boa_parser; do
   for license in "vendor/$component"/LICENSE*; do
     if [[ -f "$license" ]]; then
       cp "$license" "engine/licenses/$component-$(basename "$license")"

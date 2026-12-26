@@ -18,6 +18,8 @@ Third-party material
 - Code adapted from Skia in vendor/vello_cpu: Copyright (c) 2011 Google Inc., BSD-3-Clause (below).
 - Parley (vendor/parley; https://github.com/linebender/parley): Copyright 2020 the Parley Authors,
   Apache-2.0 OR MIT, used under the MIT License (below).
+- usvg (vendor/usvg; https://github.com/linebender/resvg): Copyright 2017 the Resvg Authors,
+  Apache-2.0 OR MIT, used under the MIT License (below).
 - Stylo (vendor/stylo; https://github.com/servo/stylo) and Mozilla's user-agent style sheet
   (vendor/blitz-dom/assets/default.css), modified: MPL-2.0 (vendor/stylo/LICENSE-MPL-2.0); their
   source is in this repository, https://github.com/KitionAI/kition-html.
@@ -35,12 +37,13 @@ Third-party material
   stylo_static_prefs, stylo_traits, to_shmem, to_shmem_derive, app_units, cssparser, cssparser-macros,
   dtoa-short, uluru.
 
-MIT License (Blitz, Boa parser, Glifo, Vello CPU, Parley)
+MIT License (Blitz, Boa parser, Glifo, Vello CPU, Parley, usvg)
 
 Copyright (c) 2019 Jason Williams
 Copyright 2025 the Vello Authors
 Copyright 2020 the Vello Authors
 Copyright 2020 the Parley Authors
+Copyright 2017 the Resvg Authors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
