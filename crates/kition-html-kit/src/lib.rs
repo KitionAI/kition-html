@@ -145,9 +145,9 @@ pub struct HtmlDocument {
     /// The size of what is shown ([`KitDocument::width`], [`KitDocument::height`]), once laid out.
     size: std::cell::Cell<Option<(u32, u32)>>,
     script: RefCell<Option<SessionHandle>>,
-    /// The page's size as the preview opened it, before its scripts ran on: a movie's
-    /// ([`movie_pictures`](Self::movie_pictures)).
-    opened: std::cell::Cell<(u32, u32)>,
+    /// The page's size as a movie opens it, with the movie's files and the fonts there are
+    /// ([`movie_pictures`](Self::movie_pictures)); none until it is measured.
+    movie_opens: std::cell::Cell<Option<(u32, u32)>>,
     /// The fonts the page was last laid out with: the kit's ([`kition_html_engine::fonts_generation`])
     /// and those the host lent ([`lent::generation`]).
     fonts: std::cell::Cell<(u64, u64)>,
@@ -156,6 +156,8 @@ pub struct HtmlDocument {
     text: RefCell<Option<Vec<lent::PageText>>>,
     /// Whether the page ran on since it was laid out: a click, its scripts' time.
     ran: std::cell::Cell<bool>,
+    /// Whether a click changed the page since it was laid out: what it opened is the person's.
+    clicked: std::cell::Cell<bool>,
     /// Whether the source as it is was looked through for the package's fonts it needs.
     fonts_looked: std::cell::Cell<bool>,
     /// Where the last `edit.find` stood in the source (not part of the page).
@@ -187,27 +189,30 @@ impl HtmlDocument {
             cache: RefCell::new(None),
             size: std::cell::Cell::new(None),
             script: RefCell::new(None),
-            opened: std::cell::Cell::new((0, 0)),
+            movie_opens: std::cell::Cell::new(None),
             fonts: std::cell::Cell::new((kition_html_engine::fonts_generation(), lent::generation())),
             text: RefCell::new(None),
             ran: std::cell::Cell::new(false),
+            clicked: std::cell::Cell::new(false),
             fonts_looked: std::cell::Cell::new(false),
             find: common::FindState::default(),
         }
     }
 
-    /// A page laid out before a font came draws again with it. One that ran on keeps where it is when
-    /// the host lent the font: text a click brought up is what the font was asked for. Only a page with
-    /// text of an SVG image or on a canvas to set in that font starts again: a script drew the canvas
-    /// once, and only the start draws it as if the font had been there.
+    /// A page laid out before a font came draws again with it: from its start, so that its scripts
+    /// measure text in that font. One that a click changed keeps where it is, and so does one that only
+    /// ran on when the host lent the font: text the page brought up is what the font was asked for. A
+    /// page with text of an SVG image or on a canvas to set in that font starts again all the same: a
+    /// script drew the canvas once, and only the start draws it as if the font had been there.
     fn follow_fonts(&self) {
         let now = (kition_html_engine::fonts_generation(), lent::generation());
         let before = self.fonts.replace(now);
         if before == now {
             return;
         }
-        let kept = before.0 == now.0 && self.ran.get();
-        if kept && self.script.borrow().as_ref().is_some_and(|session| session.add_lent_fonts() == Ok(true)) {
+        let kept = self.clicked.get() || (before.0 == now.0 && self.ran.get());
+        if kept && self.script.borrow().as_ref().is_some_and(|session| session.add_fonts() == Ok(true)) {
+            self.movie_opens.set(None);
             self.draw_again();
         } else {
             self.lay_out_again();
@@ -328,16 +333,13 @@ impl HtmlDocument {
         self.follow_fonts();
         if self.script.borrow().is_none() {
             let session = SessionHandle::new(self.source().to_owned(), self.resources.clone(), self.options.clone())?;
-            self.opened.set(session.page_size()?);
+            if self.movie_files.is_empty() {
+                self.movie_opens.set(Some(session.page_size()?));
+            }
             self.script.replace(Some(session));
         }
         let script = self.script.borrow();
         call(script.as_ref().ok_or("script session is unavailable")?)
-    }
-
-    /// The page's size as the preview opened it, which its scripts may have changed since.
-    fn opened_size(&self) -> Result<(u32, u32), String> {
-        self.with_session(|_| Ok(self.opened.get()))
     }
 
     pub fn render_png(&self) -> Result<Vec<u8>, String> {
@@ -979,7 +981,9 @@ impl KitSessionDocument for HtmlDocument {
                         })
                     };
                     let (x, y) = (coordinate("x")?, coordinate("y")?);
-                    self.with_session(|session| session.click(x as f32, y as f32))?
+                    let changed = self.with_session(|session| session.click(x as f32, y as f32))?;
+                    self.clicked.set(self.clicked.get() || changed);
+                    changed
                 };
                 if changed {
                     self.ran.set(true);

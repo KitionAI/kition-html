@@ -280,8 +280,8 @@ pub struct BaseDocument {
     // Parley contexts
     /// A Parley font context
     pub(crate) font_ctx: Arc<Mutex<parley::FontContext>>,
-    /// The families of `font_ctx` that are the computer's ([`BaseDocument::add_lent_fonts`]).
-    pub(crate) lent_fonts: HashSet<parley::fontique::FamilyId>,
+    /// Whose the fonts of `font_ctx` are.
+    pub(crate) font_owners: crate::text_fonts::FontOwners,
     /// How the text scripts wrote on a canvas was set.
     pub(crate) canvas_fonts: Mutex<crate::text_fonts::TextFonts>,
     /// The fonts SVG text draws with ([`DocumentConfig::svg_fonts`]).
@@ -534,7 +534,7 @@ impl BaseDocument {
             nodes_to_stylesheet: BTreeMap::new(),
             stylesheet_generation: 0,
             font_ctx,
-            lent_fonts: HashSet::new(),
+            font_owners: config.font_owners,
             canvas_fonts: Mutex::default(),
             #[cfg(feature = "svg")]
             svg_fonts,
@@ -1395,42 +1395,18 @@ impl BaseDocument {
             Resource::Font(bytes, overrides) => {
                 let font = Blob::new(Arc::new(bytes));
 
-                // Build a `FontInfoOverride` from the `@font-face` descriptors
-                // captured during stylesheet parsing. Without this, parley
-                // reads the family name from the TTF's own metadata, which
-                // means CSS `font-family: 'Avenir Book'` won't match a font
-                // file that internally identifies as `Avenir 45 Book`.
-                let weight_override = overrides.weight.map(parley::fontique::FontWeight::new);
-                let info_override = parley::fontique::FontInfoOverride {
-                    family_name: overrides.family_name.as_deref(),
-                    weight: weight_override,
-                    style: overrides.style,
-                    ..Default::default()
-                };
-
                 // TODO: Investigate eliminating double-box
                 let mut global_font_ctx = self.font_ctx.lock().unwrap();
-                // The page's own font of a name comes before the computer's.
-                if let Some(name) = overrides.family_name.as_deref()
-                    && let Some(family) = global_font_ctx.collection.family_id(name)
-                    && self.lent_fonts.remove(&family)
-                {
-                    crate::text_fonts::forget_family(&mut global_font_ctx, family);
-                }
-                global_font_ctx
-                    .collection
-                    .register_fonts(font.clone(), Some(info_override));
+                self.font_owners
+                    .add_own(&mut global_font_ctx, font, overrides);
 
                 #[cfg(feature = "parallel-construct")]
                 {
                     rayon::broadcast(|_ctx| {
-                        let mut font_ctx = self
+                        let copy = self
                             .thread_font_contexts
-                            .get_or(|| RefCell::new(Box::new(global_font_ctx.clone())))
-                            .borrow_mut();
-                        font_ctx
-                            .collection
-                            .register_fonts(font.clone(), Some(info_override));
+                            .get_or(|| RefCell::new(Box::new(global_font_ctx.clone())));
+                        **copy.borrow_mut() = global_font_ctx.clone();
                     });
                 }
                 drop(global_font_ctx);
@@ -2223,8 +2199,11 @@ impl BaseDocument {
         // Color-scheme changes affect values that are resolved at cascade time
         // (`light-dark()`, system colors) without necessarily flipping any
         // media query result, so conservatively recascade the whole tree.
-        // Border widths can also be rounded to device pixels during cascade.
-        if changes.intersects(DeviceChanges::COLOR_SCHEME | DeviceChanges::SCALE) {
+        // Border widths can also be rounded to device pixels during cascade,
+        // and `ch` and `ex` are measured in the font a text is set in.
+        if changes.intersects(
+            DeviceChanges::COLOR_SCHEME | DeviceChanges::SCALE | DeviceChanges::FONTS,
+        ) {
             if let Some(root_id) = self.try_root_element().map(|el| el.id) {
                 self.nodes[root_id].set_restyle_hint(RestyleHint::recascade_subtree());
             }

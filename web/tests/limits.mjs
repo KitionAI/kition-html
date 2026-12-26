@@ -2,13 +2,26 @@
 // [chromium|webkit]. The source panel cut text put in at 1 MiB, though the kit takes a page of
 // 8 MiB; and the export dialog offered a minute for every page, though a movie of a long page holds
 // less, which the export said only after it was started. The length the dialog shows is the length of
-// the movie, also when it was kept from the export of a shorter page.
+// the movie, also when it was kept from the export of a shorter page. A font that comes later may lay
+// the page out longer: the dialog follows it, also while it is open.
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
+import { readFileSync } from 'node:fs'
 import { chromium, webkit } from '@playwright/test'
 import { createServer } from 'vite'
 
 const which = process.argv[2] === 'webkit' ? 'webkit' : 'chromium'
-const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+/** The kit's Chinese font, by its content: its file is served under that name. */
+const chinese = JSON.parse(readFileSync(new URL('../../resources.lock.json', import.meta.url), 'utf8')).files.find((file) => file.path.endsWith('/DroidSansFallbackFull.ttf')).sha256
+/** The requests for it that wait for their answer; null once it is served. */
+let held = []
+const holdFont = {
+  name: 'hold-font',
+  configureServer: ({ middlewares }) => void middlewares.use((request, _response, next) => {
+    if (held && request.url?.includes(chinese)) held.push(next)
+    else next()
+  }),
+}
+const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, plugins: [holdFont], server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const browser = await (which === 'webkit' ? webkit : chromium).launch()
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
@@ -90,6 +103,26 @@ try {
   step('a longer one becomes the longest', await fill('duration', '60000') === '13541', await field('duration').inputValue())
   step('and the frame rate says what it leaves room for', /Fps, at most 24/.test(await dialog.innerText()), await dialog.innerText())
   step('a shorter one leaves room for the fastest', await fill('duration', '3000') === '3000' && await fill('fps', '60') === '60' && /Duration, at most 5416 ms/.test(await dialog.innerText()), await dialog.innerText())
+  await kit.getByTestId('html-export-dialog-cancel').click()
+  await dialog.waitFor({ state: 'detached' })
+
+  // Chinese text whose font is on its way is boxes, four in a line; in the font it is three, and the
+  // page is 1600 pixels long, not 1200.
+  await write(`<!doctype html><title>Late</title><style>body{margin:0}p{margin:0;width:50px;font:16px/16px Inter}</style><p>${'\u4e2d'.repeat(300)}</p>`)
+  await until(async () => (await panel.getAttribute('data-picture')) === '640 1200')
+  const boxes = await until(async () => {
+    await openExport()
+    if (/Duration, at most 32541 ms/.test(await dialog.innerText())) return true
+    await kit.getByTestId('html-export-dialog-cancel').click()
+    await dialog.waitFor({ state: 'detached' })
+    return false
+  }, 100)
+  step('a page whose font is on its way says the longest movie of it as it is', boxes && held.length > 0, `${boxes ? 'said' : 'never said'}, ${held.length} held, ${await panel.getAttribute('data-picture')}`)
+  if (!boxes) await openExport()
+  const waiting = held
+  held = null
+  for (const answer of waiting) answer()
+  step('and the longest there is with the font, once it came', await until(async () => /Duration, at most 24375 ms/.test(await dialog.innerText())), await dialog.innerText())
   await kit.getByTestId('html-export-dialog-cancel').click()
   await dialog.waitFor({ state: 'detached' })
 

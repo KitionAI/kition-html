@@ -4,6 +4,10 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- What you opened in a page stays open when a font of the kit arrives after it. The page started again from the beginning.
+- A font a page brings later, by a script, is used for all text that names it, in place of the kit's or the computer's font of that name. Which one drew the text was not defined.
+- The name of a font in an SVG image may be written in any case, as in the rest of the page.
+- The longest movie the export dialog says follows a font that arrives later, also while the dialog is open. A page that font made longer was refused after Export.
 - A page with a form feed or another control character opens and is edited like any other. It did not open at all.
 - A movie waits, for at most ten seconds, for the files the page asks for while it runs, those a script asks for later included, and says which ones were not there. It was made without them when the workspace was still reading them, and nothing said so.
 - A page with many timers goes on. One whose timers fired more than 128 times in one step stopped for good. A timer that another one cancels in the same moment does not run any more.

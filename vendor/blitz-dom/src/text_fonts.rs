@@ -1,7 +1,9 @@
 //! The fonts the text of a document names, for a host that gives the document the fonts it asks
-//! for, and those of the computer the host lent.
+//! for, whose the fonts it has are, and those that come after it was laid out.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+#[cfg(feature = "svg")]
+use std::sync::Arc;
 
 use parley::fontique::{
     Blob, FamilyId, FontInfoOverride, FontStyle, FontWeight, FontWidth, GenericFamily, QueryFamily,
@@ -9,7 +11,9 @@ use parley::fontique::{
 };
 use parley::{FontContext, FontFamilyName};
 
+use crate::net::FontFaceOverrides;
 use crate::node::{ElementData, Node, NodeFlags, SpecialElementData};
+use crate::stylo_device::DeviceChanges;
 use crate::stylo_to_parley::{self, stylo};
 use crate::{BaseDocument, Document as _};
 
@@ -58,7 +62,15 @@ pub(crate) struct TextFonts {
     /// The ways of text that is part of a picture: of an SVG image, or what a script wrote on a
     /// canvas. A picture keeps the fonts it was drawn with.
     pictures: BTreeSet<Way>,
+    /// The characters of that text, by the families it names.
+    pictured: PictureText,
+    /// Whether an SVG image has text that found no font at all: its characters are not known.
+    unset: bool,
 }
+
+/// The characters of the text of a document's pictures, by the families it names (none for text
+/// that names only generic ones).
+pub type PictureText = BTreeMap<Vec<String>, BTreeSet<char>>;
 
 impl TextFonts {
     fn add(&mut self, way: Option<Way>, text: &str) {
@@ -69,6 +81,13 @@ impl TextFonts {
     }
 
     fn add_pictured(&mut self, way: Option<Way>, text: &str) {
+        let families = way.iter().flat_map(|(families, ..)| families);
+        let named = families.filter_map(|family| match family {
+            TextFamily::Named(name) => Some(name.clone()),
+            TextFamily::Generic(_) => None,
+        });
+        let characters = self.pictured.entry(named.collect()).or_default();
+        characters.extend(text.chars().filter(|ch| is_drawn(*ch)));
         self.pictures.extend(way.clone());
         self.add(way, text);
     }
@@ -122,6 +141,7 @@ impl TextFonts {
     fn add_image(&mut self, image: &crate::node::ImageData) {
         if let crate::node::ImageData::Svg(svg) = image {
             self.add_svg(svg.tree.root());
+            self.unset |= svg.lacks_font;
         }
     }
 
@@ -207,6 +227,22 @@ impl BaseDocument {
             found.text.entry(way.clone()).or_default().extend(text);
         }
         found.pictures.extend(canvas.pictures.iter().cloned());
+        for (families, text) in &canvas.pictured {
+            found
+                .pictured
+                .entry(families.clone())
+                .or_default()
+                .extend(text);
+        }
+    }
+
+    /// The text of the document's SVG images and of what its scripts wrote on a canvas, that of its
+    /// iframes too: it keeps the fonts it was drawn with, whatever font comes later. `None` when an
+    /// SVG image has text that found no font at all, which is not known then.
+    pub fn picture_text(&self) -> Option<PictureText> {
+        let mut found = TextFonts::default();
+        self.add_text_fonts(&mut found);
+        (!found.unset).then_some(found.pictured)
     }
 
     /// Text a script wrote on a canvas, or measured there, in `families` (a CSS list).
@@ -223,41 +259,86 @@ impl BaseDocument {
     }
 
     /// Adds fonts of the computer, each under a name of its family: a font draws only text that
-    /// names its family, and is the fallback of no script and no generic family. The document's own
-    /// fonts come first: a name one of them has stays its, and one it brings later (`@font-face`)
-    /// takes the place of the computer's. A font added before is skipped.
+    /// names its family, and is the fallback of no script and no generic family. They go before the
+    /// host's own fonts of that name ([`FontOwners::host`]) and behind the document's: a name one of
+    /// those has stays its, and one it brings later (`@font-face`) takes the place of the computer's.
+    /// A font added before is skipped. The document's iframes have them too.
     ///
     /// Answers whether the document shows them: not when text of an SVG image or on a canvas is to
     /// be set in one of them, since a picture keeps the fonts it was drawn with. Such a document has
     /// to be made again.
-    pub fn add_lent_fonts(&mut self, fonts: impl IntoIterator<Item = (String, Blob<u8>)>) -> bool {
+    pub fn add_lent_fonts(&mut self, fonts: &[(String, Blob<u8>)]) -> bool {
         let mut added = Vec::new();
         let mut font_ctx = self.font_ctx.lock().unwrap();
-        let collection = &mut font_ctx.collection;
+        let owners = &mut self.font_owners;
         for (name, font) in fonts {
-            if let Some(family) = collection.family_by_name(&name) {
+            if let Some(family) = font_ctx.collection.family_by_name(name) {
                 let has = family.fonts().iter().any(|known| {
-                    matches!(known.source().kind(), SourceKind::Memory(data) if *data == font)
+                    matches!(known.source().kind(), SourceKind::Memory(data) if data == font)
                 });
-                if has || !self.lent_fonts.contains(&family.id()) {
+                if owners.host.remove(&family.id()) {
+                    forget_family(&mut font_ctx, family.id());
+                } else if has || !owners.lent.contains(&family.id()) {
                     continue;
                 }
             }
             let named = FontInfoOverride {
-                family_name: Some(&name),
+                family_name: Some(name.as_str()),
                 ..Default::default()
             };
-            for (family, _) in collection.register_fonts(font.clone(), Some(named)) {
-                self.lent_fonts.insert(family);
+            for (family, _) in font_ctx.collection.register_fonts(font.clone(), Some(named)) {
+                owners.lent.insert(family);
                 added.push(font.clone());
             }
         }
         drop(font_ctx);
-        if added.is_empty() {
-            return true;
+        let mut shown = true;
+        if !added.is_empty() {
+            self.fonts_came();
+            shown = !self.pictures_want(&added);
         }
+        self.each_sub_document(|document| shown &= document.add_lent_fonts(fonts));
+        shown
+    }
+
+    /// Gives the document the fonts of its host as they are now, in the place of those it was made
+    /// with: `fonts`, of which `owners` says whose they are. The ones its style sheets brought
+    /// (`@font-face`) stay its. Its text is set again, that of its iframes too, as if it had been made
+    /// with them; an SVG image and a canvas keep the fonts they were drawn with
+    /// ([`picture_text`](Self::picture_text)). The computer's are to be added again
+    /// ([`add_lent_fonts`](Self::add_lent_fonts)).
+    pub fn set_fonts(&mut self, fonts: &FontContext, owners: &FontOwners) {
+        let mut now = fonts.clone();
+        let own = std::mem::take(&mut self.font_owners).own;
+        self.font_owners = owners.clone();
+        for (font, face) in own {
+            self.font_owners.add_own(&mut now, font, face);
+        }
+        *self.font_ctx.lock().unwrap() = now;
+        self.fonts_came();
+        self.each_sub_document(|document| document.set_fonts(fonts, owners));
+    }
+
+    /// The fonts the text of SVG images is drawn with from now on
+    /// ([`DocumentConfig::svg_fonts`](crate::DocumentConfig::svg_fonts)).
+    #[cfg(feature = "svg")]
+    pub fn set_svg_fonts(&mut self, fonts: &Arc<usvg::fontdb::Database>) {
+        self.svg_fonts = Arc::clone(fonts);
+        self.each_sub_document(|document| document.set_svg_fonts(fonts));
+    }
+
+    /// Sets the document's text again, and the lengths its styles measure in a font (`ch`, `ex`).
+    fn fonts_came(&mut self) {
         self.invalidate_inline_contexts();
-        !self.pictures_want(&added)
+        self.queue_device_changes(DeviceChanges::FONTS);
+    }
+
+    fn each_sub_document(&mut self, mut call: impl FnMut(&mut BaseDocument)) {
+        for node in &self.sub_document_nodes {
+            if let Some(document) = self.nodes[*node].subdoc_mut() {
+                call(&mut document.inner_mut());
+            }
+        }
     }
 
     /// Whether text of a picture is to be set in one of `fonts`: that of its families, weight and
@@ -288,14 +369,67 @@ impl BaseDocument {
         })
     }
 
-    /// Whether the fonts of `family` are the computer's ([`add_lent_fonts`](Self::add_lent_fonts)).
-    pub fn is_lent_font(&self, family: FamilyId) -> bool {
-        self.lent_fonts.contains(&family)
+    /// Whose the fonts the document is set in are.
+    pub fn font_owners(&self) -> &FontOwners {
+        &self.font_owners
     }
 }
 
-/// Takes the fonts of `family` out: the document brings its own of that name.
-pub(crate) fn forget_family(fonts: &mut FontContext, family: FamilyId) {
+/// Whose the fonts of a document's [`FontContext`] are. A font the document brings itself
+/// (`@font-face`) takes the place of every other font of that name as soon as it comes, whichever
+/// style sheet or script brought it and whenever: the computer's, and before that the host's. What
+/// it lacks (a character, a weight) is not drawn with those: a character it has not got goes to the
+/// next family of the text.
+#[derive(Clone, Debug, Default)]
+pub struct FontOwners {
+    /// The families that are the host's own.
+    pub host: HashSet<FamilyId>,
+    /// Those that are the computer's ([`BaseDocument::add_lent_fonts`]).
+    pub lent: HashSet<FamilyId>,
+    /// The fonts the document brought, in the order they came.
+    own: Vec<(Blob<u8>, FontFaceOverrides)>,
+}
+
+impl FontOwners {
+    /// Of a document whose host's own families are `host`.
+    pub fn of_host(host: HashSet<FamilyId>) -> Self {
+        Self {
+            host,
+            ..Default::default()
+        }
+    }
+
+    /// Adds a font the document brings, described by `face`.
+    pub(crate) fn add_own(
+        &mut self,
+        fonts: &mut FontContext,
+        font: Blob<u8>,
+        face: FontFaceOverrides,
+    ) {
+        let name = face.family_name.as_deref();
+        if let Some(family) = name.and_then(|name| fonts.collection.family_id(name))
+            && (self.host.remove(&family) | self.lent.remove(&family))
+        {
+            forget_family(fonts, family);
+        }
+        // Without the family of the rule, parley reads the name from the font's own metadata, which
+        // means CSS `font-family: 'Avenir Book'` won't match a font file that internally
+        // identifies as `Avenir 45 Book`.
+        let described = FontInfoOverride {
+            family_name: name,
+            weight: face.weight.map(FontWeight::new),
+            style: face.style,
+            ..Default::default()
+        };
+        fonts
+            .collection
+            .register_fonts(font.clone(), Some(described));
+        self.own.push((font, face));
+    }
+}
+
+/// Takes the fonts of `family` out: others of that name go before them.
+fn forget_family(fonts: &mut FontContext, family: FamilyId) {
     let known = fonts.collection.family(family);
     for font in known.iter().flat_map(|known| known.fonts()) {
         fonts

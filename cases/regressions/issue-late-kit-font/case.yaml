@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-late-kit-font
+feature: html.render.fonts
+intent: >-
+  What a click opened in a page stays open when a font the kit brings comes after it: the page's text,
+  that of an iframe too, is set in the font in place, and looks as if the font had been there. The page
+  was laid out again from its start, and what the click opened was gone. A page nobody clicked, and one
+  with text of an SVG image or on a canvas to set in that font, still starts again.
+layer: gate
+dimension: function
+source:
+  kind: issue
+  from: the review before the launch (2026-12-26)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: late_fonts, filter: what_a_click_opened_stays_when_the_kits_own_font_comes }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

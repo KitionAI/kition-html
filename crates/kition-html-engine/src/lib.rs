@@ -7,14 +7,14 @@
 
 use anyrender::{PaintScene as _, render_to_buffer};
 use anyrender_vello_cpu::VelloCpuImageRenderer;
-use blitz_dom::{Document, DocumentConfig, TextFamily, util::Color};
+use blitz_dom::{Document, DocumentConfig, FontOwners, TextFamily, util::Color};
 use blitz_traits::net::{Bytes, NetHandler, NetProvider, Request};
 use blitz_traits::shell::{ColorScheme, Viewport};
 use blitz_vibey_script::{FetchError, ScriptDocument, ScriptFetcher};
 use parley::FontContext;
-use parley::fontique::{Blob, Collection, CollectionOptions, FamilyId, FontInfo, FontInfoOverride, GenericFamily, Script, SourceCache};
+use parley::fontique::{Blob, Collection, CollectionOptions, FontInfo, FontInfoOverride, GenericFamily, Script, SourceCache};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicU64, AtomicUsize, Ordering},
@@ -178,11 +178,29 @@ pub(crate) struct PageFont {
     of_kit: Option<&'static str>,
 }
 
-impl PageFont {
-    /// The name a font of the kit goes by once the host lent one with its own: text that names the
-    /// family is drawn in the lent one, and the generic families and what other fonts lack stay the kit's.
-    fn behind_lent(&self) -> Option<String> {
-        self.of_kit.filter(|family| lent::has(family)).map(|family| format!("{family} (kit)"))
+/// The name the kit's font of `family` always goes by: the generic families and what other fonts lack
+/// are drawn by it. It goes by the family's own name too, until a page or the host brings a font of
+/// that name.
+fn kit_name(family: &str) -> String {
+    format!("{family} (kit)")
+}
+
+/// The faces of a file as a family called `name`.
+fn named(name: &str) -> FontInfoOverride<'_> {
+    FontInfoOverride { family_name: Some(name), ..Default::default() }
+}
+
+/// The fonts besides those the host lent that a page was laid out with: the kit's files that had come,
+/// and how many the host had added.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct FontsHere {
+    package: package::Here,
+    added: usize,
+}
+
+impl FontsHere {
+    fn now() -> Self {
+        Self { package: package::here(), added: ADDED_FONTS.lock().map_or(0, |added| added.len()) }
     }
 }
 
@@ -250,20 +268,18 @@ fn characters_of(fonts: &[FontInfo], text: &BTreeSet<char>) -> BTreeSet<char> {
 /// The scripts a Chinese, Japanese or Korean face is the fallback for.
 const CJK_SCRIPTS: [[u8; 4]; 5] = [*b"Hani", *b"Hira", *b"Kana", *b"Hang", *b"Bopo"];
 
-/// The page's fonts and the kit's, and the families that are the kit's.
-fn font_context(resources: &Resources) -> (FontContext, BTreeSet<FamilyId>) {
+/// The page's fonts and the kit's, and which families are the kit's: those give way to a font of
+/// their name that the page brings later or the host lends.
+fn font_context(resources: &Resources) -> (FontContext, FontOwners) {
     let mut context = FontContext {
         source_cache: SourceCache::new_shared(),
         collection: Collection::new(CollectionOptions { shared: false, system_fonts: false }),
     };
-    let mut cjk = Vec::new();
-    let (mut of_kit, mut of_page) = (BTreeSet::new(), BTreeSet::new());
+    let (mut of_kit, mut cjk) = (Vec::new(), Vec::new());
     for font in page_fonts(resources) {
-        let name = font.behind_lent();
-        let named = name.as_deref().map(|name| FontInfoOverride { family_name: Some(name), ..Default::default() });
-        let whose = if font.of_kit.is_some() { &mut of_kit } else { &mut of_page };
-        for (id, _) in context.collection.register_fonts(Blob::new(font.bytes), named) {
-            whose.insert(id);
+        let file = Blob::new(font.bytes);
+        let name = font.of_kit.map(kit_name);
+        for (id, _) in context.collection.register_fonts(file.clone(), name.as_deref().map(named)) {
             let role = context.collection.family_name(id).map_or(FaceRole::Sans, face_role);
             let generics: &[GenericFamily] = match role {
                 FaceRole::Sans => &[GenericFamily::SansSerif, GenericFamily::SystemUi, GenericFamily::UiSansSerif],
@@ -278,6 +294,13 @@ fn font_context(resources: &Resources) -> (FontContext, BTreeSet<FamilyId>) {
             for generic in generics {
                 context.collection.append_generic_families(*generic, std::iter::once(id));
             }
+        }
+        of_kit.extend(font.of_kit.map(|family| (family, file)));
+    }
+    let mut host = HashSet::new();
+    for (family, file) in of_kit {
+        if !lent::has(family) && context.collection.family_id(family).is_none() {
+            host.extend(context.collection.register_fonts(file, Some(named(family))).into_iter().map(|(id, _)| id));
         }
     }
     // A generic family without a face of its own is served by the sans-serif ones. The Chinese,
@@ -310,37 +333,45 @@ fn font_context(resources: &Resources) -> (FontContext, BTreeSet<FamilyId>) {
             context.collection.append_fallbacks(key, cjk.iter().copied());
         }
     }
-    of_kit.retain(|family| !of_page.contains(family));
-    (context, of_kit)
+    (context, FontOwners::of_host(host))
 }
 
-/// The fonts SVG text draws with: the page's ([`page_fonts`]) and those the host lent, its generic
-/// families the faces that serve them in HTML text ([`face_role`]; Inter for any without one).
+/// The fonts SVG text draws with: the page's ([`page_fonts`]) and those the host lent, each under the
+/// names it has in HTML text ([`font_context`]), in lower case; its generic families the faces that
+/// serve them there ([`face_role`]; Inter for any without one).
 fn svg_fonts(resources: &Resources) -> Arc<usvg::fontdb::Database> {
-    let mut db = usvg::fontdb::Database::new();
-    for font in page_fonts(resources) {
-        let name = font.behind_lent();
-        for id in db.load_font_source(usvg::fontdb::Source::Binary(font.bytes)) {
-            let Some(mut face) = name.as_ref().and_then(|_| db.face(id).cloned()) else { continue };
-            face.families = name.iter().map(|name| (name.clone(), usvg::fontdb::Language::English_UnitedStates)).collect();
-            db.remove_face(id);
-            db.push_face_info(face);
-        }
-    }
+    use usvg::fontdb::{Database, FaceInfo, Language, Source};
+    let faces_of = |font: PageFont| {
+        let mut file = Database::new();
+        file.load_font_source(Source::Binary(font.bytes));
+        (font.of_kit, file.faces().cloned().collect::<Vec<_>>())
+    };
+    let files: Vec<_> = page_fonts(resources).into_iter().map(faces_of).collect();
+    let names = |face: &FaceInfo| face.families.iter().map(|(name, language)| (name.to_lowercase(), *language)).collect::<Vec<_>>();
+    let of_page = files.iter().filter(|(of_kit, _)| of_kit.is_none()).flat_map(|(_, faces)| faces);
+    let taken: BTreeSet<String> = of_page.flat_map(names).map(|(name, _)| name).collect();
+    let mut db = Database::new();
     let mut first: BTreeMap<&'static str, String> = BTreeMap::new();
-    for face in db.faces() {
-        let Some((family, _)) = face.families.first() else {
-            continue;
-        };
-        let role = match face_role(family) {
-            FaceRole::Serif => "serif",
-            FaceRole::Mono => "monospace",
-            FaceRole::Sans => "sans-serif",
-            FaceRole::Emoji | FaceRole::Cjk => continue,
-        };
-        first.entry(role).or_insert_with(|| family.clone());
+    for (of_kit, face) in files.into_iter().flat_map(|(of_kit, faces)| faces.into_iter().map(move |face| (of_kit, face))) {
+        let mut families = names(&face);
+        if let Some(family) = of_kit {
+            families.retain(|(name, _)| !taken.contains(name) && !lent::has(family));
+            families.insert(0, (kit_name(family).to_lowercase(), Language::English_UnitedStates));
+        }
+        if let Some((family, _)) = families.first() {
+            let role = match face_role(family) {
+                FaceRole::Serif => Some("serif"),
+                FaceRole::Mono => Some("monospace"),
+                FaceRole::Sans => Some("sans-serif"),
+                FaceRole::Emoji | FaceRole::Cjk => None,
+            };
+            if let Some(role) = role {
+                first.entry(role).or_insert_with(|| family.clone());
+            }
+        }
+        db.push_face_info(FaceInfo { families, ..face });
     }
-    let sans = first.get("sans-serif").cloned().unwrap_or_else(|| "Inter".to_owned());
+    let sans = first.get("sans-serif").cloned().unwrap_or_else(|| "inter".to_owned());
     db.set_sans_serif_family(sans.clone());
     db.set_serif_family(first.get("serif").cloned().unwrap_or_else(|| sans.clone()));
     db.set_monospace_family(first.get("monospace").cloned().unwrap_or_else(|| sans.clone()));
@@ -380,8 +411,8 @@ pub struct Session {
     provider: Arc<ResourceProvider>,
     options: RenderOptions,
     diagnostics: Vec<String>,
-    /// The families the kit brings and the page has no font of.
-    kit_families: BTreeSet<FamilyId>,
+    /// The fonts it is laid out with.
+    fonts: FontsHere,
     /// The page's time when it was first drawn, the start of its CSS animations; none before.
     drawn_at: Option<std::time::Duration>,
 }
@@ -400,7 +431,8 @@ impl Session {
         style_config::set_pref!("layout.css.container-queries.enabled", true);
         style_config::set_pref!("layout.css.grid-template-subgrid-value.enabled", true);
         style_config::set_pref!("layout.css.columns.enabled", true);
-        let (fonts, kit_families) = font_context(&resources);
+        let here = FontsHere::now();
+        let (fonts, font_owners) = font_context(&resources);
         let svg_fonts = svg_fonts(&resources);
         let provider = Arc::new(ResourceProvider { resources, requests: AtomicUsize::new(0), diagnostics: Mutex::new(Vec::new()) });
         let document = ScriptDocument::from_html(
@@ -409,6 +441,7 @@ impl Session {
                 base_url: Some("https://kit.invalid/cases/document.html".into()),
                 viewport: Some(Viewport::new(width, height, options.scale as f32, if options.dark { ColorScheme::Dark } else { ColorScheme::Light })),
                 font_ctx: Some(fonts),
+                font_owners,
                 svg_fonts: Some(svg_fonts),
                 net_provider: Some(provider.clone()),
                 ..Default::default()
@@ -427,8 +460,8 @@ impl Session {
             })
             .with_virtual_time()
             .with_fetcher(ScriptResources(provider.clone()));
-        let mut session = Self { document, provider, options: options.clone(), diagnostics: Vec::new(), kit_families, drawn_at: None };
-        session.add_lent_fonts();
+        let mut session = Self { document, provider, options: options.clone(), diagnostics: Vec::new(), fonts: here, drawn_at: None };
+        session.document.inner_mut().add_lent_fonts(&lent::fonts());
         session.settle()?;
         session.document.execute_scripts();
         session.advance(16)?;
@@ -436,12 +469,33 @@ impl Session {
         Ok(session)
     }
 
-    /// Sets the page's text in the fonts the host lent since it was laid out ([`lent::add`]), with its
-    /// scripts as they are: what a click opened stays open. Answers whether the page shows them: not
-    /// when an SVG image or a canvas has text to set in one, since they keep the fonts they were
-    /// drawn with. Such a page has to be laid out again.
-    pub fn add_lent_fonts(&mut self) -> bool {
-        self.document.inner_mut().add_lent_fonts(lent::fonts())
+    /// Sets the page's text in the fonts that came since it was laid out, the kit's ([`package::add`])
+    /// and those the host lent ([`lent::add`]), with its scripts as they are: what a click opened stays
+    /// open. Answers whether the page shows them: not when an SVG image or a canvas has text to set in
+    /// one, since they keep the fonts they were drawn with, nor when the host added a font for every
+    /// page ([`add_font`]). Such a page has to be laid out again.
+    pub fn add_fonts(&mut self) -> bool {
+        let here = FontsHere::now();
+        if here.added != self.fonts.added {
+            return false;
+        }
+        let resources = &self.provider.resources;
+        let mut document = self.document.inner_mut();
+        let lent = lent::fonts();
+        if !document.add_lent_fonts(&lent) {
+            return false;
+        }
+        if here != self.fonts {
+            if document.picture_text().is_none_or(|text| package::draws(self.fonts.package, here.package, &text)) {
+                return false;
+            }
+            let (fonts, owners) = font_context(resources);
+            document.set_fonts(&fonts, &owners);
+            document.add_lent_fonts(&lent);
+            self.fonts = here;
+        }
+        document.set_svg_fonts(&svg_fonts(resources));
+        true
     }
 
     /// How the text the page shows now is set, for [`lent::wanted`].
@@ -453,11 +507,12 @@ impl Session {
         let mut fonts = fonts.lock().map_err(|_| "the page's fonts are unavailable")?;
         // The fallback of Han characters is not among a generic family's own faces: it draws what
         // every family the text names lacks.
+        let owners = document.font_owners();
         let stand_ins: Vec<_> = fonts.collection.fallback_families(Script::from_bytes(CJK_SCRIPTS[0])).collect();
         let mut family = |family: TextFamily, text: &BTreeSet<char>| match family {
             TextFamily::Named(name) => {
-                let found = fonts.collection.family_by_name(&name).filter(|found| !found.fonts().is_empty() && !document.is_lent_font(found.id()));
-                let own = found.as_ref().is_some_and(|found| !self.kit_families.contains(&found.id()));
+                let found = fonts.collection.family_by_name(&name).filter(|found| !found.fonts().is_empty() && !owners.lent.contains(&found.id()));
+                let own = found.as_ref().is_some_and(|found| !owners.host.contains(&found.id()));
                 let has = found.map_or_else(|| package::will_have(&name, text), |found| characters_of(found.fonts(), text));
                 lent::PageFamily { name, own, has }
             }

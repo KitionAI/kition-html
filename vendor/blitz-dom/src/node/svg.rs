@@ -80,6 +80,8 @@ pub struct SvgImageData {
     pub tree: Arc<usvg::Tree>,
     /// The dimensions declared on the root `<svg>` element.
     pub intrinsic_dimensions: SvgIntrinsicDimensions,
+    /// Whether some of its text found no font at all: usvg leaves such text out of the tree.
+    pub lacks_font: bool,
 }
 
 impl SvgImageData {
@@ -110,6 +112,7 @@ impl SvgImageData {
         Ok(Self {
             tree: Arc::new(tree),
             intrinsic_dimensions: SvgIntrinsicDimensions::from_xmltree(&doc),
+            lacks_font: false,
         })
     }
 

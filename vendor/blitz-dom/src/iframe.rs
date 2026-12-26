@@ -67,6 +67,7 @@ impl BaseDocument {
             shell_provider: Some(self.shell_provider.clone()),
             html_parser_provider: Some(self.html_parser_provider.clone()),
             font_ctx: Some(self.font_ctx.lock().unwrap().clone()),
+            font_owners: self.font_owners.clone(),
             #[cfg(feature = "svg")]
             svg_fonts: Some(self.svg_fonts.clone()),
             media_type: Some(self.media_type.clone()),

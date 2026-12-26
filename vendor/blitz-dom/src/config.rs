@@ -1,4 +1,4 @@
-use crate::{HtmlParserProvider, UserAgentStylesheet};
+use crate::{FontOwners, HtmlParserProvider, UserAgentStylesheet};
 use blitz_traits::{
     navigation::NavigationProvider,
     net::{AbortSignal, NetProvider},
@@ -47,8 +47,12 @@ pub struct DocumentConfig {
     pub html_parser_provider: Option<Arc<dyn HtmlParserProvider>>,
     /// Parley `FontContext`
     pub font_ctx: Option<FontContext>,
-    /// The fonts SVG text draws with (usvg's font database). Without one, SVG text has only the
-    /// fonts usvg embeds: never the machine's.
+    /// Whose the fonts of `font_ctx` are: which give way to one of their name that the document or
+    /// the computer has.
+    pub font_owners: FontOwners,
+    /// The fonts SVG text draws with (usvg's font database), their families' names in lower case:
+    /// a name an SVG gives finds its family whatever its case, as in HTML text. Without one, SVG text
+    /// has only the fonts usvg embeds: never the machine's.
     #[cfg(feature = "svg")]
     pub svg_fonts: Option<Arc<usvg::fontdb::Database>>,
     /// The CSS media type used to evaluate `@media` rules.
@@ -83,6 +87,7 @@ impl Default for DocumentConfig {
             shell_provider: None,
             html_parser_provider: None,
             font_ctx: None,
+            font_owners: FontOwners::default(),
             #[cfg(feature = "svg")]
             svg_fonts: None,
             media_type: None,

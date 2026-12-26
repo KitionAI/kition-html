@@ -40,7 +40,10 @@ pub fn decode_font_bytes(bytes: &[u8]) -> Cow<'_, [u8]> {
 }
 
 #[cfg(feature = "svg")]
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 #[cfg(feature = "svg")]
 use usvg::fontdb;
 
@@ -176,13 +179,18 @@ fn has_character(fonts: &fontdb::Database, face: fontdb::ID, character: char) ->
     fonts.with_face_data(face, has).unwrap_or(false)
 }
 
-/// The face for a character the ones in `used` lack: that of the next family the text names which has
-/// it, then usvg's choice among those not [`NAMED_ONLY`].
+/// The face `fonts` has for the first of `families` it knows, as `font` asks for it. A family's name
+/// is the same whatever its case, as in CSS: `fonts` has them in lower case
+/// ([`DocumentConfig::svg_fonts`](crate::DocumentConfig::svg_fonts)).
 #[cfg(feature = "svg")]
-fn fallback_face(character: char, font: &usvg::Font, used: &[fontdb::ID], fonts: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
-    let mut named = font.families().iter().filter_map(|family| {
+fn face_of(families: &[usvg::FontFamily], font: &usvg::Font, fonts: &fontdb::Database) -> Option<fontdb::ID> {
+    families.iter().find_map(|family| {
+        let name;
         let family = match family {
-            usvg::FontFamily::Named(name) => fontdb::Family::Name(name),
+            usvg::FontFamily::Named(given) => {
+                name = given.to_lowercase();
+                fontdb::Family::Name(&name)
+            }
             usvg::FontFamily::Serif => fontdb::Family::Serif,
             usvg::FontFamily::SansSerif => fontdb::Family::SansSerif,
             usvg::FontFamily::Cursive => fontdb::Family::Cursive,
@@ -195,7 +203,14 @@ fn fallback_face(character: char, font: &usvg::Font, used: &[fontdb::ID], fonts:
             stretch: font.stretch().into(),
             style: font.style().into(),
         })
-    });
+    })
+}
+
+/// The face for a character the ones in `used` lack: that of the next family the text names which has
+/// it, then usvg's choice among those not [`NAMED_ONLY`].
+#[cfg(feature = "svg")]
+fn fallback_face(character: char, font: &usvg::Font, used: &[fontdb::ID], fonts: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
+    let mut named = font.families().iter().filter_map(|family| face_of(std::slice::from_ref(family), font, fonts));
     if let Some(face) = named.find(|face| !used.contains(face) && has_character(&*fonts, *face, character)) {
         return Some(face);
     }
@@ -217,10 +232,16 @@ fn fallback_face(character: char, font: &usvg::Font, used: &[fontdb::ID], fonts:
 /// [`take_unread_svg_images`]. The page's other resources come through its `NetProvider`.
 #[cfg(feature = "svg")]
 pub(crate) fn parse_svg_image(source: &[u8], fonts: &Arc<fontdb::Database>) -> Result<crate::node::SvgImageData, usvg::Error> {
+    let lacks_font = AtomicBool::new(false);
     let options = usvg::Options {
         fontdb: Arc::clone(fonts),
         font_resolver: usvg::FontResolver {
-            select_font: usvg::FontResolver::default_font_selector(),
+            select_font: Box::new(|font, fonts| {
+                // The families it names, then the one usvg takes for text without any.
+                let face = face_of(font.families(), font, fonts).or_else(|| face_of(&[usvg::FontFamily::Serif], font, fonts));
+                lacks_font.fetch_or(face.is_none(), Ordering::Relaxed);
+                face
+            }),
             select_fallback: Box::new(fallback_face),
         },
         image_href_resolver: usvg::ImageHrefResolver {
@@ -237,7 +258,8 @@ pub(crate) fn parse_svg_image(source: &[u8], fonts: &Arc<fontdb::Database>) -> R
         },
         ..Default::default()
     };
-    crate::node::SvgImageData::from_data(source, &options)
+    let image = crate::node::SvgImageData::from_data(source, &options)?;
+    Ok(crate::node::SvgImageData { lacks_font: lacks_font.load(Ordering::Relaxed), ..image })
 }
 
 pub trait ToColorColor {

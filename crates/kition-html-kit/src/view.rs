@@ -67,7 +67,9 @@ impl HtmlDocument {
     pub(crate) fn lay_out_again(&self) {
         self.draw_again();
         self.script.replace(None);
+        self.movie_opens.set(None);
         self.ran.set(false);
+        self.clicked.set(false);
     }
 
     /// The messages of the page as it was drawn last; drawn first when it was not yet.

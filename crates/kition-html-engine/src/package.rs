@@ -2,12 +2,13 @@
 //! page needs, Droid Sans Fallback for Chinese and Japanese and Nanum Gothic for Korean, 5.8 MB
 //! together. The engine knows which characters each has before it has it, and asks for Inter and for
 //! the file of the first that has what a page's text needs ([`wanted`]). A page is laid out again once
-//! it came.
+//! it came, or its text set in it as it is ([`crate::Session::add_fonts`]).
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use blitz_dom::PictureText;
 use kition_fontbook::kition_fonts::{DROID_SANS_FALLBACK_FULL, INTER_VARIABLE, NANUM_GOTHIC_REGULAR};
 use kition_fontbook::{Package, PackagedFont};
 
@@ -51,6 +52,27 @@ pub(crate) fn inter() -> Option<PageFont> {
 fn fonts_that_came() -> Vec<PageFont> {
     let came = |(font, file): (&&PackagedFont, &Option<Arc<Vec<u8>>>)| file.clone().map(|bytes| PageFont { bytes, of_kit: Some(font.family) });
     PACKAGE.iter().zip(&state().came).filter_map(came).collect()
+}
+
+/// Which files of the package came, each at its font's place in [`PACKAGE`].
+pub(crate) type Here = [bool; 3];
+
+pub(crate) fn here() -> Here {
+    state().came.each_ref().map(Option::is_some)
+}
+
+/// Whether any of `text`, that of a page's pictures, would be drawn in a font that came between
+/// `before` and `now`: a character is drawn in the first that has it, a box for one that none has in
+/// Inter, and one the text names draws what it has. The page may have a font of its own for it: that is
+/// not looked at.
+pub(crate) fn draws(before: Here, now: Here, text: &PictureText) -> bool {
+    let came = PACKAGE.iter().zip(before.into_iter().zip(now));
+    let new: Vec<_> = came.filter(|(_, (before, now))| *now && !before).map(|(font, _)| *font).collect();
+    let in_new = |families: &[String], ch: char| {
+        let first = PACKAGE.iter().find(|font| font.covers(ch)).map_or(INTER_VARIABLE.file, |font| font.file);
+        new.iter().any(|font| font.file == first || (font.covers(ch) && families.iter().any(|name| font.is_named(name))))
+    };
+    text.iter().any(|(families, characters)| characters.iter().any(|ch| in_new(families, *ch)))
 }
 
 /// The characters of `text` that a font of the package named `family` will have, whose file is asked

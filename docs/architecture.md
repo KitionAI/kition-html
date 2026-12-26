@@ -33,7 +33,9 @@ that sets a viewport itself (`setViewport`) is shown that viewport. The MP4 (`sr
 page to its end, at most 1920 x 2880 CSS pixels. A movie is made in one call that nothing can stop, so
 its pictures have at most 600 million pixels together: a larger page has a shorter movie. The engine
 says how many pictures the page's movie may have (`moviePictures`), and the export dialog offers no
-longer or faster one (`web/src/movieFields.ts`).
+longer or faster one (`web/src/movieFields.ts`). It counts by the page as the movie lays it out: at its
+start, with the fonts that came and the files handed over for the movie. The editor asks again when a font
+came, and when an export has read the movie's files.
 
 The fonts are files the kit brings (`resources.lock.json`), in neither the engine nor the executable.
 Every page asks for Inter. When a page's source, or a file it loads, has a character Inter lacks, the
@@ -48,12 +50,22 @@ out and names those its text needs (`font_families`): for each text the first fa
 generic family among them. What every family of the list lacks is drawn by the sans-serif (Inter), which
 also stands for a generic family without a face of its own, then by the kit's Chinese, Japanese and Korean
 faces, also when a generic family stands before the last name. The document keeps how its text is set for
-that (`vendor/blitz-dom/src/text_fonts.rs`): HTML text, SVG text, and text a script wrote on a canvas. A font the page brings goes before a lent one, and a lent one before a font
-of the kit with the same name. A lent font draws only text that names its family, so a page looks the same
-whatever was open before it. When a font came the page is laid out again from its start; one that ran on
-since (a click, its scripts' time) stays as it is, and its HTML text is set in the new font in place. When
-an SVG image or a canvas has text to set in the new font, such a page starts again too: both keep the font
-they were drawn with, and only the page's scripts can draw a canvas again. An export names the fonts of the
+that (`vendor/blitz-dom/src/text_fonts.rs`): HTML text, SVG text, and text a script wrote on a canvas. A
+family's name is the same whatever its case, in SVG text too. A lent font draws only text that names its
+family, so a page looks the same whatever was open before it.
+
+Of several fonts with one name, the page's own goes first, then the lent one, then the kit's. That holds
+whenever the page's comes: an `@font-face` rule a script adds to a page that is open takes the place of the
+lent font or the kit's of that name at once, in every weight and style. What the page's font lacks is not
+looked for in the one it replaced: a weight is made from the faces it has, and a character it lacks is
+drawn by the next family of the text. The generic families and the fallback for Chinese, Japanese and
+Korean do not change with it, even when the kit's Inter serves them and the page's font is called Inter.
+
+When a font came the page is laid out again from its start, so that its scripts measure its text in that
+font. One that a click changed since stays as it is, and its HTML text is set in the new font in place; so
+does one whose scripts only ran on, when the font is a lent one, asked for text they brought up. When an SVG
+image or a canvas has text to set in the new font, such a page starts again too: both keep the font they were
+drawn with, and only the page's scripts can draw a canvas again. An export names the fonts of the
 text its movie shows (`command_fonts`), which the preview may not have come to yet: the page is run through
 the movie's length once before it is drawn, as it is for the files it asks for.
 

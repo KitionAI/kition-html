@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-svg-font-name-case
+feature: html.render.fonts
+intent: >-
+  The font an SVG image's text names is found whatever the case of its name, as in HTML text: a font of
+  the kit, of the page and of the computer. `font-family="inter"` drew in the serif there was.
+layer: gate
+dimension: fidelity
+source:
+  kind: issue
+  from: the review before the launch (2026-12-26)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: svg_font_names }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

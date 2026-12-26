@@ -80,6 +80,9 @@ try {
   })
   await page.goto('http://127.0.0.1:' + server.httpServer.address().port + '/dev.html?modes=menus&locale=en-US&kdm-state=1&live=1&presence=1&leases=1')
   await expect(field).toBeEnabled({ timeout: 45000 })
+  // The host says so once it started live editing (`live.start`). Text typed before that is part of what
+  // the document starts with: the editor hands over no change for it, which this test waits for below.
+  await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
   assert(await page.evaluate(() => window.devHost.connection().capabilities.includes('live-editing')), 'editor negotiated ordered editing')
   const original = '<p>🌱 shared page</p>\n' + '<p>body</p>\n'.repeat(60)
   await field.fill(original)

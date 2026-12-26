@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-movie-limit-of-its-layout
+feature: html.preview.movie
+intent: >-
+  The longest movie the export dialog says is that of the page as the movie lays it out: with the fonts
+  that came since the preview was opened, also while the dialog is open, and with the files handed over
+  for the movie alone. It was that of the preview as it opened, so a page the font made longer was
+  refused after Export.
+layer: gate
+dimension: function
+source:
+  kind: issue
+  from: the review before the launch (2026-12-26)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: late_fonts, filter: the_longest_movie_is_that_of_the_page_as_the_movie_lays_it_out }
+  - exec: { cmd: [node, web/tests/limits.mjs, chromium] }
+  - exec: { cmd: [node, web/tests/limits.mjs, webkit] }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

@@ -38,6 +38,9 @@ bitflags! {
         const COLOR_SCHEME = 0b0000_0100;
         /// The media type (e.g. screen/print) changed.
         const MEDIA_TYPE = 0b0000_1000;
+        /// Fonts came after the document was laid out: lengths measured in a
+        /// font may differ.
+        const FONTS = 0b0001_0000;
     }
 }
 

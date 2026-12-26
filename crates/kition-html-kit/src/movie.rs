@@ -135,12 +135,16 @@ impl HtmlDocument {
         };
         self.check_resource_size(&name, bytes.len())?;
         self.movie_files.insert(name, bytes);
+        self.movie_opens.set(None);
         Ok(())
     }
 
     /// The files handed over for a movie are let go: the next movie asks for them again.
     pub fn forget_movie_files(&mut self) {
-        self.movie_files.clear();
+        if !self.movie_files.is_empty() {
+            self.movie_files.clear();
+            self.movie_opens.set(None);
+        }
     }
 
     /// The size of a movie of the page, in CSS pixels, from the page's own as it opened: to the end
@@ -156,11 +160,23 @@ impl HtmlDocument {
         (width, height.min(tallest.max(viewport.1)))
     }
 
+    /// The page's size as a movie opens it, whatever clicks and scripts did to the preview since. It is
+    /// the preview's as it was opened, unless a file or a font came for the movie alone.
+    fn movie_opens_at(&self) -> Result<(u32, u32), String> {
+        self.with_session(|_| Ok(()))?;
+        if let Some(size) = self.movie_opens.get() {
+            return Ok(size);
+        }
+        let size = self.movie_session()?.page_size()?;
+        self.movie_opens.set(Some(size));
+        Ok(size)
+    }
+
     /// How many pictures a movie of the page may have: its duration times its frame rate, so the
-    /// editor offers only what the export takes. A movie starts at page load, so the page counts as
-    /// large as it opened, whatever its scripts did to the preview since.
+    /// editor offers only what the export takes. The page counts as large as the movie opens it, with
+    /// the files handed over for it ([`set_movie_file`](Self::set_movie_file)) and the fonts that came.
     pub fn movie_pictures(&self) -> Result<u32, String> {
-        let (w, h) = self.movie_size(self.opened_size()?);
+        let (w, h) = self.movie_size(self.movie_opens_at()?);
         Ok(most_pictures([w.next_multiple_of(2), h.next_multiple_of(2)])? as u32)
     }
 

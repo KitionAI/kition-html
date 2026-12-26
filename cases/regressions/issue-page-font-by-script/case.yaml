@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-page-font-by-script
+feature: html.render.fonts
+intent: >-
+  A font a page brings by a script after it was laid out takes the place of the kit's font of that name,
+  in every weight, as one its style sheet brings from the start does, whichever of the two came first;
+  the generic families stay the kit's. Which of the two drew the text depended on the font files.
+layer: gate
+dimension: fidelity
+source:
+  kind: issue
+  from: the review before the launch (2026-12-26)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: late_fonts, filter: a_font_the_page_brings_later_takes_the_place_of_every_other_of_its_name }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

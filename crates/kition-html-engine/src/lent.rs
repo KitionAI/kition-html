@@ -143,13 +143,13 @@ pub(crate) fn fonts() -> Vec<(String, Blob<u8>)> {
 }
 
 /// Adds them to the fonts SVG text draws with, for the text that names them; a name a font there
-/// has stays that font's.
+/// has stays that font's. The names there are in lower case.
 pub(crate) fn add_to_svg(fonts: &mut fontdb::Database) {
     const LANGUAGE: fontdb::Language = fontdb::Language::English_UnitedStates;
-    let taken: BTreeSet<String> = fonts.faces().flat_map(|face| &face.families).map(|(name, _)| name.to_lowercase()).collect();
+    let taken: BTreeSet<String> = fonts.faces().flat_map(|face| &face.families).map(|(name, _)| name.clone()).collect();
     for lent in &state().faces {
-        let names = lent.names.iter().filter(|name| !taken.contains(&name.to_lowercase()));
-        let mut families: Vec<_> = names.map(|name| (name.clone(), LANGUAGE)).collect();
+        let names = lent.names.iter().map(|name| name.to_lowercase()).filter(|name| !taken.contains(name));
+        let mut families: Vec<_> = names.map(|name| (name, LANGUAGE)).collect();
         if families.is_empty() {
             continue;
         }

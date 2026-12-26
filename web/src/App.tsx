@@ -113,6 +113,9 @@ export function App({ host }: { host: HostConnection }) {
   }, [base.doc])
   const t = useMemo(() => createKitStrings(catalogs, host.init.locale), [host])
   const pendingSource = useRef<Promise<unknown>>(Promise.resolve())
+  // How many pictures a movie of the page may have, by its size (movie.rs): the export dialog
+  // offers no longer or faster one.
+  const [moviePictures, setMoviePictures] = useState(Infinity)
   // A command takes the lease its plan names while it runs; one that writes with no plan is refused
   // while a host coordinates leases (L4). Typing goes straight to the engine (`typeSource`): it merges as text.
   const run = useCallback<Session['run']>(async (command, params = {}, ...rest) => {
@@ -123,6 +126,8 @@ export function App({ host }: { host: HostConnection }) {
       if (!doc) return base.run(command, params, ...rest)
       const missing = await loadMovieFiles(doc, host, params).catch(() => [])
       try {
+        // The movie is laid out with those files: when that makes it too long, the dialog says what fits.
+        await doc.invoke<number>('moviePictures').then(setMoviePictures, () => undefined)
         const answer = await base.run(command, params, ...rest)
         if (answer !== null && missing.length) host.notify({ level: 'warning', title: t('movieWithout'), description: missing.join(', ') })
         return answer
@@ -151,7 +156,7 @@ export function App({ host }: { host: HostConnection }) {
   }
   const phrase = useMemo(() => withPhrases((english) => english, PHRASES, host.init.locale), [host])
   const editor = useKitEditorState(session, host, t, 'html', phrase)
-  return <KitEditorProvider editor={editor}><HtmlEditor session={session} typeSource={base.run} pendingSource={pendingSource} keptView={keptView} /></KitEditorProvider>
+  return <KitEditorProvider editor={editor}><HtmlEditor session={session} typeSource={base.run} pendingSource={pendingSource} keptView={keptView} moviePictures={moviePictures} setMoviePictures={setMoviePictures} /></KitEditorProvider>
 }
 
 type Session = ReturnType<typeof useKitSession<HtmlState>>
@@ -164,7 +169,16 @@ const CHECK_EVERY_MS = 500
 /** How much of a long page the preview opens on, in CSS pixels: the viewport it is laid out in. */
 const OPENING_HEIGHT = 480
 
-function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session: Session; typeSource: Session['run']; pendingSource: { current: Promise<unknown> }; keptView: { current: (() => KitViewState | undefined) | null } }) {
+type EditorProps = {
+  session: Session
+  typeSource: Session['run']
+  pendingSource: { current: Promise<unknown> }
+  keptView: { current: (() => KitViewState | undefined) | null }
+  moviePictures: number
+  setMoviePictures: (pictures: number) => void
+}
+
+function HtmlEditor({ session, typeSource, pendingSource, keptView, moviePictures, setMoviePictures }: EditorProps) {
   const editor = useKitEditor()
   const ui = useUi()
   const canvas = useRef<KitCanvasHandle | null>(null)
@@ -371,9 +385,6 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
     },
   }), [session.doc])
 
-  // How many pictures a movie of the page may have, by its size (movie.rs): the export dialog
-  // offers no longer or faster one.
-  const [moviePictures, setMoviePictures] = useState(Infinity)
   const exportOptions = useMemo(() => ({ fields: movieFields(moviePictures, t) }), [moviePictures, t])
 
   // The files the page links beside it, read from the workspace through the host (pageFiles.ts):
@@ -396,6 +407,16 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
     }
     return () => { current = false }
   }, [session.doc, session.change.revision, pending])
+  // A font that came may lay the page out longer, and its movie with it.
+  useEffect(() => {
+    const doc = session.doc
+    if (!doc) return
+    let current = true
+    const stop = doc.onResources(() => {
+      void doc.invoke<number>('moviePictures').then((pictures) => { if (current) setMoviePictures(pictures) }, () => undefined)
+    })
+    return () => { current = false; stop() }
+  }, [session.doc, setMoviePictures])
 
   useEffect(() => {
     if (!session.doc) return

@@ -21,12 +21,12 @@ Modified upstream files:
 | --- | --- |
 | `blitz-dom/assets/default.css` | Use border-box 13px native checkbox/radio defaults, browser margins, automatic appearance, and HTML yellow/black mark defaults; embed Mozilla Bullet 1.1 as the `-moz-bullet-font` WOFF2 |
 | `blitz-dom/assets/moz-bullet-font.ttf` | Mozilla Bullet 1.1 from mozilla-central `7d5056c95c12` (TrueType, SIL Open Font License 1.1) replaces upstream's `moz-bullet-font.otf` (Bullet 1.0 with CFF outlines); the `-moz-bullet-font` WOFF2 in `default.css` is version 1.1 too. Provenance and license in `blitz-dom/assets/moz-bullet-font.LICENSE.md` |
-| `blitz-dom/src/lib.rs` | `BULLET_FONT` embeds `moz-bullet-font.ttf`; exports `TextFont` and `TextFamily` |
+| `blitz-dom/src/lib.rs` | `BULLET_FONT` embeds `moz-bullet-font.ttf`; exports `TextFont`, `TextFamily`, `PictureText` and `FontOwners` |
 | `blitz-dom/Cargo.toml` | Standalone manifest with explicit pinned dependencies |
 | `blitz-dom/src/stylo_to_parley.rs` | Resolve automatic optical size before shaping; preserve explicit axis overrides |
 | `blitz-dom/src/font_metrics.rs` | Use the same optical-size settings for font metrics, and the sans-serif as every list's last family |
-| `blitz-dom/src/document.rs` | Cache generated counter text per element and pseudo-element; deliver loaded border images; track style/layout dependency convergence; keep the animations' time (`set_animation_time`) for a layout a script starts (`resolve_now`); keep which fonts are the computer's, whose place an `@font-face` of the same name takes |
-| `blitz-dom/src/util.rs` | Add the border image resource kind; an SVG image's linked pictures are drawn only from `data:` URLs, never read by path, and kept for `take_unread_svg_images`; a font marked `NAMED_ONLY` draws only SVG text that names it; a character SVG text's first family lacks is drawn by the next one it names |
+| `blitz-dom/src/document.rs` | Cache generated counter text per element and pseudo-element; deliver loaded border images; track style/layout dependency convergence; keep the animations' time (`set_animation_time`) for a layout a script starts (`resolve_now`); keep whose the fonts are (`text_fonts::FontOwners`): an `@font-face` takes the place of the host's and the computer's of the same name; recascade when fonts came (`DeviceChanges::FONTS` of `stylo_device.rs`), since `ch` and `ex` are measured in them |
+| `blitz-dom/src/util.rs` | Add the border image resource kind; an SVG image's linked pictures are drawn only from `data:` URLs, never read by path, and kept for `take_unread_svg_images`; a font marked `NAMED_ONLY` draws only SVG text that names it; a character SVG text's first family lacks is drawn by the next one it names; the case of a family's name does not matter, and an image with text that found no font says so (`SvgImageData::lacks_font` of `node/svg.rs`) |
 | `blitz-dom/src/node/text.rs` | Carry optional geometric-marker metadata through layout brushes |
 | `blitz-dom/src/node/element.rs` | Store, clone, and debug border image resources; retain transient subgrid layout styles |
 | `blitz-dom/src/layout/damage.rs` | Load border image sources through the shared image cache |
@@ -1182,7 +1182,13 @@ are the same on every machine and `font-family` names the page's faces (kition-h
 process-global usvg font database and parses with the document's database, which `net.rs`
 (`ImageHandler`), `mutator.rs`, `layout/damage.rs` and `layout/construct.rs` (inline `<svg>`)
 hand it. The engine builds the database from the page's fonts and the host's, with the generic
-families set to the faces that serve them in HTML text.
+families set to the faces that serve them in HTML text. The families' names in it are in lower case,
+and those an SVG gives are looked up so: a name finds its font whatever its case, as in HTML text.
+
+`BaseDocument::set_fonts` and `set_svg_fonts` give a document the fonts its host has now, without
+making it again. The fonts its own `@font-face` rules brought stay its (`DocumentConfig::font_owners`
+says which of the host's give way to them). What SVG images and canvases drew keeps its fonts:
+`picture_text` answers its characters, for the host to tell whether the document has to be made again.
 
 Horizontal margin, border and padding of non-replaced inline elements (and of `::before` and
 `::after`) take room on the line (kition-html#3). `layout/inline/build.rs` adds them to the
