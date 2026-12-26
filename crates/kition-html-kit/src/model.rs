@@ -57,14 +57,27 @@ impl HtmlModel {
 /// release engine; a page of 12 MB takes longer than that.
 pub const MAX_SOURCE_BYTES: usize = 8 * 1024 * 1024;
 
-/// Why `source` cannot be a page: too large ([`check_size`]), or not markup.
+/// Why `source` cannot be a page: too large ([`check_size`]), not markup, or holding U+0000, which
+/// no page does: it is what text in UTF-16 without a byte order mark looks like.
 pub fn validate_source(source: &str) -> std::result::Result<(), String> {
     check_size(source.len())?;
     let markup = source.trim_start_matches('\u{feff}').trim_start();
     if !markup.is_empty() && !markup.starts_with('<') {
         return Err("expected HTML markup or an empty document".into());
     }
+    if source.contains('\0') {
+        return Err("HTML must be UTF-8: the page holds null characters, as text in UTF-16 does".into());
+    }
     Ok(())
+}
+
+/// The source a file holds, when it can be a page: its size first, so that a file over the limit is
+/// not read through.
+pub fn source_of(bytes: &[u8]) -> std::result::Result<&str, String> {
+    check_size(bytes.len())?;
+    let source = std::str::from_utf8(bytes).map_err(|_| "HTML must be UTF-8: the page is in another encoding")?;
+    validate_source(source)?;
+    Ok(source)
 }
 
 /// Refuses a page of `bytes` bytes over [`MAX_SOURCE_BYTES`] with the `too-large:` reason, so a
@@ -181,8 +194,7 @@ impl KitModel for HtmlModel {
 
     /// A new page from an HTML file: UTF-8 markup of at most [`MAX_SOURCE_BYTES`].
     fn import(_name: &str, bytes: &[u8], _blobs: &mut dyn BlobSink, actor: ActorId) -> Result<KdmState> {
-        let source = std::str::from_utf8(bytes).map_err(|_| KitError::new("HTML must be UTF-8"))?;
-        validate_source(source).map_err(KitError::new)?;
+        let source = source_of(bytes).map_err(KitError::new)?;
         create_kdm_state(source, actor, &Origin::system("import"))
     }
 

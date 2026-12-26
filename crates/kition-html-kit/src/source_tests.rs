@@ -1,12 +1,11 @@
 //! The characters a page may hold and the files that open as one: control characters like any
-//! other, a file that is not UTF-8 as a page nothing changes, an emptied file as an empty page; and
-//! how large a replace may make a page.
+//! other, none that is not UTF-8, an emptied file as an empty page; and how large a replace may make
+//! a page.
 use super::*;
-use kition_kit::session::KitSessionDocument;
 
 #[test]
 fn a_page_may_hold_control_characters() -> Result<(), String> {
-    for text in ["<p>one\u{c}two</p>\n", "\u{feff}<p>\u{1b}[0m\u{0}\u{7f}</p>\r\n"] {
+    for text in ["<p>one\u{c}two</p>\n", "\u{feff}<p>\u{1b}[0m\u{1}\u{7f}</p>\r\n"] {
         let page = HtmlDocument::open("page.html", text.as_bytes()).map_err(|error| format!("{text:?}: {error}"))?;
         assert_eq!(page.source(), text);
         assert_eq!(page.save(None)?, text.as_bytes(), "{text:?} is saved as it was");
@@ -25,45 +24,35 @@ fn a_page_may_hold_control_characters() -> Result<(), String> {
 /// A page saved in GB18030, which is not UTF-8.
 const GB18030: &[u8] = b"<!doctype html><title>\xc4\xe3\xba\xc3</title><p>\xc4\xe3\xba\xc3, world</p>\n";
 
+/// Neither GB18030 nor UTF-16, whose text in Latin letters is valid UTF-8 with a null character
+/// after each: a character typed into it would shift every one after it.
 #[test]
-fn a_page_that_is_not_utf8_opens_read_only_and_saves_its_bytes() -> Result<(), String> {
+fn a_page_in_another_encoding_is_refused_and_says_so() -> Result<(), String> {
+    let utf16: Vec<u8> = "<p>Hello</p>".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let marked: Vec<u8> = [0xff, 0xfe].into_iter().chain(utf16.iter().copied()).collect();
     let stored = HtmlDocument::open("page.html", b"<p>Before</p>")?.session().snapshot().map_err(|error| error.to_string())?;
-    for mut page in [HtmlDocument::open("page.html", GB18030)?, HtmlDocument::open_with_kdm_state("page.html", GB18030, &stored, &[])?] {
-        assert!(page.source().contains(", world</p>"), "what can be read is shown: {}", page.source());
-        assert_eq!(page.inspect()?["readOnly"], true);
-        for (command, params) in [
-            ("file.setSource", json!({ "source": "<p>New</p>" })),
-            ("edit.replace", json!({ "text": "world", "replacement": "page", "all": true })),
-            ("comment.add", json!({ "anchor": { "page": "page", "point": { "x": 1, "y": 1 } }, "body": "Hello" })),
+    for bytes in [GB18030, &utf16, &marked] {
+        for opened in [
+            HtmlDocument::open("page.html", bytes),
+            HtmlDocument::open_with_kdm_state("page.html", bytes, &stored, &[]),
+            HtmlDocument::open_with_kdm_state("page.html", bytes, b"damaged", &[]),
         ] {
-            let error = page.execute(command, params).err().unwrap_or_default();
-            assert!(error.starts_with("read-only:") && error.contains("UTF-8"), "{command}: {error}");
-            assert!(page.commands().iter().any(|listed| listed.id == command && !listed.enabled), "{command} is not offered");
+            let error = opened.err().unwrap_or_default();
+            assert!(error.contains("must be UTF-8"), "{error}");
         }
-        // Nor does a draft made of it write on it: its file could not hold the change.
-        let (since, state) = (kition_kit::session::__version(&page), page.session().snapshot().map_err(|error| error.to_string())?);
-        let mut draft = HtmlDocument::open_with_kdm_state("page.html", &[], &state, &[])?;
-        draft.execute("file.setSource", json!({ "source": "<p>New</p>" }))?;
-        let changes = kition_kit::session::__export_changes(&draft, &since)?;
-        assert!(page.merge_changes(&changes, &Origin::agent("agent:test")).err().unwrap_or_default().starts_with("read-only:"));
-        assert_eq!(page.execute("edit.find", json!({ "text": "world" }))?["count"], 1, "it can be read");
-        assert!(!page.dirty());
-        assert_eq!(page.save(None)?, GB18030, "its bytes are saved as they were");
     }
-    // A page that is UTF-8 says nothing of it.
-    assert!(HtmlDocument::open("page.html", b"<p>Hello</p>")?.inspect()?.get("readOnly").is_none());
+    let mut page = HtmlDocument::open("page.html", b"<p>Before</p>")?;
+    assert!(page.execute("file.setSource", json!({ "source": "<p>\u{0}</p>" })).is_err());
+    assert_eq!(page.source(), "<p>Before</p>");
     Ok(())
 }
 
+/// The size of a file is looked at before its bytes are.
 #[test]
-fn a_file_that_is_not_utf8_is_not_written_on_the_open_page() -> Result<(), String> {
-    let mut page = HtmlDocument::open("page.html", b"<p>Before</p>")?;
-    let incoming = HtmlDocument::open("page.html", GB18030)?;
-    assert!(!page.reconcile_reread(&incoming)?, "the host opens the file instead");
-    assert_eq!(page.source(), "<p>Before</p>");
-    let mut damaged = HtmlDocument::open("page.html", GB18030)?;
-    assert!(!damaged.reconcile_reread(&HtmlDocument::open("page.html", b"<p>After</p>")?)?);
-    Ok(())
+fn a_file_over_the_limit_is_too_large_in_any_encoding() {
+    let bytes = vec![0xff; model::MAX_SOURCE_BYTES + 1];
+    let error = HtmlDocument::open("page.html", &bytes).err().unwrap_or_default();
+    assert!(error.starts_with("too-large:"), "{error}");
 }
 
 /// Every one of 131,072 matches would become 8 MiB of text, a terabyte in all: the size is known
@@ -100,5 +89,8 @@ fn a_page_emptied_while_it_was_closed_opens_empty() -> Result<(), String> {
     assert!(!emptied.dirty());
     assert_eq!(HtmlDocument::open_file_with_kdm_state("page.html", b"<p>After</p>", &stored, &[])?.source(), "<p>After</p>");
     assert_eq!(HtmlDocument::open_with_kdm_state("page.html", b"", &stored, &[])?.source(), "<p>Before</p>");
+    // Its stored state damaged: the file is what there is.
+    assert_eq!(HtmlDocument::open_file_with_kdm_state("page.html", b"", b"damaged", &[])?.source(), "");
+    assert!(HtmlDocument::open_with_kdm_state("page.html", b"", b"damaged", &[]).is_err());
     Ok(())
 }

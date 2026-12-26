@@ -320,8 +320,11 @@ fn dimensions(options: &RenderOptions) -> Result<(u32, u32), String> {
     Ok((width as u32, height as u32))
 }
 
+/// How often the timers of a page fire in one step, and how many callbacks those may be together.
+const TIMER_BATCHES: usize = 128;
+const TIMER_CALLS: u64 = 16_384;
 /// What a page is told whose timers fire more often than one step runs them.
-const TIMER_LIMIT: &str = "html.javascript-timer-limit: the page's timers fired 128 times in one step; the others run in the next";
+const TIMER_LIMIT: &str = "html.javascript-timer-limit: the page's timers fired as often as one step allows; the others run in the next";
 
 /// A live DOM and script context. It stays on its creating thread.
 pub struct Session {
@@ -433,10 +436,44 @@ impl Session {
         Ok(ran || animating || self.animating())
     }
 
+    /// Takes in what the page's scripts and files had to report since the last time.
+    fn collect_diagnostics(&mut self) {
+        self.diagnostics.extend(self.document.take_js_errors().into_iter().map(|error| format!("html.javascript-error: {error}")));
+        // Pictures SVG images link by anything but a `data:` URL are never read (KHP A29, A37):
+        // like any resource the page cannot load, they are reported.
+        self.diagnostics.extend(blitz_dom::util::take_unread_svg_images().into_iter().map(|href| format!("resource-unavailable: {href}")));
+        self.diagnostics.extend(self.missing_media());
+        self.diagnostics.sort();
+        self.diagnostics.dedup();
+        self.diagnostics.truncate(256);
+    }
+
+    /// The addresses of the files the page asked for so far and was not given, each once; a script
+    /// among them. Nothing is drawn.
+    pub fn missing_files(&mut self) -> Result<Vec<String>, String> {
+        self.settle()?;
+        self.collect_diagnostics();
+        let mut messages = self.provider.diagnostics.lock().map_err(|_| "resource diagnostics unavailable")?.clone();
+        messages.extend(self.diagnostics.iter().cloned());
+        let mut files: Vec<String> = messages
+            .iter()
+            .filter_map(|message| message.split_once("resource-unavailable: ").map(|(_, url)| url))
+            .filter_map(|url| url.split_whitespace().next())
+            .map(str::to_owned)
+            .collect();
+        files.sort();
+        files.dedup();
+        Ok(files)
+    }
+
     fn run_timers(&mut self, millis: u64) -> Result<bool, String> {
         let target = self.document.clock_now() + std::time::Duration::from_millis(millis);
         let mut changed = false;
-        for _ in 0..128 {
+        let before = self.document.timer_calls();
+        for _ in 0..TIMER_BATCHES {
+            if self.document.timer_calls() - before >= TIMER_CALLS {
+                break;
+            }
             let Some(deadline) = self.document.next_timer_deadline().filter(|time| *time <= target) else {
                 self.document.advance_clock_to(target);
                 return Ok(changed);
@@ -528,14 +565,7 @@ impl Session {
             if options.dark { ColorScheme::Dark } else { ColorScheme::Light },
         ));
         self.settle()?;
-        self.diagnostics.extend(self.document.take_js_errors().into_iter().map(|error| format!("html.javascript-error: {error}")));
-        // Pictures SVG images link by anything but a `data:` URL are never read (KHP A29, A37):
-        // like any resource the page cannot load, they are reported.
-        self.diagnostics.extend(blitz_dom::util::take_unread_svg_images().into_iter().map(|href| format!("resource-unavailable: {href}")));
-        self.diagnostics.extend(self.missing_media());
-        self.diagnostics.sort();
-        self.diagnostics.dedup();
-        self.diagnostics.truncate(256);
+        self.collect_diagnostics();
         let document = &mut self.document;
         let provider = &self.provider;
         let geometry = document

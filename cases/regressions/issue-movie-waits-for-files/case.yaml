@@ -2,9 +2,10 @@ format: 1
 id: regressions/issue-movie-waits-for-files
 feature: html.preview.movie
 intent: >-
-  An exported movie shows the files the page links in its folder: the export waits for the ones still
-  being read, a stylesheet's own files among them, and then says which files the page asks for were
-  not there. It was made with the files that had come so far, without a word.
+  An exported movie shows the files the page asks for while it runs, a stylesheet's own and those a
+  script asks for later among them: the export waits for them, at most ten seconds, and then says
+  which were not there. The preview goes on as it was. The movie was made with the files that had
+  come so far, without a word.
 layer: gate
 source:
   kind: issue
@@ -12,6 +13,8 @@ source:
   license: owned
 input: []
 steps:
+  - cargo-test: { package: kition-html-kit, filter: a_movie_names_the_files_it_asks_for_while_it_runs }
+  - cargo-test: { package: kition-html-kit, filter: a_file_handed_over_for_a_movie_leaves_the_preview_running }
   - exec:
       cmd: [node, web/tests/movie-files.mjs]
   - exec:

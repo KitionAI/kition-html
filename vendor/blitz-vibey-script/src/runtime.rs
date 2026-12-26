@@ -29,6 +29,9 @@ use crate::dom::{
 use crate::fetch::ScriptFetcher;
 use crate::state::{DomCtx, ReadyState};
 
+/// The most timer callbacks one call of [`ScriptRuntime::run_due_timers`] runs.
+const MAX_DUE_CALLS: usize = 4096;
+
 /// Geometry Interfaces (DOMPoint, DOMRect, DOMQuad, DOMMatrix), defined in JS
 const GEOMETRY_JS: &str = include_str!("geometry.js");
 
@@ -1692,17 +1695,22 @@ impl ScriptRuntime {
         }
     }
 
-    /// Run all timers that are currently due. Returns `true` if any JavaScript was run.
+    /// Run the timers that are currently due, at most [`MAX_DUE_CALLS`] of them (the others stay
+    /// due); one that an earlier callback cancelled is not run. Returns `true` if any JavaScript
+    /// was run.
     pub fn run_due_timers(&mut self) -> bool {
-        let due = {
+        let now = {
             let mut state = self.ctx.state.borrow_mut();
             let now = state.clock.now();
-            state.timers.take_due(now)
+            state.timers.set_due(now);
+            now
         };
-        if due.is_empty() {
-            return false;
-        }
-        for timer in due {
+        let mut ran = false;
+        for _ in 0..MAX_DUE_CALLS {
+            let Some(timer) = self.ctx.state.borrow_mut().timers.next_due(now) else {
+                break;
+            };
+            ran = true;
             if let Err(error) =
                 timer
                     .callback
@@ -1711,8 +1719,16 @@ impl ScriptRuntime {
                 report_js_error(&self.ctx, &mut self.context, "timer callback", &error);
             }
         }
-        self.run_jobs("timer microtasks");
-        true
+        self.ctx.state.borrow_mut().timers.keep_due();
+        if ran {
+            self.run_jobs("timer microtasks");
+        }
+        ran
+    }
+
+    /// How many timer callbacks ran since the page opened.
+    pub fn timer_calls(&self) -> u64 {
+        self.ctx.state.borrow().timers.calls()
     }
 
     /// Dispatch a Blitz DOM event to JavaScript event listeners registered on

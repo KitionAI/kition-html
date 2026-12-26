@@ -84,6 +84,26 @@
       "returns": "boolean",
       "description": "Gives the preview an asset's bytes read from the host's asset store; not an edit, never saved; refuses bytes that do not hash to the reference."
     },
+    "movieMissing": {
+      "params": [
+        "options: string"
+      ],
+      "returns": "string[]",
+      "description": "The files a movie with these options (JSON: duration, fps) asks for while it runs and does not have: a file of the page's folder by its path under /cases/, an asset by its reference, any other by its address."
+    },
+    "setMovieFile": {
+      "params": [
+        "name: string",
+        "bytes: Uint8Array"
+      ],
+      "returns": "void",
+      "description": "Gives a movie a file it asked for (movieMissing); the preview goes on without it."
+    },
+    "forgetMovieFiles": {
+      "params": [],
+      "returns": "void",
+      "description": "Lets go of the files given for a movie, once it is made."
+    },
     "setViewport": {
       "params": [
         "width: u32",

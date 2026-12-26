@@ -295,6 +295,11 @@ impl ScriptDocument {
         self.runtime.next_timer_deadline()
     }
 
+    /// How many timer callbacks ran since the page opened.
+    pub fn timer_calls(&self) -> u64 {
+        self.runtime.timer_calls()
+    }
+
     /// Dispatch a synthetic DOM event (e.g. a click created with
     /// [`Node::synthetic_click_event`](blitz_dom::Node::synthetic_click_event))
     /// through the document's event driver. The event is exposed to JavaScript

@@ -13,6 +13,8 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-html-engine, filter: a_page_with_more_timers_than_a_step_runs_goes_on_with_the_next }
+  - cargo-test: { package: kition-html-engine, filter: a_timer_another_one_cancelled_does_not_run }
+  - cargo-test: { package: kition-html-engine, filter: one_step_runs_a_bounded_number_of_timers }
 expected:
   - { actual: "out:exec", compare: exit, value: 0 }
 since: "2026-12-25"

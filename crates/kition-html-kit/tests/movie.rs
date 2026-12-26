@@ -98,3 +98,50 @@ fn movie_sound_uses_only_supplied_resources() {
     let remote = HtmlDocument::open("Remote.html", b"<audio autoplay src='https://example.org/music.wav'></audio>").unwrap();
     assert!(remote.export("mp4", &opts).is_err());
 }
+
+/// A page that asks for a picture and a script at once and for another picture after 400 ms.
+const ASKING: &str = r#"<!doctype html><style>body{margin:0}div{width:64px;height:64px;background:red}.late{background-image:url(late.png)}</style><div></div><img src="pics/one%20dot.png?v=2"><script src="page.js"></script><script>const box=document.querySelector('div');let clicks=0;box.onclick=()=>{box.style.background=++clicks===2?'lime':'black'};setTimeout(()=>box.className='late',400)</script>"#;
+
+#[test]
+fn a_movie_names_the_files_it_asks_for_while_it_runs() {
+    common::give_inter();
+    let page = HtmlDocument::open("Page.html", ASKING.as_bytes()).unwrap();
+    let missing = |options: serde_json::Value| page.movie_missing(&options).unwrap();
+    assert_eq!(missing(json!({"duration":1000,"fps":2})), ["/cases/late.png", "/cases/page.js", "/cases/pics/one%20dot.png"]);
+    assert_eq!(missing(json!({"duration":300,"fps":10})), ["/cases/page.js", "/cases/pics/one%20dot.png"], "a movie that ends before it asks");
+    assert!(page.movie_missing(&json!({"duration":60001})).is_err());
+}
+
+#[test]
+fn a_file_handed_over_for_a_movie_leaves_the_preview_running() {
+    common::give_inter();
+    let mut page = HtmlDocument::open("Page.html", ASKING.as_bytes()).unwrap();
+    page.set_viewport(64, 48, false).unwrap();
+    let click = json!({"x":4,"y":4});
+    page.execute("preview.click", click.clone()).unwrap();
+    let (preview, asked) = (page.render_png().unwrap(), page.missing_resources());
+    let options = json!({"duration":1000,"fps":2});
+    let blue = "document.querySelector('div').setAttribute('style','background-color:blue')";
+    page.set_movie_file("/cases/page.js".into(), blue.into()).unwrap();
+    assert_eq!(page.movie_missing(&options).unwrap(), ["/cases/late.png", "/cases/pics/one%20dot.png"], "it is not asked for again");
+    let first = |page: &HtmlDocument| {
+        let mut video = VideoClock::open(page.export("mp4", &options).unwrap().into()).unwrap();
+        let picture = video.at(0.).unwrap();
+        *picture.rgba.as_chunks::<4>().0.get(16 * 64 + 16).unwrap()
+    };
+    let shown = first(&page);
+    assert!(shown[0] < 32 && shown[2] > 224, "the movie runs the script it was given: {shown:?}");
+    assert_eq!(page.render_png().unwrap(), preview, "the preview is as the click left it");
+    assert_eq!(page.missing_resources(), asked);
+    page.execute("preview.click", click).unwrap();
+    assert_ne!(page.render_png().unwrap(), preview, "and its script goes on from there");
+    page.forget_movie_files();
+    let shown = first(&page);
+    assert!(shown[0] > 224 && shown[2] < 32, "{shown:?}");
+    assert_eq!(page.movie_missing(&options).unwrap().len(), 3);
+    for name in ["/dot.png", "/cases/../dot.png", "https://example.org/dot.png"] {
+        assert!(page.set_movie_file(name.into(), Vec::new()).is_err(), "{name} is refused");
+    }
+    let asset = format!("kition-asset:{}", "0".repeat(64));
+    assert!(page.set_movie_file(asset, b"other bytes".to_vec()).is_err());
+}

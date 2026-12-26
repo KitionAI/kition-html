@@ -1,15 +1,13 @@
 // A page's file as another program left it while the page was closed, through the development host
 // with the KDM state store on: node tests/outside-files.mjs [chromium|webkit]. A file it emptied
 // opens empty, not with the text the stored KDM state still has. A page with a form feed opens and
-// can be typed in. A page that is not UTF-8 opens read-only, says so, and keeps its bytes.
+// can be typed in.
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { chromium, webkit } from '@playwright/test'
 import { createServer } from 'vite'
 
 const which = process.argv[2] === 'webkit' ? 'webkit' : 'chromium'
 const FILE = 'Sample.htm'
-/** A page saved in GB18030. */
-const NOT_UTF8 = [...new TextEncoder().encode('<p>'), 0xc4, 0xe3, 0xba, 0xc3, ...new TextEncoder().encode(', world</p>\n')]
 const server = await createServer({ configFile: new URL('../vite.config.ts', import.meta.url).pathname, server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
 await server.listen()
 const browser = await (which === 'webkit' ? webkit : chromium).launch()
@@ -53,7 +51,6 @@ try {
 
   await reopenedWith([])
   step('a page emptied while it was closed opens empty', (await source.inputValue()) === '', JSON.stringify(await source.inputValue()))
-  step('with no message', (await kit.getByTestId('html-not-utf8').count()) === 0)
 
   const formFeed = '<p>one\ftwo</p>'
   await reopenedWith(encoded(formFeed))
@@ -63,12 +60,6 @@ try {
   await page.keyboard.type('<p>three</p>', { delay: 20 })
   step('and can be typed in', await until(async () => same(await fileBytes(), encoded(`${formFeed}<p>three</p>`))), JSON.stringify(await fileBytes()))
 
-  await reopenedWith(NOT_UTF8)
-  step('a file that is not UTF-8 opens and shows what can be read', await until(async () => (await source.inputValue()).includes(', world</p>')), JSON.stringify(await source.inputValue()))
-  step('it says it is read-only', (await kit.getByTestId('html-not-utf8').innerText()).includes('not valid UTF-8'))
-  step('its source cannot be typed in', await source.evaluate((field) => field.readOnly))
-  await page.waitForTimeout(1500)
-  step('and its bytes stay', same(await fileBytes(), NOT_UTF8), JSON.stringify(await fileBytes()))
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {
   failures += 1

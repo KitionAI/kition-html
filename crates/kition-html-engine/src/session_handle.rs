@@ -81,6 +81,10 @@ impl SessionHandle {
     pub fn elements_naming_files(&self) -> Result<std::collections::BTreeMap<String, String>, String> {
         self.call(|session| session.elements_naming_files())
     }
+    /// The files the page asked for so far and was not given ([`Session::missing_files`]).
+    pub fn missing_files(&self) -> Result<Vec<String>, String> {
+        self.call(|session| session.missing_files())
+    }
     pub fn advance(&self, millis: u64) -> Result<bool, String> {
         self.call(move |session| session.advance(millis))
     }

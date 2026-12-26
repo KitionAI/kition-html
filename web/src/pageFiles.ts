@@ -15,6 +15,10 @@
  * (`missingAssets`), the editor reads each from the host's asset store (`asset.get`, through the
  * SDK's `getAsset`) and hands it over (`setAsset`, which refuses bytes of another hash). An asset
  * the host does not hold, or a host without the asset service, leaves it reported missing.
+ *
+ * A movie is made of the page run from its start, not of the preview: the engine says which files
+ * that run asks for (`movieMissing`), and what is handed over for it (`setMovieFile`) leaves the
+ * preview as it is ({@link loadMovieFiles}).
  */
 import { getAsset, type HostConnection } from '@kition/sdk/editor'
 
@@ -51,58 +55,97 @@ export function workspacePathOf(enginePath: string, documentPath: string): strin
 /** The open page's engine, as the editor reaches it. */
 type Engine = { invoke<T = unknown>(name: string, ...args: unknown[]): Promise<T> }
 
-/** The host as reading the page's files needs it. */
-type Host = Pick<HostConnection, 'files' | 'init' | 'hasService' | 'service'>
+/**
+ * Hands the engine the files it asks for that the workspace has, and the assets it asks for that
+ * the host's asset store has, each at most once per `tried`
+ * (the caller starts a new set when the source changes); answers whether it handed any over, so
+ * the caller draws the page again and asks once more (a stylesheet links fonts and pictures).
+ */
+export async function loadPageFiles(engine: Engine, host: Pick<HostConnection, 'files' | 'init' | 'hasService' | 'service'>, tried: Set<string>): Promise<boolean> {
+  const wanted = await engine.invoke<string[]>('missingResources')
+  let loaded = false
+  for (const path of wanted) {
+    if (tried.has(path)) continue
+    tried.add(path)
+    const file = workspacePathOf(path, host.init.document.path)
+    if (!file || file === host.init.document.path) continue
+    const read = await host.files.read(file).catch(() => null)
+    if (!read) continue
+    await engine.invoke('setResource', path, new Uint8Array(read.bytes))
+    loaded = true
+  }
+  for (const reference of await engine.invoke<string[]>('missingAssets')) {
+    if (tried.has(reference)) continue
+    tried.add(reference)
+    const asset = await getAsset(host, reference).catch(() => null)
+    if (!asset) continue
+    loaded = (await engine.invoke<boolean>('setAsset', reference, new Uint8Array(asset.bytes)).catch(() => false)) || loaded
+  }
+  return loaded
+}
+
+/** How long an export waits for the files of its movie, all of them together, and how many it reads at once. */
+const MOVIE_WAIT_MS = 10_000
+const MOVIE_READS = 8
+
+/** The bytes of a file a movie asks for, `name` as the engine gives it; `null` when the workspace or the host has none. */
+async function movieFile(host: Pick<HostConnection, 'files' | 'init' | 'hasService' | 'service'>, name: string): Promise<Uint8Array | null> {
+  if (name.startsWith('kition-asset:')) {
+    const asset = await getAsset(host, name)
+    return asset && new Uint8Array(asset.bytes)
+  }
+  const file = workspacePathOf(name, host.init.document.path)
+  if (!file || file === host.init.document.path) return null
+  return new Uint8Array((await host.files.read(file)).bytes)
+}
 
 /**
- * The files of the open page as its source is now: each is read at most once while the source stays
- * the same, whoever asks for it (the preview, an export), and everyone who asks waits for it.
+ * Hands the engine the files the movie of an export asks for, those that the files handed over ask
+ * for among them, and answers the names of the ones the movie is made without: what the workspace
+ * does not have, and what did not come in `wait` milliseconds. The next export asks for them again.
  */
-export class PageFiles {
-  private engine: Engine | null = null
-  private source = ''
-  private reads = new Map<string, Promise<boolean>>()
-
-  /**
-   * Hands the engine the files it asks for that the workspace has, and the assets it asks for that
-   * the host's asset store has; answers whether it was handed any, so the caller draws the page
-   * again and asks once more (a stylesheet links fonts and pictures).
-   */
-  async load(engine: Engine, host: Host, source: string): Promise<boolean> {
-    if (this.engine !== engine || this.source !== source) {
-      this.engine = engine
-      this.source = source
-      this.reads = new Map()
+export async function loadMovieFiles(
+  engine: Engine, host: Pick<HostConnection, 'files' | 'init' | 'hasService' | 'service'>, params: Record<string, unknown>, wait = MOVIE_WAIT_MS,
+): Promise<string[]> {
+  const options = JSON.stringify({ duration: params.duration, fps: params.fps })
+  const asked = new Set<string>()
+  let late = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      late = true
+      resolve()
+    }, wait)
+  })
+  try {
+    for (;;) {
+      const missing = await engine.invoke<string[]>('movieMissing', options)
+      const wanted = missing.filter((name) => !asked.has(name))
+      if (late || !wanted.length) return missing.map(shownName)
+      for (const name of wanted) asked.add(name)
+      const read = async () => {
+        while (!late) {
+          const name = wanted.shift()
+          if (name === undefined) return
+          const bytes = await movieFile(host, name).catch(() => null)
+          // One over the limit for a page's files stays out, and is named with the missing ones.
+          if (bytes && !late) await engine.invoke('setMovieFile', name, bytes).catch(() => undefined)
+        }
+      }
+      await Promise.race([deadline, Promise.all(Array.from({ length: MOVIE_READS }, read))])
     }
-    const { reads } = this
-    const once = (name: string, read: () => Promise<boolean>) => {
-      const known = reads.get(name)
-      if (known) return known
-      const reading = read().catch(() => false)
-      reads.set(name, reading)
-      return reading
-    }
-    let handed = false
-    for (const path of await engine.invoke<string[]>('missingResources')) {
-      handed = await once(path, async () => {
-        const file = workspacePathOf(path, host.init.document.path)
-        if (!file || file === host.init.document.path) return false
-        const read = await host.files.read(file)
-        await engine.invoke('setResource', path, new Uint8Array(read.bytes))
-        return true
-      }) || handed
-    }
-    for (const reference of await engine.invoke<string[]>('missingAssets')) {
-      handed = await once(reference, async () => {
-        const asset = await getAsset(host, reference)
-        return asset != null && await engine.invoke<boolean>('setAsset', reference, new Uint8Array(asset.bytes))
-      }) || handed
-    }
-    return handed
+  } finally {
+    clearTimeout(timer)
   }
+}
 
-  /** {@link load} until the engine was handed every file it asks for that can be read. */
-  async loadAll(engine: Engine, host: Host, source: string): Promise<void> {
-    while (await this.load(engine, host, source));
+/** A file as the person reads it: beside the page, without the folder the preview places it in. */
+function shownName(name: string): string {
+  if (!name.startsWith(PAGE_FOLDER)) return name
+  const path = name.slice(PAGE_FOLDER.length)
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
   }
 }

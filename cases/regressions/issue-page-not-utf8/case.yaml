@@ -2,9 +2,9 @@ format: 1
 id: regressions/issue-page-not-utf8
 feature: html.page.edit
 intent: >-
-  A page that is not valid UTF-8 opens read-only and says so: its text can be read, nothing changes
-  it, and its bytes are saved as they were. A page with a form feed or another control character
-  opens and is edited like any other. Neither opened at all.
+  A page with a form feed or another control character opens and is edited like any other; it did not
+  open at all. One in another encoding than UTF-8 is refused and says why, UTF-16 without a byte
+  order mark among them, and its file stays as it is.
 layer: gate
 source:
   kind: issue
@@ -12,8 +12,8 @@ source:
   license: owned
 input: []
 steps:
-  - cargo-test: { package: kition-html-kit, filter: a_page_that_is_not_utf8_opens_read_only_and_saves_its_bytes }
-  - cargo-test: { package: kition-html-kit, filter: a_file_that_is_not_utf8_is_not_written_on_the_open_page }
+  - cargo-test: { package: kition-html-kit, filter: a_page_in_another_encoding_is_refused_and_says_so }
+  - cargo-test: { package: kition-html-kit, filter: a_file_over_the_limit_is_too_large_in_any_encoding }
   - cargo-test: { package: kition-html-kit, filter: a_page_may_hold_control_characters }
   - exec:
       cmd: [node, web/tests/outside-files.mjs, webkit]

@@ -116,7 +116,7 @@ try {
   await kit.getByTestId('html-export-dialog-export').click()
   const written = () => page.evaluate(() => (window.devHost.files.get('Sample.mp4')?.bytes.byteLength ?? 0) > 64)
   const held = () => kit.locator('body').evaluate(() => window.heldReads.length)
-  step('the page asks for its picture', await until(async () => (await held()) === 1))
+  step('the page asks for its picture', await until(async () => (await held()) >= 1))
   await page.waitForTimeout(1500)
   step('the movie waits for the picture', !(await written()))
   await kit.locator('body').evaluate(() => { for (const read of window.heldReads.splice(0)) read(); window.heldReads = null })

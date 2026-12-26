@@ -138,6 +138,50 @@ fn a_page_with_more_timers_than_a_step_runs_goes_on_with_the_next() -> Result<()
 }
 
 #[test]
+fn a_timer_another_one_cancelled_does_not_run() -> Result<(), String> {
+    let stays = |session: &mut Session| -> Result<(), String> {
+        assert_eq!(&session.frame(1.0)?.rgba[..4], &[255, 0, 0, 255], "the cancelled timer ran");
+        Ok(())
+    };
+    // The interval uses the first step up, so the two others are run together in the next.
+    let html = source(
+        "setInterval(()=>{},2);const late=setTimeout(()=>{document.querySelector('#target').style.background='#5645d4'},800);setTimeout(()=>clearTimeout(late),500)",
+    );
+    let mut session = Session::new(&html, Resources::new(), &options())?;
+    session.advance(1000)?;
+    session.advance(1)?;
+    stays(&mut session)?;
+    // Two of one deadline: the first set is the first run.
+    let html = source(
+        "let late;setTimeout(()=>clearTimeout(late),50);late=setTimeout(()=>{document.querySelector('#target').style.background='#5645d4'},50)",
+    );
+    let mut session = Session::new(&html, Resources::new(), &options())?;
+    session.advance(100)?;
+    stays(&mut session)?;
+    // Timers of one deadline run in the order they were set.
+    let html = source(
+        "let order='';for(const name of 'abcd')setTimeout(()=>{order+=name;if(order==='abcd')document.querySelector('#target').style.background='#5645d4'},50)",
+    );
+    let mut session = Session::new(&html, Resources::new(), &options())?;
+    session.advance(100)?;
+    purple(&session.frame(1.0)?);
+    Ok(())
+}
+
+#[test]
+fn one_step_runs_a_bounded_number_of_timers() -> Result<(), String> {
+    let html =
+        source("let ran=0;for(let i=0;i<20000;i++)setTimeout(()=>{if(++ran===20000)document.querySelector('#target').style.background='#5645d4'},1)");
+    let mut session = Session::new(&html, Resources::new(), &options())?;
+    let frame = session.frame(1.0)?;
+    assert_eq!(&frame.rgba[..4], &[255, 0, 0, 255], "the page opened with all 20,000 run in its first step");
+    assert!(frame.diagnostics.iter().any(|message| message.contains("timer-limit")), "{:?}", frame.diagnostics);
+    session.advance(16)?;
+    assert_eq!(&session.frame(1.0)?.rgba[..4], &[86, 69, 212, 255], "the others run in the next");
+    Ok(())
+}
+
+#[test]
 fn script_types_defer_order_and_noscript_match_enabled_scripting() -> Result<(), String> {
     let resources =
         Resources::from([("/assets/deferred.js".into(), b"document.querySelector('#target').style.background=ready?'#5645d4':'red'".to_vec())]);

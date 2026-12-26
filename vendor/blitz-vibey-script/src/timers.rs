@@ -1,5 +1,7 @@
 //! Timer support (`setTimeout` / `setInterval` / `requestAnimationFrame`)
 
+use std::collections::VecDeque;
+
 use boa_engine::JsValue;
 use boa_engine::object::JsObject;
 use web_time::{Duration, Instant};
@@ -17,6 +19,11 @@ pub(crate) struct Timer {
 pub(crate) struct TimerQueue {
     next_id: u64,
     timers: Vec<Timer>,
+    /// The ones that are due and being run ([`set_due`](Self::set_due)), soonest first: a callback
+    /// can still cancel those after it.
+    due: VecDeque<Timer>,
+    /// How many callbacks were taken out to run, since the page opened.
+    calls: u64,
 }
 
 impl TimerQueue {
@@ -42,6 +49,7 @@ impl TimerQueue {
 
     pub fn remove(&mut self, id: u64) {
         self.timers.retain(|timer| timer.id != id);
+        self.due.retain(|timer| timer.id != id);
     }
 
     /// The deadline of the timer which is due soonest (if any)
@@ -49,33 +57,44 @@ impl TimerQueue {
         self.timers.iter().map(|timer| timer.deadline).min()
     }
 
-    /// Remove and return all timers that are due at `now`, soonest first.
-    /// Interval timers are rescheduled.
-    pub fn take_due(&mut self, now: Instant) -> Vec<Timer> {
-        let mut due: Vec<Timer> = Vec::new();
-        let mut idx = 0;
-        while idx < self.timers.len() {
-            if self.timers[idx].deadline <= now {
-                due.push(self.timers.swap_remove(idx));
-            } else {
-                idx += 1;
-            }
-        }
+    /// How many callbacks were taken out to run, since the page opened.
+    pub fn calls(&self) -> u64 {
+        self.calls
+    }
 
-        // Reschedule interval timers
-        for timer in &due {
-            if let Some(interval) = timer.interval {
-                self.timers.push(Timer {
-                    id: timer.id,
-                    deadline: now + interval.max(Duration::from_millis(1)),
-                    interval: timer.interval,
-                    callback: timer.callback.clone(),
-                    args: timer.args.clone(),
-                });
-            }
-        }
-
+    /// Sets the timers that are due at `now` apart to be run one by one ([`next_due`](Self::next_due)),
+    /// soonest first, those of one deadline in the order they were set.
+    pub fn set_due(&mut self, now: Instant) {
+        let (mut due, later): (Vec<Timer>, Vec<Timer>) = std::mem::take(&mut self.timers)
+            .into_iter()
+            .partition(|timer| timer.deadline <= now);
         due.sort_by_key(|timer| timer.deadline);
-        due
+        self.timers = later;
+        self.due = due.into();
+    }
+
+    /// The next timer to run; an interval timer is rescheduled from `now`.
+    pub fn next_due(&mut self, now: Instant) -> Option<Timer> {
+        let timer = self.due.pop_front()?;
+        self.calls += 1;
+        if let Some(interval) = timer.interval {
+            self.timers.push(Timer {
+                id: timer.id,
+                deadline: now + interval.max(Duration::from_millis(1)),
+                interval: timer.interval,
+                callback: timer.callback.clone(),
+                args: timer.args.clone(),
+            });
+        }
+        Some(timer)
+    }
+
+    /// The due timers that were not run stay due, before any set meanwhile.
+    pub fn keep_due(&mut self) {
+        if !self.due.is_empty() {
+            let mut timers: Vec<Timer> = self.due.drain(..).collect();
+            timers.append(&mut self.timers);
+            self.timers = timers;
+        }
     }
 }
