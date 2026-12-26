@@ -193,7 +193,9 @@ impl HtmlDocument {
     }
 
     /// A page laid out before a font came draws again with it. One that ran on keeps where it is when
-    /// the host lent the font: text a click brought up is what the font was asked for.
+    /// the host lent the font: text a click brought up is what the font was asked for. Only a page with
+    /// text of an SVG image or on a canvas to set in that font starts again: a script drew the canvas
+    /// once, and only the start draws it as if the font had been there.
     fn follow_fonts(&self) {
         let now = (kition_html_engine::fonts_generation(), lent::generation());
         let before = self.fonts.replace(now);
@@ -201,7 +203,7 @@ impl HtmlDocument {
             return;
         }
         let kept = before.0 == now.0 && self.ran.get();
-        if kept && self.script.borrow().as_ref().is_some_and(|session| session.add_lent_fonts().is_ok()) {
+        if kept && self.script.borrow().as_ref().is_some_and(|session| session.add_lent_fonts() == Ok(true)) {
             self.draw_again();
         } else {
             self.lay_out_again();

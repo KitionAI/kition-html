@@ -430,9 +430,11 @@ impl Session {
     }
 
     /// Sets the page's text in the fonts the host lent since it was laid out ([`lent::add`]), with its
-    /// scripts as they are: what a click opened stays open.
-    pub fn add_lent_fonts(&mut self) {
-        self.document.inner_mut().add_lent_fonts(lent::fonts());
+    /// scripts as they are: what a click opened stays open. Answers whether the page shows them: not
+    /// when an SVG image or a canvas has text to set in one, since they keep the fonts they were
+    /// drawn with. Such a page has to be laid out again.
+    pub fn add_lent_fonts(&mut self) -> bool {
+        self.document.inner_mut().add_lent_fonts(lent::fonts())
     }
 
     /// How the text the page shows now is set, for [`lent::wanted`].

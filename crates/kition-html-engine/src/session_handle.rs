@@ -58,11 +58,8 @@ impl SessionHandle {
         }
     }
 
-    pub fn add_lent_fonts(&self) -> Result<(), String> {
-        self.call(|session| {
-            session.add_lent_fonts();
-            Ok(())
-        })
+    pub fn add_lent_fonts(&self) -> Result<bool, String> {
+        self.call(|session| Ok(session.add_lent_fonts()))
     }
     pub fn page_text(&self) -> Result<Vec<crate::lent::PageText>, String> {
         self.call(Session::page_text)

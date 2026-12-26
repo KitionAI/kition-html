@@ -84,7 +84,19 @@ fn a_page_is_drawn_in_the_fonts_the_host_lends() {
     assert!(open.font_families().is_empty(), "nothing is asked for before the host said what it has");
 
     let entry = |name: &str, local_name: Option<&str>| FontFamilyEntry { font_family: name.into(), local_name: local_name.map(str::to_owned) };
-    let names = ["Test Sans", "Test Hidden", "Test Brand", "Test Gone", "Test First", "Test Second", "Test Third", "Test Late", "Inter"];
+    let names = [
+        "Test Sans",
+        "Test Hidden",
+        "Test Brand",
+        "Test Gone",
+        "Test First",
+        "Test Second",
+        "Test Third",
+        "Test Late",
+        "Test Svg",
+        "Test Canvas",
+        "Inter",
+    ];
     let mut listed: Vec<_> = names.into_iter().map(|name| entry(name, None)).collect();
     listed.push(entry("Test Song", Some("测试宋体")));
     HtmlDocument::set_font_families(&listed);
@@ -172,6 +184,32 @@ fn a_page_is_drawn_in_the_fonts_the_host_lends() {
     let in_late = pixels(&late);
     assert!(in_late != in_inter && in_late != drawn_now(shows), "the text is there, in its font");
     assert!(in_late == pixels(&clicked()));
+
+    // An SVG image and a canvas keep the font they were drawn with: a page that ran on starts again
+    // when one of them has text to set in the font that came, and stays as it is for any other font.
+    let click = |body: &str| {
+        let mut page = page(&(shows.to_owned() + body));
+        assert_eq!(page.execute("preview.click", json!({ "x": 20, "y": 20 })).unwrap()["changed"], true);
+        page
+    };
+    let pictures: [fn(&str, &str) -> String; 2] = [svg_in, canvas_in];
+    for (family, picture) in ["Test Svg", "Test Canvas"].into_iter().zip(pictures) {
+        let body = picture(family, "Report");
+        let ran = click(&body);
+        assert!(asks(&ran).contains(&family.to_owned()));
+        let before = pixels(&ran);
+        assert_eq!(lend(&[TestFont::new(family)]), 1);
+        let after = pixels(&ran);
+        assert!(after != before && after == drawn_now(&(shows.to_owned() + &body)), "{family}: as if the font had been there");
+        // The bold of the family draws none of the picture's text.
+        let body = body + &format!("<b style=\"font-family:'{family}'\">Report</b>");
+        let ran = click(&body);
+        let before = pixels(&ran);
+        assert_eq!(lend(&[TestFont::new(family).style("Bold", 700, false).advance(900)]), 1);
+        let after = pixels(&ran);
+        assert!(after != before && after == pixels(&click(&body)), "{family}: the text in bold, in its font");
+        assert!(after != drawn_now(&(shows.to_owned() + &body)), "{family}: what the click brought up is there");
+    }
 
     // A lent font goes before the kit's own of the same name, which still serves the generic families.
     let ways = [text_in("Inter", "Report"), svg_in("Inter", "Report")];

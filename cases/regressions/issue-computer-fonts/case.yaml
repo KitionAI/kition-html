@@ -7,7 +7,8 @@ intent: >-
   text, generated content, SVG text and text a script writes on a canvas. It asks for the families of a
   list one after another, until every character has a font. The page's own fonts go before the
   computer's; a lent font goes before the kit's own of the same name and draws no text that does not
-  name it. A page that is open is drawn again when a font came, and what a click brought up stays.
+  name it. A page that is open is drawn again when a font came, and what a click brought up stays,
+  unless an SVG image or a canvas has text to set in that font: the page then starts again.
   Before, such text was drawn in Inter whatever the computer had.
 layer: gate
 dimension: fidelity

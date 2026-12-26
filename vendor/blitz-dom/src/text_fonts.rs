@@ -3,7 +3,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use parley::fontique::{Blob, FamilyId, FontInfoOverride, GenericFamily, QueryFamily, SourceKind};
+use parley::fontique::{
+    Blob, FamilyId, FontInfoOverride, FontStyle, FontWeight, FontWidth, GenericFamily, QueryFamily,
+    SourceKind,
+};
 use parley::{FontContext, FontFamilyName};
 
 use crate::node::{ElementData, Node, NodeFlags, SpecialElementData};
@@ -20,34 +23,47 @@ pub struct TextFont {
     pub text: BTreeSet<char>,
 }
 
+/// How text is set: its families as in [`TextFont`], its weight, and whether it is italic.
+type Way = (Vec<String>, u16, bool);
+
+/// The way text in `families` is set; none when it names no family.
+fn way<'a>(
+    families: impl IntoIterator<Item = QueryFamily<'a>>,
+    weight: f32,
+    italic: bool,
+) -> Option<Way> {
+    let mut names = Vec::new();
+    for family in families {
+        match family {
+            QueryFamily::Named(name) => names.push(name.to_owned()),
+            // No font serves these two: the next family is tried.
+            QueryFamily::Generic(GenericFamily::Cursive | GenericFamily::Fantasy) => {}
+            _ => break,
+        }
+    }
+    (!names.is_empty()).then(|| (names, weight.round() as u16, italic))
+}
+
 /// The characters of each way text is set.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct TextFonts(BTreeMap<(Vec<String>, u16, bool), BTreeSet<char>>);
+pub(crate) struct TextFonts {
+    text: BTreeMap<Way, BTreeSet<char>>,
+    /// The ways of text that is part of a picture: of an SVG image, or what a script wrote on a
+    /// canvas. A picture keeps the fonts it was drawn with.
+    pictures: BTreeSet<Way>,
+}
 
 impl TextFonts {
-    fn add<'a>(
-        &mut self,
-        families: impl IntoIterator<Item = QueryFamily<'a>>,
-        weight: f32,
-        italic: bool,
-        text: &str,
-    ) {
-        let mut names = Vec::new();
-        for family in families {
-            match family {
-                QueryFamily::Named(name) => names.push(name.to_owned()),
-                // No font serves these two: the next family is tried.
-                QueryFamily::Generic(GenericFamily::Cursive | GenericFamily::Fantasy) => {}
-                _ => break,
-            }
-        }
-        if !names.is_empty() {
-            let set = self
-                .0
-                .entry((names, weight.round() as u16, italic))
-                .or_default();
+    fn add(&mut self, way: Option<Way>, text: &str) {
+        if let Some(way) = way {
+            let set = self.text.entry(way).or_default();
             set.extend(text.chars().filter(|ch| is_drawn(*ch)));
         }
+    }
+
+    fn add_pictured(&mut self, way: Option<Way>, text: &str) {
+        self.pictures.extend(way.clone());
+        self.add(way, text);
     }
 
     /// Text set in the font the styles of `node` say.
@@ -56,15 +72,13 @@ impl TextFonts {
             return;
         };
         let font = styles.get_font();
-        self.add(
-            font.font_family
-                .families
-                .iter()
-                .map(stylo_to_parley::query_font_family),
+        let families = font.font_family.families.iter();
+        let way = way(
+            families.map(stylo_to_parley::query_font_family),
             font.font_weight.value(),
             font.font_style != stylo::FontStyle::NORMAL,
-            text,
         );
+        self.add(way, text);
     }
 
     #[cfg(feature = "svg")]
@@ -76,23 +90,21 @@ impl TextFonts {
                     for chunk in text.chunks() {
                         for span in chunk.spans() {
                             let font = span.font();
-                            self.add(
-                                font.families().iter().map(|family| match family {
-                                    usvg::FontFamily::Named(name) => QueryFamily::Named(name),
-                                    usvg::FontFamily::Cursive => {
-                                        QueryFamily::Generic(GenericFamily::Cursive)
-                                    }
-                                    usvg::FontFamily::Fantasy => {
-                                        QueryFamily::Generic(GenericFamily::Fantasy)
-                                    }
-                                    _ => QueryFamily::Generic(GenericFamily::SansSerif),
-                                }),
-                                f32::from(font.weight()),
-                                font.style() != usvg::FontStyle::Normal,
-                                chunk
-                                    .text()
-                                    .get(span.start()..span.end())
-                                    .unwrap_or_default(),
+                            let families = font.families().iter().map(|family| match family {
+                                usvg::FontFamily::Named(name) => QueryFamily::Named(name),
+                                usvg::FontFamily::Cursive => {
+                                    QueryFamily::Generic(GenericFamily::Cursive)
+                                }
+                                usvg::FontFamily::Fantasy => {
+                                    QueryFamily::Generic(GenericFamily::Fantasy)
+                                }
+                                _ => QueryFamily::Generic(GenericFamily::SansSerif),
+                            });
+                            let italic = font.style() != usvg::FontStyle::Normal;
+                            let text = chunk.text().get(span.start()..span.end());
+                            self.add_pictured(
+                                way(families, f32::from(font.weight()), italic),
+                                text.unwrap_or_default(),
                             );
                         }
                     }
@@ -150,7 +162,7 @@ impl BaseDocument {
         let mut found = TextFonts::default();
         self.add_text_fonts(&mut found);
         found
-            .0
+            .text
             .into_iter()
             .map(|((families, weight, italic), text)| TextFont {
                 families,
@@ -188,13 +200,11 @@ impl BaseDocument {
                 found.add_styled(parent, &text.content);
             }
         }
-        for ((families, weight, italic), text) in &self.canvas_fonts.lock().unwrap().0 {
-            let set = found
-                .0
-                .entry((families.clone(), *weight, *italic))
-                .or_default();
-            set.extend(text);
+        let canvas = self.canvas_fonts.lock().unwrap();
+        for (way, text) in &canvas.text {
+            found.text.entry(way.clone()).or_default().extend(text);
         }
+        found.pictures.extend(canvas.pictures.iter().cloned());
     }
 
     /// Text a script wrote on a canvas, or measured there, in `families` (a CSS list).
@@ -206,18 +216,20 @@ impl BaseDocument {
             FontFamilyName::Named(name) => QueryFamily::Named(name),
             FontFamilyName::Generic(generic) => QueryFamily::Generic(*generic),
         });
-        self.canvas_fonts
-            .lock()
-            .unwrap()
-            .add(families, weight, italic, text);
+        let way = way(families, weight, italic);
+        self.canvas_fonts.lock().unwrap().add_pictured(way, text);
     }
 
     /// Adds fonts of the computer, each under a name of its family: a font draws only text that
     /// names its family, and is the fallback of no script and no generic family. The document's own
     /// fonts come first: a name one of them has stays its, and one it brings later (`@font-face`)
     /// takes the place of the computer's. A font added before is skipped.
-    pub fn add_lent_fonts(&mut self, fonts: impl IntoIterator<Item = (String, Blob<u8>)>) {
-        let mut added = false;
+    ///
+    /// Answers whether the document shows them: not when text of an SVG image or on a canvas is to
+    /// be set in one of them, since a picture keeps the fonts it was drawn with. Such a document has
+    /// to be made again.
+    pub fn add_lent_fonts(&mut self, fonts: impl IntoIterator<Item = (String, Blob<u8>)>) -> bool {
+        let mut added = Vec::new();
         let mut font_ctx = self.font_ctx.lock().unwrap();
         let collection = &mut font_ctx.collection;
         for (name, font) in fonts {
@@ -233,15 +245,42 @@ impl BaseDocument {
                 family_name: Some(&name),
                 ..Default::default()
             };
-            for (family, _) in collection.register_fonts(font, Some(named)) {
+            for (family, _) in collection.register_fonts(font.clone(), Some(named)) {
                 self.lent_fonts.insert(family);
-                added = true;
+                added.push(font.clone());
             }
         }
         drop(font_ctx);
-        if added {
-            self.invalidate_inline_contexts();
+        if added.is_empty() {
+            return true;
         }
+        self.invalidate_inline_contexts();
+        !self.pictures_want(&added)
+    }
+
+    /// Whether text of a picture is to be set in one of `fonts`: that of its families, weight and
+    /// slant.
+    fn pictures_want(&self, fonts: &[Blob<u8>]) -> bool {
+        let mut found = TextFonts::default();
+        self.add_text_fonts(&mut found);
+        let mut font_ctx = self.font_ctx.lock().unwrap();
+        found.pictures.iter().any(|(families, weight, italic)| {
+            let (width, weight) = (FontWidth::NORMAL, FontWeight::new(f32::from(*weight)));
+            let style = if *italic {
+                FontStyle::Italic
+            } else {
+                FontStyle::Normal
+            };
+            families.iter().any(|name| {
+                let family = font_ctx.collection.family_by_name(name);
+                let font = family
+                    .as_ref()
+                    .and_then(|family| family.match_font(width, style, weight, true));
+                font.is_some_and(|font| {
+                    matches!(font.source().kind(), SourceKind::Memory(data) if fonts.contains(data))
+                })
+            })
+        })
     }
 
     /// Whether the fonts of `family` are the computer's ([`add_lent_fonts`](Self::add_lent_fonts)).
