@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-text-before-markup
+feature: html.page.edit
+intent: >-
+  A page may have text before its first tag, as the file of a template begins with the template's own
+  words: it opens, is typed into there, and is saved as it was. It did not open, and typing before the
+  first tag was refused. Text without any markup is still refused.
+layer: gate
+source:
+  kind: issue
+  from: the review before the launch (2026-12-26)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, filter: a_page_may_begin_with_text_before_its_markup }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

@@ -1,6 +1,6 @@
 //! The characters a page may hold and the files that open as one: control characters like any
-//! other, none that is not UTF-8, an emptied file as an empty page; and how large a replace may make
-//! a page.
+//! other, none that is not UTF-8, text before the first tag, an emptied file as an empty page; and how
+//! large a replace may make a page.
 use super::*;
 
 #[test]
@@ -17,6 +17,23 @@ fn a_page_may_hold_control_characters() -> Result<(), String> {
         assert_eq!(typed.execute("edit.undo", json!({}))?["done"], true);
         let stored = typed.session().snapshot().map_err(|error| error.to_string())?;
         assert_eq!(HtmlDocument::open_with_kdm_state("page.html", text.as_bytes(), &stored, &[])?.source(), text);
+    }
+    Ok(())
+}
+
+/// The file of a template begins with the template's own words, and a person types before the first tag
+/// of a page. Text without any markup is not a page yet.
+#[test]
+fn a_page_may_begin_with_text_before_its_markup() -> Result<(), String> {
+    for text in ["{% extends \"base.html\" %}\n<p>Fair</p>\n", "Welcome<br>\n", "\u{feff}{{title}} <b>x</b>"] {
+        let mut page = HtmlDocument::open("page.html", text.as_bytes()).map_err(|error| format!("{text:?}: {error}"))?;
+        assert_eq!((page.source(), page.save(None)?.as_slice()), (text, text.as_bytes()));
+        page.render_png().map_err(|error| format!("{text:?}: {error}"))?;
+        page.execute("file.setSource", json!({ "source": format!("Dear {text}") }))?;
+        assert_eq!(page.source(), format!("Dear {text}"));
+    }
+    for text in ["Welcome", "{{title}}"] {
+        assert!(HtmlDocument::open("page.html", text.as_bytes()).is_err(), "{text}");
     }
     Ok(())
 }

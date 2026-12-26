@@ -6,8 +6,8 @@ rendering diagnostics, and shares undo/redo, save (it saves itself a moment afte
 read-only handling, comments, and on-disk conflict detection with other kits. Comment threads
 sit at points of the rendered page, with pins over the preview; the host keeps each person's
 view of the page (its camera), never in the file ([architecture](../architecture.md)). HTML source is UTF-8, limited to
-8 MiB (a larger page is refused as `too-large`), and may be empty; nonempty source must begin with markup. Null
-characters are rejected.
+8 MiB (a larger page is refused as `too-large`), and may be empty; nonempty source must have markup in it,
+which text may stand before. Null characters are rejected.
 The preview shows the page to the end of its content; a page taller than its 480 pixel viewport
 opens at its top and scrolls. JavaScript executes inside the engine Worker. Nothing the page asks for
 is fetched from the network. Files the page

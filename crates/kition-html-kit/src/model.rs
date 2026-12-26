@@ -57,12 +57,12 @@ impl HtmlModel {
 /// release engine; a page of 12 MB takes longer than that.
 pub const MAX_SOURCE_BYTES: usize = 8 * 1024 * 1024;
 
-/// Why `source` cannot be a page: too large ([`check_size`]), not markup, or holding U+0000
-/// ([`check_nulls`]).
+/// Why `source` cannot be a page: too large ([`check_size`]), text without any markup, or holding
+/// U+0000 ([`check_nulls`]). Text may stand before the first tag, as in a template (`{% extends … %}`).
 pub fn validate_source(source: &str) -> std::result::Result<(), String> {
     check_size(source.len())?;
-    let markup = source.trim_start_matches('\u{feff}').trim_start();
-    if !markup.is_empty() && !markup.starts_with('<') {
+    let text = source.trim_start_matches('\u{feff}').trim_start();
+    if !text.is_empty() && !text.contains('<') {
         return Err("expected HTML markup or an empty document".into());
     }
     check_nulls(source)
