@@ -18,6 +18,7 @@ import { CommentKeyboard, CommentPlacePrompt, createPlaceRequests } from './Comm
 import { SourceComments, sourceRange, type FieldRange } from './SourceComments'
 import { useHtmlViewState } from './viewState'
 import { loadMovieFiles, loadPageFiles } from './pageFiles'
+import { movieFields } from './movieFields'
 
 type HtmlState = { source: string }
 const describe = (info: KitEngineInfo): HtmlState => ({ source: String(info.inspected.source ?? '') })
@@ -38,6 +39,8 @@ const catalogs = {
     // A new comment thread on a range of the source: the line it starts on.
     commentLine: 'Line {line}',
     pasteFailed: 'Could not paste',
+    // The export dialog's duration and frame rate, once the page's size allows less than the command.
+    movieMost: '{label}, at most {most}',
   },
   'zh-CN': {
     source: 'HTML 源代码', preview: '预览', limits: 'HTML、CSS 和 JavaScript 预览', previewFailed: '无法更新预览', verticalScroll: '垂直滚动', horizontalScroll: '水平滚动', sourceFailed: '无法更新 HTML',
@@ -50,6 +53,7 @@ const catalogs = {
     commentPlace: '点击页面上的位置，或在源代码里选中文字，来批注 · Esc 取消',
     commentLine: '第 {line} 行',
     pasteFailed: '无法粘贴',
+    movieMost: '{label}，最多 {most}',
   },
 }
 /**
@@ -367,6 +371,11 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
     },
   }), [session.doc])
 
+  // How many pictures a movie of the page may have, by its size (movie.rs): the export dialog
+  // offers no longer or faster one.
+  const [moviePictures, setMoviePictures] = useState(Infinity)
+  const exportOptions = useMemo(() => ({ fields: movieFields(moviePictures, t) }), [moviePictures, t])
+
   // The files the page links beside it, read from the workspace through the host (pageFiles.ts):
   // each source asks for each file once; a stylesheet handed over may link more.
   const triedFiles = useRef<{ source: string | null; tried: Set<string> }>({ source: null, tried: new Set() })
@@ -381,6 +390,8 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
         while (current && await loadPageFiles(doc, editor.host, tried).catch(() => false)) await canvas.current?.retryRender()
         const items = await doc.check()
         if (current) setDiagnostics(items.map(shown))
+        const pictures = await doc.invoke<number>('moviePictures')
+        if (current) setMoviePictures(pictures)
       })().catch((error: unknown) => { if (current) setDiagnostics([String(error)]) })
     }
     return () => { current = false }
@@ -471,7 +482,7 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
   }
 
   return (
-    <EditorFrame autosave={!readOnly} commentOptions={commentOptions} tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} findOptions={findOptions} ownKeys={manifest.ui.keys}
+    <EditorFrame autosave={!readOnly} commentOptions={commentOptions} tabs={tabs} defaultTab={EDIT_TAB} canvas={canvas} zoom={zoom} findOptions={findOptions} exportOptions={exportOptions} ownKeys={manifest.ui.keys}
       propertiesOptions={{ factLabels: (key) => key === 'Bytes' ? phrase(key) : undefined }}
       status={<span data-testid="html-status">{editor.t('limits')}</span>}>
       <PageReplacement doc={session.doc} replace={(source, base) => typeSource('file.setSource', { source, base })} />
@@ -480,7 +491,7 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
           <section className="html-source-panel" aria-label={editor.t('source')}>
             <SourceBox field={sourceField} source={source} found={found}>
               <textarea ref={sourceField} id="html-source" data-testid="html-source" aria-label={editor.t('source')} defaultValue="" readOnly={readOnly} disabled={!session.doc || !editor.commands.length}
-                spellCheck={false} autoCapitalize="off" autoCorrect="off" maxLength={1024 * 1024}
+                spellCheck={false} autoCapitalize="off" autoCorrect="off"
                 onPointerDown={() => { dragging.current = true }}
                 onPointerUp={chooseSource}
                 onKeyUp={(event) => { if (!event.metaKey && !event.ctrlKey && !event.altKey) chooseSource() }}

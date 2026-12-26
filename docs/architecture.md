@@ -29,7 +29,10 @@ content: the kit's `width` and `height` are the page's to its end, at least the 
 viewport is drawn once at the zoom asked for and kept until it changes. Of a larger one only the part
 looked at is drawn (the engine's `area_frame`), so its length does not set what a view costs. A host
 that sets a viewport itself (`setViewport`) is shown that viewport. The MP4 (`src/movie.rs`) shows the
-page to its end, at most 1920 x 2880 CSS pixels.
+page to its end, at most 1920 x 2880 CSS pixels. A movie is made in one call that nothing can stop, so
+its pictures have at most 600 million pixels together: a larger page has a shorter movie. The engine
+says how many pictures the page's movie may have (`moviePictures`), and the export dialog offers no
+longer or faster one (`web/src/movieFields.ts`).
 
 The fonts are files the kit brings (`resources.lock.json`), in neither the engine nor the executable.
 Every page asks for Inter. When a page's source, or a file it loads, has a character Inter lacks, the

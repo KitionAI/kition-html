@@ -75,8 +75,10 @@ through `html_run`, so there is no `html_batch`.
 
 For a movie, use `html_export {"path":"Page.html","to":"Page.mp4","options":{"duration":3000,"fps":24}}`.
 Rendering starts at page load. It uses an independent clock, so clicks in the open preview
-are not recorded. Duration is in milliseconds (1 to 60000) and fps is 1 to 60. Large pages
-may require a shorter duration. The export keeps the HTML source unchanged.
+are not recorded. Duration is in milliseconds (1 to 60000) and fps is 1 to 60. The larger the
+page, the shorter its movie may be (640 x 480: a minute at 30 fps; 640 x 2880, the tallest a
+movie shows: 13541 ms at 24 fps); a longer one is refused with the longest that fits. The export
+keeps the HTML source unchanged.
 
 For music or narration, use an `<audio autoplay>` element with a recording in a data URL.
 The movie includes the audio tracks of `<video autoplay>` elements too. Playback starts at

@@ -14,7 +14,8 @@ is fetched from the network. Files the page
 links in its own folder or below it (`<img src="photo.jpg">`, a stylesheet, a script, a font, a CSS
 `url()`) are read from the workspace through the host and shown (`web/src/pageFiles.ts`); a
 reference above the page's folder (`../`), from a root (`/x.png`) or to another address is never
-read. Resources the preview does not have appear in diagnostics.
+read. Resources the preview does not have appear in diagnostics. The source panel has no limit of
+its own: a change the kit refuses is reported, and the panel shows the page as it is.
 
 The editor installs the published `@kition/*` packages from npm;
 [Build and test](../development.md#build-and-test) in the development guide describes the install

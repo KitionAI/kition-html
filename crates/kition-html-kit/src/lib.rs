@@ -140,6 +140,9 @@ pub struct HtmlDocument {
     /// The size of what is shown ([`KitDocument::width`], [`KitDocument::height`]), once laid out.
     size: std::cell::Cell<Option<(u32, u32)>>,
     script: RefCell<Option<SessionHandle>>,
+    /// The page's size as the preview opened it, before its scripts ran on: a movie's
+    /// ([`movie_pictures`](Self::movie_pictures)).
+    opened: std::cell::Cell<(u32, u32)>,
     /// The fonts the page was last laid out with ([`kition_html_engine::fonts_generation`]).
     fonts: std::cell::Cell<u64>,
     /// Whether the source as it is was looked through for the package's fonts it needs.
@@ -173,6 +176,7 @@ impl HtmlDocument {
             cache: RefCell::new(None),
             size: std::cell::Cell::new(None),
             script: RefCell::new(None),
+            opened: std::cell::Cell::new((0, 0)),
             fonts: std::cell::Cell::new(kition_html_engine::fonts_generation()),
             fonts_looked: std::cell::Cell::new(false),
             find: common::FindState::default(),
@@ -301,10 +305,17 @@ impl HtmlDocument {
     fn with_session<T>(&self, call: impl FnOnce(&SessionHandle) -> Result<T, String>) -> Result<T, String> {
         self.follow_fonts();
         if self.script.borrow().is_none() {
-            self.script.replace(Some(SessionHandle::new(self.source().to_owned(), self.resources.clone(), self.options.clone())?));
+            let session = SessionHandle::new(self.source().to_owned(), self.resources.clone(), self.options.clone())?;
+            self.opened.set(session.page_size()?);
+            self.script.replace(Some(session));
         }
         let script = self.script.borrow();
         call(script.as_ref().ok_or("script session is unavailable")?)
+    }
+
+    /// The page's size as the preview opened it, which its scripts may have changed since.
+    fn opened_size(&self) -> Result<(u32, u32), String> {
+        self.with_session(|_| Ok(self.opened.get()))
     }
 
     pub fn render_png(&self) -> Result<Vec<u8>, String> {
@@ -1098,6 +1109,10 @@ mod web {
         #[wasm_bindgen(js_name=renderPng)]
         pub fn render_png(&self) -> Result<Vec<u8>, JsError> {
             self.0.render_png().map_err(|e| JsError::new(&e))
+        }
+        #[wasm_bindgen(js_name=moviePictures)]
+        pub fn movie_pictures(&self) -> Result<u32, JsError> {
+            self.0.movie_pictures().map_err(|e| JsError::new(&e))
         }
         #[wasm_bindgen(js_name=elementAt)]
         pub fn element_at(&self, x: f64, y: f64) -> Result<Option<String>, JsError> {

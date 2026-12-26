@@ -117,6 +117,11 @@
       "params": [],
       "returns": "Uint8Array",
       "description": "Return a PNG snapshot without writing a file."
+    },
+    "moviePictures": {
+      "params": [],
+      "returns": "u32",
+      "description": "The most pictures (duration times frame rate) an MP4 of the page may have, by the page's size."
     }
   },
   "ui": {

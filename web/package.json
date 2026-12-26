@@ -22,6 +22,7 @@
     "test:page-files": "node tests/page-files.mjs chromium && node tests/page-files.mjs webkit",
     "test:movie-files": "node tests/movie-files.mjs",
     "test:outside-files": "node tests/outside-files.mjs chromium && node tests/outside-files.mjs webkit",
+    "test:limits": "node --test src/movieFields.test.mjs && node tests/limits.mjs chromium && node tests/limits.mjs webkit",
     "test:long-page": "node tests/long-page.mjs chromium && node tests/long-page.mjs webkit",
     "test:common": "node tests/common.mjs chromium && node tests/common.mjs webkit",
     "test:leases": "node tests/leases.mjs chromium && node tests/leases.mjs webkit",

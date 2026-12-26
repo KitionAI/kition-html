@@ -1,0 +1,27 @@
+format: 1
+id: regressions/issue-movie-and-source-limits
+feature: html.preview.movie
+intent: >-
+  The editor offers what the kit takes and no more. The export dialog says the longest and the
+  fastest movie a page of this size may have, a number over it becomes that, and the engine takes
+  every movie the dialog offers; the engine's refusal names the longest that fits, and a movie is
+  as large as the page opened, whatever its scripts did to the preview since. The source panel
+  takes text over 1 MiB whole, since the kit takes a page of 8 MiB.
+layer: gate
+dimension: function
+source:
+  kind: probe
+  from: a movie of a page 9000 pixels tall was refused after Export, and the source panel cut pasted text at 1 MiB
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, filter: "movie::tests" }
+  - cargo-test: { package: kition-html-kit, filter: "size_tests" }
+  - exec: { cmd: [node, --test, web/src/movieFields.test.mjs] }
+  - exec: { cmd: [node, web/tests/limits.mjs, chromium] }
+  - exec: { cmd: [node, web/tests/limits.mjs, webkit] }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
