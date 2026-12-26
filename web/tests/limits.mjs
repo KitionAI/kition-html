@@ -1,7 +1,8 @@
 // The editor's limits are the kit's, through the development host: node tests/limits.mjs
 // [chromium|webkit]. The source panel cut text put in at 1 MiB, though the kit takes a page of
 // 8 MiB; and the export dialog offered a minute for every page, though a movie of a long page holds
-// less, which the export said only after it was started.
+// less, which the export said only after it was started. The length the dialog shows is the length of
+// the movie, also when it was kept from the export of a shorter page.
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { chromium, webkit } from '@playwright/test'
 import { createServer } from 'vite'
@@ -46,6 +47,22 @@ const fill = async (name, value) => {
   await field(name).press('Tab')
   return field(name).inputValue()
 }
+/** Export, and the length in ms of the movie written: its header's (`mvhd`), 0 when none came. */
+const exported = async () => {
+  await kit.getByTestId('html-export-dialog-export').click()
+  // The longest movie of a long page is all the engine takes: it may take minutes to draw.
+  await until(() => page.evaluate(() => window.devHost.files.has('Sample.mp4')), 3000)
+  const length = await page.evaluate(() => {
+    const bytes = Uint8Array.from(window.devHost.files.get('Sample.mp4')?.bytes ?? [])
+    window.devHost.files.delete('Sample.mp4')
+    const at = bytes.findIndex((byte, index) => byte === 0x6d && bytes[index + 1] === 0x76 && bytes[index + 2] === 0x68 && bytes[index + 3] === 0x64)
+    if (at < 0) return 0
+    const header = new DataView(bytes.buffer, at + 4)
+    return header.getUint32(16) / header.getUint32(12) * 1000
+  })
+  await dialog.waitFor({ state: 'detached' })
+  return length
+}
 try {
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=en-US&modes=menus`)
   await page.waitForFunction(() => document.getElementById('status')?.textContent?.includes(' open in '), null, { timeout: 90000 })
@@ -75,6 +92,33 @@ try {
   step('a shorter one leaves room for the fastest', await fill('duration', '3000') === '3000' && await fill('fps', '60') === '60' && /Duration, at most 5416 ms/.test(await dialog.innerText()), await dialog.innerText())
   await kit.getByTestId('html-export-dialog-cancel').click()
   await dialog.waitFor({ state: 'detached' })
+
+  // A minute exported from a short page is kept for the next export; on a longer page it is the
+  // longest there, in the dialog and in the movie.
+  await write(tall(100))
+  await until(async () => (await panel.getAttribute('data-picture')) === '640 480')
+  const short = await until(async () => {
+    await openExport()
+    if (!/at most/.test(await dialog.innerText())) return true
+    await kit.getByTestId('html-export-dialog-cancel').click()
+    await dialog.waitFor({ state: 'detached' })
+    return false
+  }, 20)
+  await fill('fps', '6')
+  await fill('duration', '60000')
+  const minute = short ? await exported() : 0
+  step('a short page exports a movie of a minute', Math.abs(minute - 60000) < 1, `${minute}`)
+  await openExport()
+  step('the next export begins with that length', await field('duration').inputValue() === '60000', await field('duration').inputValue())
+  // The page grows while the dialog is open.
+  await write(tall(9000))
+  step('a page that grew brings the length shown into its limit', await until(async () => (await field('duration').inputValue()) === '54166'), await field('duration').inputValue())
+  await kit.getByTestId('html-export-dialog-cancel').click()
+  await dialog.waitFor({ state: 'detached' })
+  await openExport()
+  step('so does a dialog opened on it', await field('duration').inputValue() === '54166' && await field('fps').inputValue() === '6', await dialog.innerText())
+  const longest = await exported()
+  step('and the movie is as long as the dialog said', Math.abs(longest - 54166) <= 1000 / 6, `${longest}`)
 
   // Text put into the source panel stays whole over the panel's old limit, 1 MiB.
   const line = `${'0123456789'.repeat(100)}\n`

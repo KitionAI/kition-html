@@ -43,3 +43,17 @@ test('every length and rate at its limit is one the engine takes', () => {
     }
   }
 })
+
+test('a number over the limit becomes the most here, in what the dialog shows and sends', () => {
+  const held = (pictures, value) => {
+    const kept = { format: 'mp4', ...value }
+    movieFields(pictures, words)(kept, undefined, MADE)
+    return kept
+  }
+  assert.deepEqual(held(325, { duration: 60_000, fps: 24 }), { format: 'mp4', duration: 13_541, fps: 24 }, 'kept from a shorter page')
+  assert.deepEqual(held(325, { duration: 60_000 }), { format: 'mp4', duration: 13_541 })
+  assert.deepEqual(held(20, { duration: 1000, fps: 30 }), { format: 'mp4', duration: 666, fps: 30 }, 'the length gives way to the rate')
+  assert.deepEqual(held(325, { duration: 3000, fps: 60 }), { format: 'mp4', duration: 3000, fps: 60 }, 'one that fits stays')
+  assert.deepEqual(held(Infinity, { duration: 60_000, fps: 60 }), { format: 'mp4', duration: 60_000, fps: 60 }, 'before the page is measured')
+  assert.deepEqual(held(325, {}), { format: 'mp4' }, 'nothing is chosen for the person')
+})

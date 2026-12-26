@@ -9,8 +9,12 @@ const whole = (value: unknown, otherwise: number) => typeof value === 'number' &
  * The export dialog's duration and frame rate, held to what a movie of this page may have: at most
  * `pictures` pictures (the engine's `moviePictures`), fewer the larger the page, so the dialog
  * never offers a length the export then refuses. Each field takes what the other leaves room for,
- * and its label says so once that is less than the command itself allows. A duration kept from
- * another page that is too long for this one goes as the longest that fits.
+ * and its label says so once that is less than the command itself allows.
+ *
+ * The dialog draws and sends the numbers in `value`, and asks for its fields before it does either.
+ * One that is over the limit now, kept from the export of another page or typed before this page
+ * grew, becomes the most here in `value` itself: the shared dialog would go on showing it, and send
+ * the field's default in its place.
  */
 export function movieFields(pictures: number, t: Words): NonNullable<ExportOptions['fields']> {
   return (value, _scope, made) => {
@@ -22,6 +26,8 @@ export function movieFields(pictures: number, t: Words): NonNullable<ExportOptio
     const longest = Math.min(duration.most, Math.floor(pictures * 1000 / Math.min(fps.shown, fps.most)))
     const length = Math.min(duration.shown, longest)
     const fastest = Math.min(fps.most, Math.floor(pictures * 1000 / length))
+    if (Number(value.duration) > length) value.duration = length
+    if (Number(value.fps) > fastest) value.fps = fastest
     const held = (field: ExportField, most: number, limit: number, unit: string): ExportField => field.kind !== 'number' || most >= limit
       ? field
       : { ...field, max: most, default: Math.min(whole(field.default, most), most), label: t('movieMost', { label: field.label, most: `${most}${unit}` }) }

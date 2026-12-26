@@ -3,8 +3,8 @@ id: regressions/issue-movie-and-source-limits
 feature: html.preview.movie
 intent: >-
   The editor offers what the kit takes and no more. The export dialog says the longest and the
-  fastest movie a page of this size may have, a number over it becomes that, and the engine takes
-  every movie the dialog offers; the engine's refusal names the longest that fits, and a movie is
+  fastest movie a page of this size may have, a number over it, one kept from the last export too, becomes
+  that, in the dialog and in the movie, and the engine takes every movie the dialog offers; the engine's refusal names the longest that fits, and a movie is
   as large as the page opened, whatever its scripts did to the preview since. The source panel
   takes text over 1 MiB whole, since the kit takes a page of 8 MiB.
 layer: gate

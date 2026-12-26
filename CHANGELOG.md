@@ -10,7 +10,7 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 - A page whose file another program emptied opens empty. Its old source came back.
 - Replace All refuses a page that would become too large before it changes anything, instead of running out of memory.
 - A page's text is set in the fonts installed on the computer when the page names them, in SVG images and on a canvas too. It was drawn in Inter. A page's own fonts still go first, and a character a named font lacks is drawn as before.
-- The export dialog says the longest and the fastest movie the page may have, and takes no longer or faster one. A long page's export was refused only after Export was pressed. The refusal an agent gets names the longest duration that fits.
+- The export dialog says the longest and the fastest movie the page may have, and takes no longer or faster one: one kept from the last export becomes the longest, in the dialog and in the movie. A long page's export was refused only after Export was pressed. The refusal an agent gets names the longest duration that fits.
 - The source panel takes a page as large as the kit does, 8 MiB. It cut pasted text at 1 MiB without a word.
 
 ## 0.2.2026122601
