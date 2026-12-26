@@ -405,16 +405,10 @@ impl<'a, 'b, B: Brush> parley_engine::FontSelector for FontSelector<'a, 'b, B> {
                 return fontique::QueryStatus::Continue;
             };
 
+            // Any non-zero value indicates the existence of a glyph.
+            let has = |ch: char| charmap.map(ch).is_some_and(|g| g != 0);
             let coverage = cluster.calculate_coverage(
-                |ch| {
-                    charmap
-                        .map(ch)
-                        .map(|g| {
-                            // Any non-zero value indicates the existence of a glyph.
-                            g != 0
-                        })
-                        .unwrap_or_default()
-                },
+                |ch| has(ch) || made_from(ch).is_some_and(&has),
                 self.analysis_data_sources,
             );
             if coverage > best_coverage {
@@ -439,6 +433,16 @@ impl<'a, 'b, B: Brush> parley_engine::FontSelector for FontSelector<'a, 'b, B> {
             index: font.index,
             synthesis: &font.synthesis,
         })
+    }
+}
+
+/// The character the shaper makes `ch` from in a font that lacks it: a space of another width, the
+/// no-break hyphen. The ideographic space is left out: it belongs to the text beside it.
+fn made_from(ch: char) -> Option<char> {
+    match ch {
+        '\u{A0}' | '\u{2000}'..='\u{200A}' | '\u{202F}' | '\u{205F}' => Some(' '),
+        '\u{2011}' => Some('\u{2010}'),
+        _ => None,
     }
 }
 

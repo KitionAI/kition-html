@@ -17,14 +17,16 @@ fn query_for_font_styles<'a>(
     font_ctx: &'a mut FontContext,
     font_styles: &'a FontStyles,
 ) -> parley::fontique::Query<'a> {
-    use parley::fontique::Attributes;
+    use parley::fontique::{Attributes, GenericFamily, QueryFamily};
 
     let mut query = font_ctx.collection.query(&mut font_ctx.source_cache);
     let families = font_styles
         .font_family
         .families
         .iter()
-        .map(stylo_to_parley::query_font_family);
+        .map(stylo_to_parley::query_font_family)
+        // Every list's last family, as text is set (`parley`'s `resolve_font_family`).
+        .chain([QueryFamily::Generic(GenericFamily::SansSerif)]);
     query.set_families(families);
     query.set_attributes(Attributes {
         width: stylo_to_parley::font_width(font_styles.font_width),

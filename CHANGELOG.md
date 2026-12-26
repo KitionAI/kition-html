@@ -10,6 +10,7 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 - A page whose file another program emptied opens empty. Its old source came back.
 - Replace All refuses a page that would become too large before it changes anything, instead of running out of memory.
 - A page's text is set in the fonts installed on the computer when the page names them, in SVG images and on a canvas too. It was drawn in Inter. A page's own fonts still go first, and a character a named font lacks is drawn by the next one the page names, then as before. A movie is exported with the fonts of the text it shows only later, too.
+- Letters and digits beside Chinese, Japanese or Korean text are drawn in Inter when the page names no font the kit has. They were empty boxes in a page that named neither Inter nor `sans-serif`, in `<code>` too. In a page without Chinese, bold and italic words of such text are bold and italic: the whole line looked like its first word.
 - The export dialog says the longest and the fastest movie the page may have, and takes no longer or faster one: one kept from the last export becomes the longest, in the dialog and in the movie. A long page's export was refused only after Export was pressed. The refusal an agent gets names the longest duration that fits.
 - The source panel takes a page as large as the kit does, 8 MiB. It cut pasted text at 1 MiB without a word.
 

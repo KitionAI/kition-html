@@ -24,7 +24,7 @@ Modified upstream files:
 | `blitz-dom/src/lib.rs` | `BULLET_FONT` embeds `moz-bullet-font.ttf`; exports `TextFont` and `TextFamily` |
 | `blitz-dom/Cargo.toml` | Standalone manifest with explicit pinned dependencies |
 | `blitz-dom/src/stylo_to_parley.rs` | Resolve automatic optical size before shaping; preserve explicit axis overrides |
-| `blitz-dom/src/font_metrics.rs` | Use the same optical-size settings for font metrics |
+| `blitz-dom/src/font_metrics.rs` | Use the same optical-size settings for font metrics, and the sans-serif as every list's last family |
 | `blitz-dom/src/document.rs` | Cache generated counter text per element and pseudo-element; deliver loaded border images; track style/layout dependency convergence; keep the animations' time (`set_animation_time`) for a layout a script starts (`resolve_now`); keep which fonts are the computer's, whose place an `@font-face` of the same name takes |
 | `blitz-dom/src/util.rs` | Add the border image resource kind; an SVG image's linked pictures are drawn only from `data:` URLs, never read by path, and kept for `take_unread_svg_images`; a font marked `NAMED_ONLY` draws only SVG text that names it; a character SVG text's first family lacks is drawn by the next one it names |
 | `blitz-dom/src/node/text.rs` | Carry optional geometric-marker metadata through layout brushes |
@@ -207,9 +207,11 @@ the upstream project remains the source for its complete test suite.
 Modified files: `src/builder.rs`, `src/layout/data.rs`,
 `src/layout/line_break.rs`, `src/layout/style_metrics.rs`, and `src/style/mod.rs`
 carry the layout scale through internal quantization. In `src/resolve/mod.rs` the faces of a generic
-family that are the fallback of Han characters follow every family the list names. `src/layout/mod.rs`
-registers the new `src/layout/quantization.rs` helper. `src/lib.rs` omits the
-snapshot test module. Public builder options and layout APIs remain unchanged.
+family that are the fallback of Han characters follow every family the list names, and the sans-serif
+is every list's last family; `src/shape/mod.rs` leaves a character the shaper makes itself (U+2009 and
+the other spaces, U+2011) in the font of the text. `src/layout/mod.rs` registers the new
+`src/layout/quantization.rs` helper. `src/lib.rs` omits the snapshot test module. Public builder options
+and layout APIs remain unchanged.
 
 Quantized font metrics, normal line heights, and line baselines round in CSS
 pixels before device scaling. Previously these rounded in device pixels, so

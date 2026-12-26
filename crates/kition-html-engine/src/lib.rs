@@ -280,8 +280,10 @@ fn font_context(resources: &Resources) -> (FontContext, BTreeSet<FamilyId>) {
             }
         }
     }
-    // The Chinese, Japanese and Korean faces follow every generic family's own faces, and are the
-    // fallback of their scripts for named families that lack them.
+    // A generic family without a face of its own is served by the sans-serif ones. The Chinese,
+    // Japanese and Korean faces follow, and are the fallback of their scripts for named families
+    // that lack them.
+    let sans: Vec<_> = context.collection.generic_families(GenericFamily::SansSerif).collect();
     for generic in [
         GenericFamily::SansSerif,
         GenericFamily::SystemUi,
@@ -290,7 +292,12 @@ fn font_context(resources: &Resources) -> (FontContext, BTreeSet<FamilyId>) {
         GenericFamily::UiSerif,
         GenericFamily::Monospace,
         GenericFamily::UiMonospace,
+        GenericFamily::Cursive,
+        GenericFamily::Fantasy,
     ] {
+        if context.collection.generic_families(generic).next().is_none() {
+            context.collection.append_generic_families(generic, sans.iter().copied());
+        }
         context.collection.append_generic_families(generic, cjk.iter().copied());
     }
     for script in CJK_SCRIPTS {

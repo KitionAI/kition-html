@@ -44,9 +44,9 @@ struct RangedProperty<B: Brush> {
     range: Range<usize>,
 }
 
-/// Adds the families that serve `generic` to `families`. Those that are the fallback of Han
-/// characters go to `stand_ins`: they come after every family a list names, so that the next one
-/// named draws what the faces before it lack.
+/// Adds the families that serve `generic` to `families`, but for those in it. The ones that are the
+/// fallback of Han characters go to `stand_ins`: they come after every family a list names, so that
+/// the next one named draws what the faces before it lack.
 fn push_generic(
     collection: &mut Collection,
     generic: GenericFamily,
@@ -57,10 +57,13 @@ fn push_generic(
         .fallback_families(Script::from_bytes(*b"Hani"))
         .collect();
     for family in collection.generic_families(generic) {
-        if han.contains(&family) {
-            stand_ins.push(family);
+        let place = if han.contains(&family) {
+            &mut *stand_ins
         } else {
-            families.push(family);
+            &mut *families
+        };
+        if !place.contains(&family) {
+            place.push(family);
         }
     }
 }
@@ -290,6 +293,15 @@ impl ResolveContext {
                 }
             }
         }
+        // The sans-serif is every list's last family: a script's fallback may have no letters or
+        // digits, and the last resort is one face for the text in every weight and slant.
+        push_generic(
+            &mut fcx.collection,
+            GenericFamily::SansSerif,
+            &mut self.tmp_families,
+            &mut stand_ins,
+        );
+        stand_ins.retain(|family| !self.tmp_families.contains(family));
         self.tmp_families.append(&mut stand_ins);
         let resolved = self.families.insert(&self.tmp_families);
         self.tmp_families.clear();

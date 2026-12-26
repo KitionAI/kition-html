@@ -1,0 +1,24 @@
+format: 1
+id: regressions/issue-letters-beside-chinese
+feature: html.render.fonts
+intent: >-
+  Letters and digits that no family a text names can draw are drawn in the kit's sans-serif, in the
+  text's own weight and slant, whether or not the page has Chinese: in HTML text, in lengths in `ch`,
+  on a canvas and in an SVG image. A generic family without a face of its own is the sans-serif.
+  Before, in a page with Chinese, text that named neither Inter nor `sans-serif` (a page without a
+  `font-family`, `serif`, `<code>`) had an empty box for every letter and digit, since the Chinese face
+  has none; without Chinese, a line took the weight and slant of its first word throughout.
+layer: gate
+dimension: fidelity
+source:
+  kind: probe
+  from: a page with Chinese and English that names no font
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: letters_beside_chinese }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"
