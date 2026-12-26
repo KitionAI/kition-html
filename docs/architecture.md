@@ -44,9 +44,10 @@ Sans Fallback (Chinese and Japanese), else Nanum Gothic (Korean).
 The fonts installed on the computer come only from the host, which lends them (the platform's rule E9b;
 `crates/kition-html-engine/src/lent.rs`). Once the host said which families it has, the kit lays the page
 out and names those its text needs (`font_families`): for each text the first family of its
-`font-family` list that the host has, and the next one only for characters the ones before it lack. The
-document keeps how its text is set for that (`vendor/blitz-dom/src/text_fonts.rs`): HTML text, SVG text, and
-text a script wrote on a canvas. A font the page brings goes before a lent one, and a lent one before a font
+`font-family` list that the host has, and the next one only for characters the ones before it lack, a
+generic family among them. The kit's Chinese, Japanese and Korean faces draw what every family of the list
+lacks, also when a generic family stands before the last name. The document keeps how its text is set for
+that (`vendor/blitz-dom/src/text_fonts.rs`): HTML text, SVG text, and text a script wrote on a canvas. A font the page brings goes before a lent one, and a lent one before a font
 of the kit with the same name. A lent font draws only text that names its family, so a page looks the same
 whatever was open before it. When a font came the page is laid out again from its start; one that ran on
 since (a click, its scripts' time) stays as it is, and its HTML text is set in the new font in place. When

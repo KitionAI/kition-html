@@ -910,10 +910,10 @@ fn process_chunk(
 
         let tmp_glyphs = shape_text(
             &chunk.text,
+            &span.font,
             font,
             span.small_caps,
             span.apply_kerning,
-            &span.font.variations,
             span.font_size.get(),
             span.font_optical_sizing,
             resolver,
@@ -1321,15 +1321,16 @@ impl DatabaseExt for Database {
 /// Text shaping with font fallback.
 pub(crate) fn shape_text(
     text: &str,
+    asked: &crate::Font,
     font: Arc<ResolvedFont>,
     small_caps: bool,
     apply_kerning: bool,
-    variations: &[crate::FontVariation],
     font_size: f32,
     font_optical_sizing: crate::FontOpticalSizing,
     resolver: &FontResolver,
     fontdb: &mut Arc<fontdb::Database>,
 ) -> Vec<Glyph> {
+    let variations = asked.variations();
     let mut glyphs = shape_text_with_font(
         text,
         font.clone(),
@@ -1356,7 +1357,7 @@ pub(crate) fn shape_text(
         }
 
         if let Some(c) = missing {
-            let fallback_font = match (resolver.select_fallback)(c, &used_fonts, fontdb)
+            let fallback_font = match (resolver.select_fallback)(c, asked, &used_fonts, fontdb)
                 .and_then(|id| fontdb.load_font(id, variations))
             {
                 Some(v) => Arc::new(v),
@@ -1376,9 +1377,11 @@ pub(crate) fn shape_text(
             )
             .unwrap_or_default();
 
+            // What a font before this one has stays in that font, also when this one has all of the
+            // text, unless their glyphs cannot be told apart.
             let all_matched = fallback_glyphs.iter().all(|g| !g.is_missing());
-            if all_matched {
-                // Replace all glyphs when all of them were matched.
+            let none_drawn = glyphs.iter().all(|g| g.is_missing());
+            if all_matched && (none_drawn || glyphs.len() != fallback_glyphs.len()) {
                 glyphs = fallback_glyphs;
                 break 'outer;
             }

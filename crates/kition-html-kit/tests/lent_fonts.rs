@@ -7,7 +7,7 @@
 mod common;
 
 use kition_fontbook::testing::{TestFont, collection};
-use kition_html_kit::HtmlDocument;
+use kition_html_kit::{HtmlDocument, add_font};
 use kition_kit::KitDocument;
 use kition_kit::fonts::{FontFamilyEntry, FontFile, FontUse};
 use serde_json::json;
@@ -95,6 +95,8 @@ fn a_page_is_drawn_in_the_fonts_the_host_lends() {
         "Test Late",
         "Test Svg",
         "Test Canvas",
+        "Test Latin",
+        "Test Han",
         "Inter",
     ];
     let mut listed: Vec<_> = names.into_iter().map(|name| entry(name, None)).collect();
@@ -221,4 +223,30 @@ fn a_page_is_drawn_in_the_fonts_the_host_lends() {
         assert!(drawn_now(body) != *kits, "{body}");
         assert!(drawn_now(generic) == *serves, "{generic}");
     }
+
+    // A character the first family lacks is drawn by the next one the text names, past a generic
+    // family too, and not by the kit's fallback; the others stay in the first, though the next has them.
+    assert_eq!(add_font(&TestFont::new("Kit Fallback").chars("标").advance(300).build()), 1);
+    let mixed = [
+        text_in("'Test Latin',sans-serif,'Test Han'", "Report标"),
+        svg_in("Test Latin, sans-serif, Test Han", "Report标"),
+        canvas_in("Test Latin\", sans-serif, \"Test Han", "Report标"),
+    ];
+    let open = page(&mixed.concat());
+    assert_eq!(asks(&open), ["Test Latin"]);
+    assert_eq!(lend(&[TestFont::new("Test Latin")]), 1);
+    assert_eq!(asks(&open), ["Test Latin", "Test Han"]);
+    assert_eq!(lend(&[TestFont::new("Test Han").chars("标").advance(900)]), 1);
+    assert!(pixels(&open) == drawn_now(&mixed.concat()));
+    for body in &mixed {
+        // Six characters 24 pixels wide and one of 36, whose ink ends 2 before.
+        let reaches = reach(&drawn_now(body));
+        assert!((176..=180).contains(&reaches), "{body}: {reaches}");
+    }
+    let after_generic = [text_in("sans-serif,'Test Han'", "标"), svg_in("sans-serif, Test Han", "标")];
+    for body in &after_generic {
+        assert!((32..=36).contains(&reach(&drawn_now(body))), "{body}");
+    }
+    // Text that names no other family is drawn by the kit's fallback, as before.
+    assert!((8..=12).contains(&reach(&drawn_now(&text_in("sans-serif", "标")))));
 }

@@ -169,13 +169,40 @@ pub fn take_unread_svg_images() -> Vec<String> {
 #[cfg(feature = "svg")]
 pub const NAMED_ONLY: &str = "-kition-named-only";
 
-/// The face for a character the ones in `used` lack: usvg's choice among those not [`NAMED_ONLY`].
 #[cfg(feature = "svg")]
-fn fallback_face(character: char, used: &[fontdb::ID], fonts: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
+fn has_character(fonts: &fontdb::Database, face: fontdb::ID, character: char) -> bool {
+    use skrifa::MetadataProvider;
+    let has = |data: &[u8], index| skrifa::FontRef::from_index(data, index).is_ok_and(|font| font.charmap().map(character).is_some());
+    fonts.with_face_data(face, has).unwrap_or(false)
+}
+
+/// The face for a character the ones in `used` lack: that of the next family the text names which has
+/// it, then usvg's choice among those not [`NAMED_ONLY`].
+#[cfg(feature = "svg")]
+fn fallback_face(character: char, font: &usvg::Font, used: &[fontdb::ID], fonts: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
+    let mut named = font.families().iter().filter_map(|family| {
+        let family = match family {
+            usvg::FontFamily::Named(name) => fontdb::Family::Name(name),
+            usvg::FontFamily::Serif => fontdb::Family::Serif,
+            usvg::FontFamily::SansSerif => fontdb::Family::SansSerif,
+            usvg::FontFamily::Cursive => fontdb::Family::Cursive,
+            usvg::FontFamily::Fantasy => fontdb::Family::Fantasy,
+            usvg::FontFamily::Monospace => fontdb::Family::Monospace,
+        };
+        fonts.query(&fontdb::Query {
+            families: &[family],
+            weight: fontdb::Weight(font.weight()),
+            stretch: font.stretch().into(),
+            style: font.style().into(),
+        })
+    });
+    if let Some(face) = named.find(|face| !used.contains(face) && has_character(&*fonts, *face, character)) {
+        return Some(face);
+    }
     let next = usvg::FontResolver::default_fallback_selector();
     let mut used = used.to_vec();
     loop {
-        let face = next(character, &used, fonts)?;
+        let face = next(character, font, &used, fonts)?;
         let named_only = |face: &fontdb::FaceInfo| face.families.iter().any(|(name, _)| name == NAMED_ONLY);
         if !fonts.face(face).is_some_and(named_only) {
             return Some(face);

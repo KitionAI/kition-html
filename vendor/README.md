@@ -21,12 +21,12 @@ Modified upstream files:
 | --- | --- |
 | `blitz-dom/assets/default.css` | Use border-box 13px native checkbox/radio defaults, browser margins, automatic appearance, and HTML yellow/black mark defaults; embed Mozilla Bullet 1.1 as the `-moz-bullet-font` WOFF2 |
 | `blitz-dom/assets/moz-bullet-font.ttf` | Mozilla Bullet 1.1 from mozilla-central `7d5056c95c12` (TrueType, SIL Open Font License 1.1) replaces upstream's `moz-bullet-font.otf` (Bullet 1.0 with CFF outlines); the `-moz-bullet-font` WOFF2 in `default.css` is version 1.1 too. Provenance and license in `blitz-dom/assets/moz-bullet-font.LICENSE.md` |
-| `blitz-dom/src/lib.rs` | `BULLET_FONT` embeds `moz-bullet-font.ttf`; exports `TextFont` |
+| `blitz-dom/src/lib.rs` | `BULLET_FONT` embeds `moz-bullet-font.ttf`; exports `TextFont` and `TextFamily` |
 | `blitz-dom/Cargo.toml` | Standalone manifest with explicit pinned dependencies |
 | `blitz-dom/src/stylo_to_parley.rs` | Resolve automatic optical size before shaping; preserve explicit axis overrides |
 | `blitz-dom/src/font_metrics.rs` | Use the same optical-size settings for font metrics |
 | `blitz-dom/src/document.rs` | Cache generated counter text per element and pseudo-element; deliver loaded border images; track style/layout dependency convergence; keep the animations' time (`set_animation_time`) for a layout a script starts (`resolve_now`); keep which fonts are the computer's, whose place an `@font-face` of the same name takes |
-| `blitz-dom/src/util.rs` | Add the border image resource kind; an SVG image's linked pictures are drawn only from `data:` URLs, never read by path, and kept for `take_unread_svg_images`; a font marked `NAMED_ONLY` draws only SVG text that names it |
+| `blitz-dom/src/util.rs` | Add the border image resource kind; an SVG image's linked pictures are drawn only from `data:` URLs, never read by path, and kept for `take_unread_svg_images`; a font marked `NAMED_ONLY` draws only SVG text that names it; a character SVG text's first family lacks is drawn by the next one it names |
 | `blitz-dom/src/node/text.rs` | Carry optional geometric-marker metadata through layout brushes |
 | `blitz-dom/src/node/element.rs` | Store, clone, and debug border image resources; retain transient subgrid layout styles |
 | `blitz-dom/src/layout/damage.rs` | Load border image sources through the shared image cache |
@@ -189,6 +189,11 @@ images. Original crate checksum:
 The root Cargo patch uses this copy on native and WASM. The command-line program and its dependency
 are omitted.
 
+Modified files: `src/text/mod.rs`, `src/text/layout.rs` and `src/parser/mod.rs` give the font fallback the
+font the text asks for, so that it can go on with the next family of the list. In `src/text/layout.rs` the
+characters an earlier font has stay in it when the fallback has the whole text; upstream sets all of the
+text in the fallback then.
+
 ## Parley 0.12.0
 
 `parley/` contains the runtime sources, normalized manifest, README, and original
@@ -201,7 +206,8 @@ the upstream project remains the source for its complete test suite.
 
 Modified files: `src/builder.rs`, `src/layout/data.rs`,
 `src/layout/line_break.rs`, `src/layout/style_metrics.rs`, and `src/style/mod.rs`
-carry the layout scale through internal quantization. `src/layout/mod.rs`
+carry the layout scale through internal quantization. In `src/resolve/mod.rs` the faces of a generic
+family that are the fallback of Han characters follow every family the list names. `src/layout/mod.rs`
 registers the new `src/layout/quantization.rs` helper. `src/lib.rs` omits the
 snapshot test module. Public builder options and layout APIs remain unchanged.
 

@@ -21,8 +21,8 @@ use crate::{LineBreak, LineHeight, OverflowWrap, VerticalAlign, layout};
 use crate::{TextWrapMode, WhiteSpaceCollapse, WordBreak};
 use core::borrow::Borrow;
 use core::ops::Range;
-use fontique::FamilyId;
 use fontique::Language;
+use fontique::{Collection, FamilyId, GenericFamily, Script};
 
 /// Style with an associated range.
 #[derive(Debug, Clone)]
@@ -42,6 +42,27 @@ pub(crate) struct StyleRun {
 struct RangedProperty<B: Brush> {
     property: ResolvedProperty<B>,
     range: Range<usize>,
+}
+
+/// Adds the families that serve `generic` to `families`. Those that are the fallback of Han
+/// characters go to `stand_ins`: they come after every family a list names, so that the next one
+/// named draws what the faces before it lack.
+fn push_generic(
+    collection: &mut Collection,
+    generic: GenericFamily,
+    families: &mut Vec<FamilyId>,
+    stand_ins: &mut Vec<FamilyId>,
+) {
+    let han: Vec<_> = collection
+        .fallback_families(Script::from_bytes(*b"Hani"))
+        .collect();
+    for family in collection.generic_families(generic) {
+        if han.contains(&family) {
+            stand_ins.push(family);
+        } else {
+            families.push(family);
+        }
+    }
 }
 
 /// Handle for a managed property.
@@ -220,6 +241,7 @@ impl ResolveContext {
         value: &FontFamily<'_>,
     ) -> Resolved<FamilyId> {
         self.tmp_families.clear();
+        let mut stand_ins = Vec::new();
         match value {
             FontFamily::Source(source) => {
                 for family in FontFamilyName::parse_css_list(source).map_while(Result::ok) {
@@ -229,10 +251,12 @@ impl ResolveContext {
                                 self.tmp_families.push(family.id());
                             }
                         }
-                        FontFamilyName::Generic(family) => {
-                            self.tmp_families
-                                .extend(fcx.collection.generic_families(family));
-                        }
+                        FontFamilyName::Generic(family) => push_generic(
+                            &mut fcx.collection,
+                            family,
+                            &mut self.tmp_families,
+                            &mut stand_ins,
+                        ),
                     }
                 }
             }
@@ -256,14 +280,17 @@ impl ResolveContext {
                                 self.tmp_families.push(family.id());
                             }
                         }
-                        FontFamilyName::Generic(family) => {
-                            self.tmp_families
-                                .extend(fcx.collection.generic_families(*family));
-                        }
+                        FontFamilyName::Generic(family) => push_generic(
+                            &mut fcx.collection,
+                            *family,
+                            &mut self.tmp_families,
+                            &mut stand_ins,
+                        ),
                     }
                 }
             }
         }
+        self.tmp_families.append(&mut stand_ins);
         let resolved = self.families.insert(&self.tmp_families);
         self.tmp_families.clear();
         resolved

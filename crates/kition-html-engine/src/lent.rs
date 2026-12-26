@@ -37,7 +37,8 @@ struct LentFace {
     file: Blob<u8>,
 }
 
-/// Text of a page set in families it names ([`crate::Session::page_text`]).
+/// Text of a page set in families it names, a generic family among them
+/// ([`crate::Session::page_text`]).
 pub struct PageText {
     /// The families in the order they are tried.
     pub(crate) families: Vec<PageFamily>,
@@ -49,9 +50,9 @@ pub struct PageText {
 
 pub(crate) struct PageFamily {
     pub name: String,
-    /// The page brings a font of that name itself.
+    /// The page brings a font of that name itself, or it is a generic family: none is asked for.
     pub own: bool,
-    /// The characters of the text that the page's or the kit's font of that name has.
+    /// The characters of the text that the page's or the kit's fonts of that name have.
     pub has: BTreeSet<char>,
 }
 

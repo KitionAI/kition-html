@@ -7,12 +7,12 @@
 
 use anyrender::{PaintScene as _, render_to_buffer};
 use anyrender_vello_cpu::VelloCpuImageRenderer;
-use blitz_dom::{Document, DocumentConfig, util::Color};
+use blitz_dom::{Document, DocumentConfig, TextFamily, util::Color};
 use blitz_traits::net::{Bytes, NetHandler, NetProvider, Request};
 use blitz_traits::shell::{ColorScheme, Viewport};
 use blitz_vibey_script::{FetchError, ScriptDocument, ScriptFetcher};
 use parley::FontContext;
-use parley::fontique::{Blob, Collection, CollectionOptions, FamilyId, FontInfo, FontInfoOverride, GenericFamily, SourceCache};
+use parley::fontique::{Blob, Collection, CollectionOptions, FamilyId, FontInfo, FontInfoOverride, GenericFamily, Script, SourceCache};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{
@@ -295,7 +295,7 @@ fn font_context(resources: &Resources) -> (FontContext, BTreeSet<FamilyId>) {
     }
     for script in CJK_SCRIPTS {
         for locale in [None, Some("zh-CN"), Some("zh-TW"), Some("zh-HK"), Some("ja"), Some("ko")] {
-            let script = parley::fontique::Script::from_bytes(script);
+            let script = Script::from_bytes(script);
             let key = match locale {
                 Some(locale) => parley::fontique::FallbackKey::from((script, locale)),
                 None => parley::fontique::FallbackKey::from(script),
@@ -444,14 +444,28 @@ impl Session {
         let texts = document.text_fonts();
         let fonts = document.font_context();
         let mut fonts = fonts.lock().map_err(|_| "the page's fonts are unavailable")?;
-        let mut family = |name: String, text: &BTreeSet<char>| {
-            let found = fonts.collection.family_by_name(&name).filter(|found| !found.fonts().is_empty() && !document.is_lent_font(found.id()));
-            let own = found.as_ref().is_some_and(|found| !self.kit_families.contains(&found.id()));
-            let has = found.map_or_else(|| package::will_have(&name, text), |found| characters_of(found.fonts(), text));
-            lent::PageFamily { name, own, has }
+        // The fallback of Han characters is not among a generic family's own faces: it draws what
+        // every family the text names lacks.
+        let stand_ins: Vec<_> = fonts.collection.fallback_families(Script::from_bytes(CJK_SCRIPTS[0])).collect();
+        let mut family = |family: TextFamily, text: &BTreeSet<char>| match family {
+            TextFamily::Named(name) => {
+                let found = fonts.collection.family_by_name(&name).filter(|found| !found.fonts().is_empty() && !document.is_lent_font(found.id()));
+                let own = found.as_ref().is_some_and(|found| !self.kit_families.contains(&found.id()));
+                let has = found.map_or_else(|| package::will_have(&name, text), |found| characters_of(found.fonts(), text));
+                lent::PageFamily { name, own, has }
+            }
+            TextFamily::Generic(name) => {
+                let serve = GenericFamily::parse(&name).map(|generic| fonts.collection.generic_families(generic).collect::<Vec<_>>());
+                let faces: Vec<_> = serve.unwrap_or_default().into_iter().filter(|id| !stand_ins.contains(id)).collect();
+                let mut has = if faces.is_empty() { package::will_have("Inter", text) } else { BTreeSet::new() };
+                for found in faces.into_iter().filter_map(|id| fonts.collection.family(id)) {
+                    has.extend(characters_of(found.fonts(), text));
+                }
+                lent::PageFamily { name, own: true, has }
+            }
         };
         let page_text = |set: blitz_dom::TextFont| lent::PageText {
-            families: set.families.into_iter().map(|name| family(name, &set.text)).collect(),
+            families: set.families.into_iter().map(|named| family(named, &set.text)).collect(),
             weight: set.weight,
             italic: set.italic,
             text: set.text,

@@ -13,18 +13,26 @@ use crate::node::{ElementData, Node, NodeFlags, SpecialElementData};
 use crate::stylo_to_parley::{self, stylo};
 use crate::{BaseDocument, Document as _};
 
-/// Text set in named families: the names in the order they are tried, up to a generic family the
-/// document's own fonts serve, and the characters set so.
+/// A family of a text: one it names, or a generic family by its CSS name, which the document's own
+/// fonts serve.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TextFamily {
+    Named(String),
+    Generic(String),
+}
+
+/// Text set in named families: the families in the order they are tried, to the last it names, and
+/// the characters set so.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextFont {
-    pub families: Vec<String>,
+    pub families: Vec<TextFamily>,
     pub weight: u16,
     pub italic: bool,
     pub text: BTreeSet<char>,
 }
 
 /// How text is set: its families as in [`TextFont`], its weight, and whether it is italic.
-type Way = (Vec<String>, u16, bool);
+type Way = (Vec<TextFamily>, u16, bool);
 
 /// The way text in `families` is set; none when it names no family.
 fn way<'a>(
@@ -32,16 +40,15 @@ fn way<'a>(
     weight: f32,
     italic: bool,
 ) -> Option<Way> {
-    let mut names = Vec::new();
-    for family in families {
-        match family {
-            QueryFamily::Named(name) => names.push(name.to_owned()),
-            // No font serves these two: the next family is tried.
-            QueryFamily::Generic(GenericFamily::Cursive | GenericFamily::Fantasy) => {}
-            _ => break,
-        }
-    }
-    (!names.is_empty()).then(|| (names, weight.round() as u16, italic))
+    let families = families.into_iter().filter_map(|family| match family {
+        QueryFamily::Named(name) => Some(TextFamily::Named(name.to_owned())),
+        QueryFamily::Generic(generic) => Some(TextFamily::Generic(generic.to_string())),
+        QueryFamily::Id(_) => None,
+    });
+    let mut families: Vec<_> = families.collect();
+    let named = |family: &TextFamily| matches!(family, TextFamily::Named(_));
+    families.truncate(families.iter().rposition(named)? + 1);
+    Some((families, weight.round() as u16, italic))
 }
 
 /// The characters of each way text is set.
@@ -92,12 +99,7 @@ impl TextFonts {
                             let font = span.font();
                             let families = font.families().iter().map(|family| match family {
                                 usvg::FontFamily::Named(name) => QueryFamily::Named(name),
-                                usvg::FontFamily::Cursive => {
-                                    QueryFamily::Generic(GenericFamily::Cursive)
-                                }
-                                usvg::FontFamily::Fantasy => {
-                                    QueryFamily::Generic(GenericFamily::Fantasy)
-                                }
+                                // One without a face of its own is the sans-serif there.
                                 _ => QueryFamily::Generic(GenericFamily::SansSerif),
                             });
                             let italic = font.style() != usvg::FontStyle::Normal;
@@ -271,7 +273,10 @@ impl BaseDocument {
             } else {
                 FontStyle::Normal
             };
-            families.iter().any(|name| {
+            families.iter().any(|family| {
+                let TextFamily::Named(name) = family else {
+                    return false;
+                };
                 let family = font_ctx.collection.family_by_name(name);
                 let font = family
                     .as_ref()
