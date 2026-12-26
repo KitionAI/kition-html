@@ -33,6 +33,22 @@ fn stdin_png_exports_preserve_existing_files() -> Result {
     Ok(())
 }
 
+/// Regression (`regressions/issue-cli-page-not-utf8`): a page in another encoding is refused as the
+/// editor refuses it, UTF-16 without a byte order mark too, whose null characters were drawn.
+#[test]
+fn a_page_in_another_encoding_is_refused_as_the_editor_refuses_it() -> Result {
+    let utf16: Vec<u8> = "<p>Hello</p>".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let marked: Vec<u8> = [0xff, 0xfe].into_iter().chain(utf16.iter().copied()).collect();
+    for page in [b"<p>\xc4\xe3\xba\xc3</p>".as_slice(), &utf16, &marked] {
+        let refused = run(&["preview", "-"], page)?;
+        let editor = kition_html_kit::model::source_of(page).err().ok_or("the editor opens it")?;
+        assert!(!refused.status.success() && refused.stdout.is_empty());
+        assert_eq!(String::from_utf8(refused.stderr)?.trim_end(), editor);
+        assert!(editor.starts_with("HTML must be UTF-8"), "{editor}");
+    }
+    Ok(())
+}
+
 #[test]
 fn terminal_preview_supports_plain_pipes_color_and_diagnostics() -> Result {
     let html = b"<style>body{margin:0;background:black}</style><script>throw new Error('script fixture')</script>";

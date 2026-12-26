@@ -31,5 +31,6 @@ Preview uses averaged pixels and true-color half-blocks, preserving the image
 aspect ratio at a two-pixels-per-cell geometry. Piped output and `NO_COLOR` use
 ASCII luminance by default; `--color always` and `--color never` override this.
 `--width`, `--height`, `--scale`, `--dark`, and `--assets` work for both commands.
-The HTML input is UTF-8 and limited to 16 MiB, including standard input. Preview
+The HTML input is UTF-8 and limited to 16 MiB, including standard input. Input in another
+encoding, UTF-16 without a byte order mark among them, is refused as the editor refuses it. Preview
 diagnostics go to standard error, keeping the image stream on standard output.

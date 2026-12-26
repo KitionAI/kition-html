@@ -103,7 +103,8 @@ fn read_html(reader: impl Read) -> Result<String, String> {
     if bytes.len() as u64 > LIMIT {
         return Err("HTML exceeds 16 MiB".into());
     }
-    String::from_utf8(bytes).map_err(|_| "HTML must be valid UTF-8".into())
+    // A file the editor refuses for its encoding is refused here, in the same words.
+    kition_html_kit::model::text_of(&bytes).map(str::to_owned)
 }
 
 fn render_input(input: RenderInput) -> Result<Rendered, String> {

@@ -4,6 +4,7 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- `kition-html render` and `preview` refuse a page saved as UTF-16 without a byte order mark, in the words of the editor. They drew it as garbled text.
 - What you opened in a page stays open when a font of the kit arrives after it. The page started again from the beginning.
 - A font a page brings later, by a script, is used for all text that names it, in place of the kit's or the computer's font of that name. Which one drew the text was not defined.
 - The name of a font in an SVG image may be written in any case, as in the rest of the page.

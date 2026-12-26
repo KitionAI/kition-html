@@ -1,0 +1,17 @@
+format: 1
+id: regressions/issue-cli-page-not-utf8
+feature: html.page.edit
+intent: >-
+  `kition-html render` and `preview` refuse a page in another encoding than UTF-8 as the editor does, in
+  the same words, UTF-16 without a byte order mark among them, which they drew as garbled text.
+layer: gate
+source:
+  kind: issue
+  from: the review before the launch (2026-12-26)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html, test: cli, filter: a_page_in_another_encoding_is_refused_as_the_editor_refuses_it }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"
