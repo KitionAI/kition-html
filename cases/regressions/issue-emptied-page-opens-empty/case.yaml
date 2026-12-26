@@ -1,0 +1,20 @@
+format: 1
+id: regressions/issue-emptied-page-opens-empty
+feature: html.collab.host-history
+intent: >-
+  A page whose file another program emptied while it was closed opens empty, as the page it was. An
+  empty file was taken for no file, so the old source came back and the next save wrote it over the
+  emptied file.
+layer: gate
+source:
+  kind: issue
+  from: "emptying a page in another editor"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, filter: a_page_emptied_while_it_was_closed_opens_empty }
+  - exec:
+      cmd: [node, web/tests/outside-files.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-25"

@@ -320,13 +320,15 @@ fn dimensions(options: &RenderOptions) -> Result<(u32, u32), String> {
     Ok((width as u32, height as u32))
 }
 
+/// What a page is told whose timers fire more often than one step runs them.
+const TIMER_LIMIT: &str = "html.javascript-timer-limit: the page's timers fired 128 times in one step; the others run in the next";
+
 /// A live DOM and script context. It stays on its creating thread.
 pub struct Session {
     document: ScriptDocument,
     provider: Arc<ResourceProvider>,
     options: RenderOptions,
     diagnostics: Vec<String>,
-    timers_paused: bool,
     /// The page's time when it was first drawn, the start of its CSS animations; none before.
     drawn_at: Option<std::time::Duration>,
 }
@@ -372,7 +374,7 @@ impl Session {
             })
             .with_virtual_time()
             .with_fetcher(ScriptResources(provider.clone()));
-        let mut session = Self { document, provider, options: options.clone(), diagnostics: Vec::new(), timers_paused: false, drawn_at: None };
+        let mut session = Self { document, provider, options: options.clone(), diagnostics: Vec::new(), drawn_at: None };
         session.settle()?;
         session.document.execute_scripts();
         session.advance(16)?;
@@ -433,10 +435,6 @@ impl Session {
 
     fn run_timers(&mut self, millis: u64) -> Result<bool, String> {
         let target = self.document.clock_now() + std::time::Duration::from_millis(millis);
-        if self.timers_paused {
-            self.document.advance_clock_to(target);
-            return Ok(false);
-        }
         let mut changed = false;
         for _ in 0..128 {
             let Some(deadline) = self.document.next_timer_deadline().filter(|time| *time <= target) else {
@@ -449,8 +447,11 @@ impl Session {
             self.document.inner_mut().set_animation_time(now);
             changed |= self.document.poll(None);
         }
-        self.timers_paused = true;
-        self.diagnostics.push("html.javascript-timer-limit: paused after 128 timer batches".into());
+        // The clock keeps the step's time, and the timers still due run in the next step.
+        self.document.advance_clock_to(target);
+        if !self.diagnostics.iter().any(|message| message == TIMER_LIMIT) {
+            self.diagnostics.push(TIMER_LIMIT.into());
+        }
         Ok(changed)
     }
 

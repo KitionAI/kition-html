@@ -21,10 +21,11 @@ its document id and its object ids. The snapshot's object table is the content t
 with the KDM state's version beside it. The file itself carries no document id (`file.identity`
 answers none, and a fork is the same bytes).
 
-The kit refuses to open as a page: bytes that are not UTF-8, text that does not start with markup
-(`<`, after a byte order mark and white space; an empty file is an empty page), text holding
-control characters other than tab, line feed and carriage return, and a page over 8 MiB
-(`too-large:`).
+The kit refuses to open as a page: text that does not start with markup (`<`, after a byte order
+mark and white space; an empty file is an empty page), and a page over 8 MiB (`too-large:`). A page
+that is not valid UTF-8 opens read-only: its text, each invalid sequence shown as U+FFFD, can be
+read, saving writes its bytes back unchanged, and a command that would change the page is refused
+(`read-only:`).
 
 ## The kit's own value types
 

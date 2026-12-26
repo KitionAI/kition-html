@@ -57,23 +57,25 @@ impl HtmlModel {
 /// release engine; a page of 12 MB takes longer than that.
 pub const MAX_SOURCE_BYTES: usize = 8 * 1024 * 1024;
 
-/// Why `source` cannot be a page: too large, not markup, or control characters. A page over
-/// [`MAX_SOURCE_BYTES`] is refused with the `too-large:` reason, so a host can say so plainly
-/// instead of calling the file damaged.
+/// Why `source` cannot be a page: too large ([`check_size`]), or not markup.
 pub fn validate_source(source: &str) -> std::result::Result<(), String> {
-    if source.len() > MAX_SOURCE_BYTES {
-        return Err(format!(
-            "too-large: the page is {:.1} MB; the HTML kit opens pages of at most {} MB",
-            source.len() as f64 / (1024.0 * 1024.0),
-            MAX_SOURCE_BYTES / (1024 * 1024)
-        ));
-    }
+    check_size(source.len())?;
     let markup = source.trim_start_matches('\u{feff}').trim_start();
     if !markup.is_empty() && !markup.starts_with('<') {
         return Err("expected HTML markup or an empty document".into());
     }
-    if source.chars().any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t')) {
-        return Err("HTML contains unsupported control characters".into());
+    Ok(())
+}
+
+/// Refuses a page of `bytes` bytes over [`MAX_SOURCE_BYTES`] with the `too-large:` reason, so a
+/// host can say so plainly instead of calling the file damaged.
+pub fn check_size(bytes: usize) -> std::result::Result<(), String> {
+    if bytes > MAX_SOURCE_BYTES {
+        return Err(format!(
+            "too-large: the page is {:.1} MB; the HTML kit opens pages of at most {} MB",
+            bytes as f64 / (1024.0 * 1024.0),
+            MAX_SOURCE_BYTES / (1024 * 1024)
+        ));
     }
     Ok(())
 }

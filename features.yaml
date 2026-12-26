@@ -10,7 +10,7 @@ features:
     priority: P1
     status: has
     paths: [crates/kition-html-kit/src/movie.rs, web/src/App.tsx]
-    cases: [html.preview.movie/timer, html.preview.movie/sound, regressions/issue-long-page-shown, regressions/issue-page-clock]
+    cases: [html.preview.movie/timer, html.preview.movie/sound, regressions/issue-long-page-shown, regressions/issue-page-clock, regressions/issue-movie-waits-for-files]
     since: "2026-12-14"
   - id: html.agent.observe
     title: "An agent reads the page and writes what it found"
@@ -77,7 +77,7 @@ features:
     status: has
     paths: [web/src/App.tsx, web/src/main.tsx, web/tests/history.mjs, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/kdm_state_tests.rs]
     gap: "Undo steps live in the session, not in the KDM state: after a reload or an outside change the page opens with no undo history."
-    cases: [html.collab.host-history/reload-and-outside-change]
+    cases: [html.collab.host-history/reload-and-outside-change, regressions/issue-emptied-page-opens-empty]
     since: "2026-11-24"
   - id: html.collab.drafts
     title: "An agent's draft is compared, accepted and undone in the editor as one step, and a checkpoint is restored as one step of the person's Undo (Kit UI protocol sections 7d and 7m)"
@@ -107,7 +107,7 @@ features:
     commands: [file.setSource, edit.undo, edit.redo]
     paths: [crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/model.rs, crates/kition-html-kit/src/edit_tests.rs, vendor/blitz-dom/src/util.rs, crates/kition-html-engine/src/lib.rs]
     target: "Chrome"
-    cases: [html.page.edit/save-reopen, regressions/issue-html-large-file, regressions/issue-reads-outside-workspace]
+    cases: [html.page.edit/save-reopen, regressions/issue-html-large-file, regressions/issue-reads-outside-workspace, regressions/issue-page-not-utf8, regressions/issue-replace-all-size]
     since: "2026-11-16"
   - id: html.page.interact
     title: "Click elements and advance time on the rendered page"
@@ -117,7 +117,7 @@ features:
     commands: [preview.click, preview.advance]
     paths: [crates/kition-html-kit/src/lib.rs, crates/kition-html-engine/src/lib.rs, vendor/blitz-vibey-script/src/clock.rs]
     target: "Chrome"
-    cases: [regressions/issue-page-clock]
+    cases: [regressions/issue-page-clock, regressions/issue-many-timers]
     gap: "Clicks and time steps run the page's scripts without changing the saved source. Hovering and typing on the page do not reach it."
     since: "2026-11-16"
   - id: html.editor.preview-scroll

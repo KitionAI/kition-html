@@ -17,13 +17,15 @@ import { CommentPins, pinSpot, placeAnchor, type PageElement, type PagePlace } f
 import { CommentKeyboard, CommentPlacePrompt, createPlaceRequests } from './CommentPlace'
 import { SourceComments, sourceRange, type FieldRange } from './SourceComments'
 import { useHtmlViewState } from './viewState'
-import { loadPageFiles } from './pageFiles'
+import { PageFiles } from './pageFiles'
 
-type HtmlState = { source: string }
-const describe = (info: KitEngineInfo): HtmlState => ({ source: String(info.inspected.source ?? '') })
+type HtmlState = { source: string; readOnly: boolean }
+const describe = (info: KitEngineInfo): HtmlState => ({ source: String(info.inspected.source ?? ''), readOnly: info.inspected.readOnly === true })
 const catalogs = {
   'en-US': {
     source: 'HTML source', preview: 'Preview', limits: 'HTML, CSS and JavaScript preview', previewFailed: 'Could not update preview', verticalScroll: 'Vertical scroll', horizontalScroll: 'Horizontal scroll', sourceFailed: 'Could not update HTML',
+    // A movie made while the page asks for files that are not there: which ones.
+    movieWithout: 'The movie was made without files the page asks for',
     // Why a change was not made while others edit the page (leases.ts).
     leaseHeld: '{name} is editing this page', leaseHeldSomeone: 'Someone else is editing this page',
     leaseUnreachable: 'The other editors cannot be reached: the page cannot be replaced until the connection is back',
@@ -36,9 +38,11 @@ const catalogs = {
     // A new comment thread on a range of the source: the line it starts on.
     commentLine: 'Line {line}',
     pasteFailed: 'Could not paste',
+    notUtf8: 'Read-only: the file is not valid UTF-8, so what cannot be read shows as \ufffd and the file is saved unchanged.',
   },
   'zh-CN': {
     source: 'HTML 源代码', preview: '预览', limits: 'HTML、CSS 和 JavaScript 预览', previewFailed: '无法更新预览', verticalScroll: '垂直滚动', horizontalScroll: '水平滚动', sourceFailed: '无法更新 HTML',
+    movieWithout: '页面要加载的文件有缺失，导出的视频里没有它们',
     leaseHeld: '{name} 正在编辑这个页面', leaseHeldSomeone: '有人正在编辑这个页面',
     leaseUnreachable: '连不上其他编辑者：连接恢复前不能替换这个页面',
     leaseUnplanned: '这个修改无法和其他编辑者协调，所以没有执行',
@@ -47,6 +51,7 @@ const catalogs = {
     commentPlace: '点击页面上的位置，或在源代码里选中文字，来批注 · Esc 取消',
     commentLine: '第 {line} 行',
     pasteFailed: '无法粘贴',
+    notUtf8: '只读：文件不是有效的 UTF-8，读不出的字符显示为 \ufffd，保存时原样写回。',
   },
 }
 /**
@@ -62,12 +67,15 @@ const PHRASES = {
   },
 }
 
+/** The diagnostic of a file the page asks for and the preview does not have; its message names it between backquotes. */
+const MISSING_FILE = 'html.resource-unavailable'
+
 /**
  * A diagnostic as the bar shows it: its code, then what it says. In Chinese the sentence is the
  * kit's own (the engine writes English); a script's error text and a file's name stay as written.
  */
 const ZH_DIAGNOSTICS: Record<string, (message: string) => string> = {
-  'html.resource-unavailable': (message) => `页面要加载 ${/`[^`]*`/.exec(message)?.[0] ?? '一个文件'}，但无法加载，所以它没有显示。`,
+  [MISSING_FILE]: (message) => `页面要加载 ${/`[^`]*`/.exec(message)?.[0] ?? '一个文件'}，但无法加载，所以它没有显示。`,
   'html.javascript-error': (message) => `页面上的脚本出错：${message}`,
   'html.unsupported-filter': () => '有元素用了预览不绘制的 CSS 滤镜，所以它显示为未加滤镜。',
   'html.unsupported-backdrop-filter': () => '有元素用了预览不绘制的背景滤镜，所以它的背景显示为未加滤镜。',
@@ -106,10 +114,23 @@ export function App({ host }: { host: HostConnection }) {
   }, [base.doc])
   const t = useMemo(() => createKitStrings(catalogs, host.init.locale), [host])
   const pendingSource = useRef<Promise<unknown>>(Promise.resolve())
+  const pageFiles = useMemo(() => new PageFiles(), [])
   // A command takes the lease its plan names while it runs; one that writes with no plan is refused
   // while a host coordinates leases (L4). Typing goes straight to the engine (`typeSource`): it merges as text.
   const run = useCallback<Session['run']>(async (command, params = {}, ...rest) => {
-    if (command === 'file.export') await pendingSource.current
+    if (command === 'file.export') {
+      // The movie is of the page as it is typed, with the files it links.
+      await pendingSource.current
+      const { doc } = base
+      if (doc) await pageFiles.loadAll(doc, host, describe(doc.info).source)
+      const answer = await base.run(command, params, ...rest)
+      const missing = answer === null || !doc ? [] : (await doc.check().catch(() => [])).filter((item) => item.code === MISSING_FILE)
+      if (missing.length) {
+        const names = missing.map(({ message }) => /`([^`]*)`/.exec(message)?.[1] ?? message)
+        host.notify({ level: 'warning', title: t('movieWithout'), description: names.join(', ') })
+      }
+      return answer
+    }
     const plan = planLease(command, params, writesOf(writes))
     if (!plan) {
       if (!kitLeases(host).available) return base.run(command, params, ...rest)
@@ -120,7 +141,7 @@ export function App({ host }: { host: HostConnection }) {
     let answer: string | null = null
     await withObjectLease(host, plan.scope, async () => { answer = await base.run(command, params, ...rest) }, plan.permission ? { permission: plan.permission } : undefined)
     return answer
-  }, [base.run, host, t])
+  }, [base.doc, base.run, host, pageFiles, t])
   const session = {
     ...base,
     run,
@@ -131,7 +152,7 @@ export function App({ host }: { host: HostConnection }) {
   }
   const phrase = useMemo(() => withPhrases((english) => english, PHRASES, host.init.locale), [host])
   const editor = useKitEditorState(session, host, t, 'html', phrase)
-  return <KitEditorProvider editor={editor}><HtmlEditor session={session} typeSource={base.run} pendingSource={pendingSource} keptView={keptView} /></KitEditorProvider>
+  return <KitEditorProvider editor={editor}><HtmlEditor session={session} typeSource={base.run} pendingSource={pendingSource} pageFiles={pageFiles} keptView={keptView} /></KitEditorProvider>
 }
 
 type Session = ReturnType<typeof useKitSession<HtmlState>>
@@ -144,7 +165,7 @@ const CHECK_EVERY_MS = 500
 /** How much of a long page the preview opens on, in CSS pixels: the viewport it is laid out in. */
 const OPENING_HEIGHT = 480
 
-function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session: Session; typeSource: Session['run']; pendingSource: { current: Promise<unknown> }; keptView: { current: (() => KitViewState | undefined) | null } }) {
+function HtmlEditor({ session, typeSource, pendingSource, pageFiles, keptView }: { session: Session; typeSource: Session['run']; pendingSource: { current: Promise<unknown> }; pageFiles: PageFiles; keptView: { current: (() => KitViewState | undefined) | null } }) {
   const editor = useKitEditor()
   const ui = useUi()
   const canvas = useRef<KitCanvasHandle | null>(null)
@@ -175,7 +196,8 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
   const { byId, host, t, phrase } = editor
   const tabs = useMemo(() => [fileTab({ byId, host, t }), ...catalogTabs(htmlMenus(t), { phrase })], [byId, host, t, phrase])
   const shown = useMemo(() => diagnosticText(editor.host.init.locale), [editor.host])
-  const readOnly = editor.host.readOnly || ui.state('command:file.setSource', ['Edit']).denied
+  const notUtf8 = session.state?.readOnly === true
+  const readOnly = editor.host.readOnly || notUtf8 || ui.state('command:file.setSource', ['Edit']).denied
 
   const visible = useRef('')
   const composing = useRef(false)
@@ -353,16 +375,13 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
 
   // The files the page links beside it, read from the workspace through the host (pageFiles.ts):
   // each source asks for each file once; a stylesheet handed over may link more.
-  const triedFiles = useRef<{ source: string | null; tried: Set<string> }>({ source: null, tried: new Set() })
   useEffect(() => {
     let current = true
     const doc = session.doc
     if (doc && !pending) {
       const source = describe(doc.info).source
-      if (triedFiles.current.source !== source) triedFiles.current = { source, tried: new Set() }
-      const { tried } = triedFiles.current
       void (async () => {
-        while (current && await loadPageFiles(doc, editor.host, tried).catch(() => false)) await canvas.current?.retryRender()
+        while (current && await pageFiles.load(doc, editor.host, source).catch(() => false)) await canvas.current?.retryRender()
         const items = await doc.check()
         if (current) setDiagnostics(items.map(shown))
       })().catch((error: unknown) => { if (current) setDiagnostics([String(error)]) })
@@ -462,6 +481,7 @@ function HtmlEditor({ session, typeSource, pendingSource, keptView }: { session:
       <HtmlPanes>
         <KitElement id="panel:source">
           <section className="html-source-panel" aria-label={editor.t('source')}>
+            {notUtf8 && <div className="html-not-utf8" data-testid="html-not-utf8" role="status">{editor.t('notUtf8')}</div>}
             <SourceBox field={sourceField} source={source} found={found}>
               <textarea ref={sourceField} id="html-source" data-testid="html-source" aria-label={editor.t('source')} defaultValue="" readOnly={readOnly} disabled={!session.doc || !editor.commands.length}
                 spellCheck={false} autoCapitalize="off" autoCorrect="off" maxLength={1024 * 1024}

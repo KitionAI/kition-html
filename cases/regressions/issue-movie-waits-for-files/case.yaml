@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-movie-waits-for-files
+feature: html.preview.movie
+intent: >-
+  An exported movie shows the files the page links in its folder: the export waits for the ones still
+  being read, a stylesheet's own files among them, and then says which files the page asks for were
+  not there. It was made with the files that had come so far, without a word.
+layer: gate
+source:
+  kind: issue
+  from: "exporting a movie right after opening a page with pictures"
+  license: owned
+input: []
+steps:
+  - exec:
+      cmd: [node, web/tests/movie-files.mjs]
+  - exec:
+      cmd: [node, web/tests/page-files.mjs, webkit]
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-25"

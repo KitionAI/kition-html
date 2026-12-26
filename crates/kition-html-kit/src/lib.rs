@@ -55,13 +55,15 @@ mod movie;
 #[cfg(test)]
 mod size_tests;
 #[cfg(test)]
+mod source_tests;
+#[cfg(test)]
 mod stored_values_tests;
 #[cfg(test)]
 #[path = "../tests/common/mod.rs"]
 mod test_fonts;
 mod view;
 
-use model::{HtmlModel, validate_source, write_source};
+use model::{HtmlModel, check_size, validate_source, write_source};
 
 /// The commands an agent runs (agent-interface standard, section 4: the kit's own check is an
 /// allow-list). With the commands `kit.json` keeps for a person (`agent.editorOnly`) they hold
@@ -118,6 +120,8 @@ const NEW_PAGE: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"u
 
 pub struct HtmlDocument {
     session: KitSession<HtmlModel>,
+    /// A file that is not valid UTF-8: its bytes, saved unchanged; the page is read-only.
+    invalid: Option<Vec<u8>>,
     /// The source and the comment threads as last saved: the page is dirty when either differs.
     saved: String,
     saved_threads: String,
@@ -160,6 +164,7 @@ impl HtmlDocument {
             saved_threads: comments::fingerprint(session.kdm_state()),
             previewed: session.model().source().to_owned(),
             session,
+            invalid: None,
             pending_save: RefCell::new(None),
             revision: 0,
             options: RenderOptions::default(),
@@ -181,6 +186,26 @@ impl HtmlDocument {
             self.fonts.set(generation);
             self.lay_out_again();
         }
+    }
+
+    /// A file that is not valid UTF-8, opened read-only: the page holds its text with each invalid
+    /// sequence shown as U+FFFD, and saving writes the original bytes back.
+    fn read_only(bytes: &[u8]) -> Result<Self, String> {
+        let text = String::from_utf8_lossy(bytes);
+        validate_source(&text)?;
+        let kdm_state = model::create_kdm_state(&text, ActorId::random(), &Origin::system("import"))?;
+        let mut page = Self::from_session(KitSession::from_kdm_state(kdm_state, Box::new(MemoryBlobs::default()))?);
+        page.invalid = Some(bytes.to_vec());
+        Ok(page)
+    }
+
+    /// Whether the page refuses edits (its file is not valid UTF-8).
+    pub fn is_read_only(&self) -> bool {
+        self.invalid.is_some()
+    }
+
+    fn refuse_read_only(&self) -> Result<(), String> {
+        if self.is_read_only() { Err("read-only: the page's file is not valid UTF-8, so the page cannot be changed".into()) } else { Ok(()) }
     }
 
     /// The page's HTML source.
@@ -371,7 +396,11 @@ impl HtmlDocument {
                 }
             }
         };
-        let mut next = String::with_capacity(source.len());
+        // Its size first: a short text in many places can become more than memory holds.
+        let removed: usize = replace.iter().map(|(start, end)| end - start).sum();
+        let size = (source.len() - removed).saturating_add(replace.len().saturating_mul(replacement.len()));
+        check_size(size)?;
+        let mut next = String::with_capacity(size);
         let mut copied = 0;
         for (start, end) in &replace {
             next.push_str(&source[copied..*start]);
@@ -432,20 +461,33 @@ impl HtmlDocument {
 
     /// Opens the file `bytes` with the KDM state the host stored for it (`snapshot`), so the page
     /// keeps its KDM identity and history across sessions. What the file holds that the KDM state
-    /// does not is recorded as one `system` import change. Empty `bytes` open the KDM state alone.
+    /// does not is recorded as one `system` import change. Empty `bytes` open the KDM state alone,
+    /// without a file (a file that is there and empty: [`HtmlDocument::open_file_with_kdm_state`]).
     /// A KDM state that does not open (damaged, of another kit, a newer schema) is ignored and the
-    /// file opens as [`KitDocument::open`] opens it. A page references no blobs.
+    /// file opens as [`KitDocument::open`] opens it; so does a file that is not valid UTF-8
+    /// (read-only). A page references no blobs.
     pub fn open_with_kdm_state(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_stored(name, (!bytes.is_empty()).then_some(bytes), snapshot, blobs)
+    }
+
+    /// The same for a file the host read: an empty one was emptied, and its page is empty.
+    pub fn open_file_with_kdm_state(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
+        Self::open_stored(name, Some(bytes), snapshot, blobs)
+    }
+
+    fn open_stored(name: &str, file: Option<&[u8]>, snapshot: &[u8], blobs: &[u8]) -> Result<Self, String> {
         check_no_blobs(blobs)?;
         let mut session = match KitSession::<HtmlModel>::open_snapshot(snapshot, Box::new(MemoryBlobs::default()), ActorId::random()) {
             Ok(session) => session,
-            Err(error) if bytes.is_empty() => {
-                return Err(format!("the stored KDM state does not open: {error}"));
+            Err(error) => {
+                return match file {
+                    Some(bytes) if !bytes.is_empty() => Self::open(name, bytes),
+                    _ => Err(format!("the stored KDM state does not open: {error}")),
+                };
             }
-            Err(_) => return Self::open(name, bytes),
         };
-        if !bytes.is_empty() {
-            let incoming = std::str::from_utf8(bytes).map_err(|_| "HTML must be UTF-8")?;
+        if let Some(bytes) = file {
+            let Ok(incoming) = std::str::from_utf8(bytes) else { return Self::open(name, bytes) };
             validate_source(incoming)?;
             let current = session.model().source().to_owned();
             if current != incoming {
@@ -472,7 +514,11 @@ fn check_no_blobs(blobs: &[u8]) -> Result<(), String> {
 }
 
 impl KitDocument for HtmlDocument {
+    /// A page that is not valid UTF-8 opens read-only and saves its bytes unchanged.
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
+        if std::str::from_utf8(bytes).is_err() {
+            return Self::read_only(bytes);
+        }
         Ok(Self::from_session(KitSession::<HtmlModel>::import(name, bytes, Box::new(MemoryBlobs::default()), ActorId::random())?))
     }
     fn create(_name: &str, width: u32, height: u32) -> Result<Self, String> {
@@ -565,8 +611,12 @@ impl KitDocument for HtmlDocument {
         self.execute_as(command, params, &local_person())
     }
     fn inspect(&self) -> Result<Value, String> {
-        Ok(json!({"canUndo":self.session.can_undo(),"canRedo":self.session.can_redo(),
-        "width":self.options.width,"height":self.options.height,"source":self.source(),"javascript":true,"engine":"Blitz CPU"}))
+        let mut inspected = json!({"canUndo":self.session.can_undo(),"canRedo":self.session.can_redo(),
+        "width":self.options.width,"height":self.options.height,"source":self.source(),"javascript":true,"engine":"Blitz CPU"});
+        if self.is_read_only() {
+            inspected["readOnly"] = json!(true);
+        }
+        Ok(inspected)
     }
     /// What an agent reads through the person's editor (`ai/inspect`), as `html_inspect` answers it:
     /// [`KitDocument::inspect`] without the editor's state ([`EDITOR_STATE`], the person's viewport),
@@ -684,6 +734,9 @@ impl KitDocument for HtmlDocument {
         commands.extend(comments::commands());
         commands.extend(kition_kit::comments::navigation_commands());
         kition_kit::files::declare(&mut commands, files::FILES);
+        if self.is_read_only() {
+            commands.iter_mut().filter(|command| command.mutates).for_each(|command| command.enabled = false);
+        }
         commands
     }
     fn exports() -> Vec<&'static str> {
@@ -703,6 +756,9 @@ impl KitDocument for HtmlDocument {
             !name.ends_with(".html") && !name.ends_with(".htm")
         }) {
             return Err("save requires .html or .htm".into());
+        }
+        if let Some(bytes) = &self.invalid {
+            return Ok(bytes.clone());
         }
         self.pending_save.replace(Some((self.source().to_owned(), comments::fingerprint(self.session.kdm_state()))));
         Ok(self.session.export(name.unwrap_or("page.html"))?)
@@ -753,8 +809,12 @@ impl KitDocument for HtmlDocument {
     /// KDM state as one `system` import change, as [`HtmlDocument::open_with_kdm_state`] takes a
     /// changed file, so the undo histories, the comment threads and their ids stay, and an
     /// agent's next write with an older `basis` is refused as a conflict rather than every call
-    /// failing until the page is closed.
+    /// failing until the page is closed. `false`, changing nothing, when either page is read-only
+    /// (its file not valid UTF-8): the host opens the file.
     fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
+        if self.is_read_only() || fresh.is_read_only() {
+            return Ok(false);
+        }
         let incoming = fresh.source().to_owned();
         let current = self.source().to_owned();
         if incoming != current {
@@ -867,6 +927,9 @@ impl KitSessionDocument for HtmlDocument {
         if let Some(schema) = self.parameter_schemas().get(command) {
             kition_kit::schema::refuse_unknown(command, schema, &params)?;
         }
+        if self.is_read_only() && self.commands().iter().any(|listed| listed.id == command && listed.mutates) {
+            self.refuse_read_only()?;
+        }
         match command {
             "file.export" => {
                 use base64::Engine as _;
@@ -948,6 +1011,7 @@ impl KitSessionDocument for HtmlDocument {
     }
 
     fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
+        self.refuse_read_only()?;
         let damage = self.session.import_changes(bytes)?;
         self.changed(&damage);
         Ok(damage)
@@ -956,6 +1020,7 @@ impl KitSessionDocument for HtmlDocument {
     /// A draft merged in (`mergeChanges`, one step of the person's Undo, M12a): a new revision the
     /// preview and `inspect` see, as after a command.
     fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> Result<(Option<kition_kit::kdm::UndoScope>, Damage), String> {
+        self.refuse_read_only()?;
         let (scope, damage) = self.session.merge_changes(bytes, origin)?;
         self.changed(&damage);
         Ok((scope, damage))
@@ -963,6 +1028,7 @@ impl KitSessionDocument for HtmlDocument {
 
     /// An earlier state written over the page (`restoreState`), taken in as a merged draft is.
     fn restore_state(&mut self, snapshot: &[u8], origin: &Origin) -> Result<Damage, String> {
+        self.refuse_read_only()?;
         let damage = self.session.restore_state(snapshot, origin)?;
         self.changed(&damage);
         Ok(damage)
@@ -1061,9 +1127,19 @@ mod web {
         }
 
         /// Opens a file with the KDM state the host stored for it (engine contract 2).
+        /// `file_unchanged` comes with a file the host read, and says whether it is as it was when
+        /// the KDM state was stored; without it there is no file.
         #[wasm_bindgen(js_name=openWithKdmState)]
-        pub fn open_with_kdm_state(name: &str, bytes: &[u8], snapshot: &[u8], blobs: &[u8]) -> Result<WebDocument, JsError> {
-            crate::HtmlDocument::open_with_kdm_state(name, bytes, snapshot, blobs).map(WebDocument).map_err(|e| JsError::new(&e))
+        pub fn open_with_kdm_state(
+            name: &str,
+            bytes: &[u8],
+            snapshot: &[u8],
+            blobs: &[u8],
+            file_unchanged: Option<bool>,
+        ) -> Result<WebDocument, JsError> {
+            let open =
+                if file_unchanged == Some(false) { crate::HtmlDocument::open_file_with_kdm_state } else { crate::HtmlDocument::open_with_kdm_state };
+            open(name, bytes, snapshot, blobs).map(WebDocument).map_err(|e| JsError::new(&e))
         }
         #[wasm_bindgen(getter, js_name=hasKdmState)]
         pub fn has_kdm_state(&self) -> bool {

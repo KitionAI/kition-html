@@ -112,6 +112,32 @@ fn recursive_zero_delay_timers_are_bounded() -> Result<(), String> {
 }
 
 #[test]
+fn a_page_with_more_timers_than_a_step_runs_goes_on_with_the_next() -> Result<(), String> {
+    let went_on = |session: &mut Session| -> Result<(), String> {
+        let frame = session.frame(1.0)?;
+        assert_eq!(&frame.rgba[..4], &[86, 69, 212, 255]);
+        assert!(frame.diagnostics.iter().all(|message| message.contains("timer-limit")), "{:?}", frame.diagnostics);
+        Ok(())
+    };
+    // Work done in 300 pieces, one timer after another.
+    let html = source(
+        "let pieces=0;function piece(){if(++pieces===300)document.querySelector('#target').style.background='#5645d4';else setTimeout(piece,0)}piece()",
+    );
+    let mut session = Session::new(&html, Resources::new(), &options())?;
+    for _ in 0..2 {
+        assert!(session.advance(16)?);
+    }
+    went_on(&mut session)?;
+    // A fast interval in a long step: the page's clock still reaches the step's end.
+    let html = source("setInterval(()=>{},2);setTimeout(()=>{document.querySelector('#target').style.background='#5645d4'},900)");
+    let mut session = Session::new(&html, Resources::new(), &options())?;
+    session.advance(1000)?;
+    session.advance(1)?;
+    went_on(&mut session)?;
+    Ok(())
+}
+
+#[test]
 fn script_types_defer_order_and_noscript_match_enabled_scripting() -> Result<(), String> {
     let resources =
         Resources::from([("/assets/deferred.js".into(), b"document.querySelector('#target').style.background=ready?'#5645d4':'red'".to_vec())]);

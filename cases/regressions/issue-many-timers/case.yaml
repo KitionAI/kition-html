@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-many-timers
+feature: html.page.interact
+intent: >-
+  A page whose timers fire more often than one step runs them goes on with the next step, on a clock
+  that keeps the time. Its timers stopped for good, so a page that worked in many small pieces, or had
+  a fast interval during one long step, stood still until its source changed.
+layer: gate
+source:
+  kind: issue
+  from: "a page that does its work with setTimeout 0"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-engine, filter: a_page_with_more_timers_than_a_step_runs_goes_on_with_the_next }
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-25"

@@ -19,8 +19,8 @@ Scripts, module imports, and GET/HEAD fetches can read only supplied `https://ki
 resources and data URLs. They cannot read local files or make host network requests.
 Resource text must be UTF-8 and at most 1 MiB. Each preview session has a 5,000,000
 VM instruction budget, a 100,000 loop-iteration limit, and a 256 recursion limit.
-Each advance runs at most 128 timer batches; exceeding that pauses timers and
-reports a diagnostic. These bounds prevent tested runaway loops and microtasks;
+Each advance runs at most 128 timer batches; the timers still due run in the next
+one, and a diagnostic says so. These bounds prevent tested runaway loops and microtasks;
 they are not a complete memory or execution-time sandbox for every built-in.
 
 `nomodule` scripts and non-JavaScript data blocks are skipped. Deferred external

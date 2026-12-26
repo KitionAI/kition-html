@@ -3,7 +3,8 @@
 // workspace has: the preview shows it, read through the host, and it is not reported missing.
 // `missing.png`, which the workspace lacks, is still reported. `../dot.png` goes above the page's
 // folder: it is never read, though the workspace's root has a `dot.png`, and stays reported. The
-// page opened again reads its files again.
+// page opened again reads its files again. A movie exported while the workspace still reads a file
+// waits for it, and the person is told which files it was made without.
 // Needs the engine and fonts built into public/ (pnpm run engine). Run it with no HTTP proxy set.
 import { chromium, webkit } from '@playwright/test'
 import { createServer } from 'vite'
@@ -57,6 +58,20 @@ const shows = async () => {
   return text.includes('missing.png') && text.includes('https://kit.invalid/dot.png') && !text.includes('pics/dot.png') && isGreen(await pixelAt(20, 20))
 }
 try {
+  // The notices the kit gives, and its reads of `pics/late.png`, held while `heldReads` is a list.
+  await page.addInitScript(() => {
+    window.kitNotices = []
+    window.heldReads = null
+    const post = MessagePort.prototype.postMessage
+    MessagePort.prototype.postMessage = function (message, ...rest) {
+      if (message?.method === 'host/notify') window.kitNotices.push(message.params)
+      if (message?.method === 'host/read' && message.params?.path === 'pics/late.png' && window.heldReads) {
+        window.heldReads.push(() => post.call(this, message, ...rest))
+        return undefined
+      }
+      return post.call(this, message, ...rest)
+    }
+  })
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/dev.html?locale=en-US&modes=menus`)
   await ready()
   // Two files in one colour: one in a folder beside the page, one at the root (where `../` from the
@@ -82,6 +97,35 @@ try {
   await page.evaluate(() => window.devHost.reload())
   await ready()
   step('the page opened again reads its files again', await until(shows), await diagnostics())
+  // A movie of a page whose picture the workspace is still reading.
+  await kit.locator('body').evaluate(() => { window.heldReads = [] })
+  await page.evaluate((text) => {
+    window.devHost.files.set('pics/late.png', window.devHost.files.get('pics/dot.png'))
+    return window.devHost.connection().ai.run([{ command: 'file.setSource', params: { source: text } }], false)
+  }, PAGE.replace('pics/dot.png', 'pics/late.png'))
+  const app = kit.locator('.kui-app').first()
+  const mod = await app.evaluate(() => /Mac|iPhone|iPad/i.test(navigator.platform) ? 'Meta' : 'Control')
+  await app.focus()
+  await app.press(`${mod}+Shift+KeyE`)
+  await kit.getByTestId('html-export-dialog').waitFor()
+  for (const [field, value] of [['duration', '500'], ['fps', '2']]) {
+    const input = kit.getByTestId(`html-export-dialog-field-${field}-input`)
+    await input.fill(value)
+    await input.press('Tab')
+  }
+  await kit.getByTestId('html-export-dialog-export').click()
+  const written = () => page.evaluate(() => (window.devHost.files.get('Sample.mp4')?.bytes.byteLength ?? 0) > 64)
+  const held = () => kit.locator('body').evaluate(() => window.heldReads.length)
+  step('the page asks for its picture', await until(async () => (await held()) === 1))
+  await page.waitForTimeout(1500)
+  step('the movie waits for the picture', !(await written()))
+  await kit.locator('body').evaluate(() => { for (const read of window.heldReads.splice(0)) read(); window.heldReads = null })
+  step('and is written once the picture came', await until(written, 300))
+  const told = () => kit.locator('body').evaluate(() => window.kitNotices.map((notice) => `${notice.level} ${notice.title}: ${notice.description}`).join(' | '))
+  step('the person is told which files the movie was made without', await until(async () => {
+    const text = await told()
+    return text.includes('warning ') && text.includes('missing.png') && !text.includes('late.png')
+  }), await told())
   step('no page errors', errors.length === 0, errors.join(' | '))
 } catch (error) {
   failures += 1

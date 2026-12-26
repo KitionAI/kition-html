@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-replace-all-size
+feature: html.page.edit
+intent: >-
+  Replace All computes how long the page would be before it builds it, and refuses one over the limit
+  as too large, leaving the page as it is. The text was built first, and a short text in many places
+  could take more memory than the editor has.
+layer: gate
+source:
+  kind: issue
+  from: "replacing a short text everywhere with an inline picture"
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, filter: a_replace_all_over_the_limit_is_refused_before_it_is_built }
+expected:
+  - { actual: "out:exec", compare: exit, value: 0 }
+since: "2026-12-25"

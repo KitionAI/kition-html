@@ -51,31 +51,58 @@ export function workspacePathOf(enginePath: string, documentPath: string): strin
 /** The open page's engine, as the editor reaches it. */
 type Engine = { invoke<T = unknown>(name: string, ...args: unknown[]): Promise<T> }
 
+/** The host as reading the page's files needs it. */
+type Host = Pick<HostConnection, 'files' | 'init' | 'hasService' | 'service'>
+
 /**
- * Hands the engine the files it asks for that the workspace has, and the assets it asks for that
- * the host's asset store has, each at most once per `tried`
- * (the caller starts a new set when the source changes); answers whether it handed any over, so
- * the caller draws the page again and asks once more (a stylesheet links fonts and pictures).
+ * The files of the open page as its source is now: each is read at most once while the source stays
+ * the same, whoever asks for it (the preview, an export), and everyone who asks waits for it.
  */
-export async function loadPageFiles(engine: Engine, host: Pick<HostConnection, 'files' | 'init' | 'hasService' | 'service'>, tried: Set<string>): Promise<boolean> {
-  const wanted = await engine.invoke<string[]>('missingResources')
-  let loaded = false
-  for (const path of wanted) {
-    if (tried.has(path)) continue
-    tried.add(path)
-    const file = workspacePathOf(path, host.init.document.path)
-    if (!file || file === host.init.document.path) continue
-    const read = await host.files.read(file).catch(() => null)
-    if (!read) continue
-    await engine.invoke('setResource', path, new Uint8Array(read.bytes))
-    loaded = true
+export class PageFiles {
+  private engine: Engine | null = null
+  private source = ''
+  private reads = new Map<string, Promise<boolean>>()
+
+  /**
+   * Hands the engine the files it asks for that the workspace has, and the assets it asks for that
+   * the host's asset store has; answers whether it was handed any, so the caller draws the page
+   * again and asks once more (a stylesheet links fonts and pictures).
+   */
+  async load(engine: Engine, host: Host, source: string): Promise<boolean> {
+    if (this.engine !== engine || this.source !== source) {
+      this.engine = engine
+      this.source = source
+      this.reads = new Map()
+    }
+    const { reads } = this
+    const once = (name: string, read: () => Promise<boolean>) => {
+      const known = reads.get(name)
+      if (known) return known
+      const reading = read().catch(() => false)
+      reads.set(name, reading)
+      return reading
+    }
+    let handed = false
+    for (const path of await engine.invoke<string[]>('missingResources')) {
+      handed = await once(path, async () => {
+        const file = workspacePathOf(path, host.init.document.path)
+        if (!file || file === host.init.document.path) return false
+        const read = await host.files.read(file)
+        await engine.invoke('setResource', path, new Uint8Array(read.bytes))
+        return true
+      }) || handed
+    }
+    for (const reference of await engine.invoke<string[]>('missingAssets')) {
+      handed = await once(reference, async () => {
+        const asset = await getAsset(host, reference)
+        return asset != null && await engine.invoke<boolean>('setAsset', reference, new Uint8Array(asset.bytes))
+      }) || handed
+    }
+    return handed
   }
-  for (const reference of await engine.invoke<string[]>('missingAssets')) {
-    if (tried.has(reference)) continue
-    tried.add(reference)
-    const asset = await getAsset(host, reference).catch(() => null)
-    if (!asset) continue
-    loaded = (await engine.invoke<boolean>('setAsset', reference, new Uint8Array(asset.bytes)).catch(() => false)) || loaded
+
+  /** {@link load} until the engine was handed every file it asks for that can be read. */
+  async loadAll(engine: Engine, host: Host, source: string): Promise<void> {
+    while (await this.load(engine, host, source));
   }
-  return loaded
 }
