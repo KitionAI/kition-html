@@ -6,7 +6,7 @@
 // Replace…; File ▸ Properties… shows the page's facts; Mod+F from the source finds in it and
 // selects the match there, Enter goes to the next; Replace replaces the match shown in the source.
 // Last, the panes: no heading row (each pane is named by its aria-label), and the diagnostics bar
-// only while the page has diagnostics.
+// only while the page has diagnostics, however soon after the find bar closed the source is typed.
 // Prints PASS or FAIL per step. Needs the engine and fonts built into public/ (pnpm run engine).
 // Run it with no HTTP proxy set: the dev server is on loopback.
 import { readFileSync } from 'node:fs'
@@ -140,6 +140,41 @@ try {
     const [a, b] = [await outer.boundingBox(), await inner.boundingBox()]
     return a && b ? [b.y - a.y, a.y + a.height - (b.y + b.height)] : [Infinity, Infinity]
   }
+  // What the source field and the engine's worker do from here, for a step that fails: whether the text
+  // typed got into the field, was sent, and was answered.
+  await source.evaluate((area) => {
+    const start = performance.now()
+    window.sourceLog = []
+    const note = (what) => {
+      window.sourceLog.push(`${Math.round(performance.now() - start)} ${what}`)
+      if (window.sourceLog.length > 60) window.sourceLog.shift()
+    }
+    const holds = () => `${area.value.length} characters, ${/missing-picture/.test(area.value) ? 'a picture missing' : 'nothing missing'}`
+    area.addEventListener('input', () => note(`typed: ${holds()}`))
+    for (const type of ['focus', 'blur']) area.addEventListener(type, () => note(`${type}: ${holds()}`))
+    new MutationObserver(() => note(area.disabled ? 'disabled' : 'enabled')).observe(area, { attributes: true, attributeFilter: ['disabled'] })
+    const send = Worker.prototype.postMessage
+    const listening = new WeakSet()
+    const asked = new Map()
+    Worker.prototype.postMessage = function (message, ...rest) {
+      if (!listening.has(this)) {
+        listening.add(this)
+        this.addEventListener('message', ({ data }) => {
+          if (asked.has(data?.id)) note(`answered ${data.id}: ${data.ok ? 'done' : JSON.stringify(data.error ?? data).slice(0, 200)}`)
+          asked.delete(data?.id)
+        })
+      }
+      const { id, request } = message ?? {}
+      const what = request?.command === 'file.setSource' ? `file.setSource ${request.params.source.length} on ${request.params.base?.length}` : request?.method === 'check' ? 'check' : null
+      if (what) {
+        asked.set(id, what)
+        note(`sent ${id}: ${what}`)
+      }
+      return send.call(this, message, ...rest)
+    }
+  })
+  const happened = () => source.evaluate((area) => [...window.sourceLog, `now: ${area.value.length} characters, focus in ${document.activeElement?.id || document.activeElement?.tagName}`].join(' | '))
+
   await source.fill('<!doctype html><p>A page with nothing missing.</p>')
   const clean = await diagnostics.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false)
   const labelled = await sourcePane.getByRole('textbox', { name: 'HTML source', exact: true }).evaluate((area) => area.dataset.testid === 'html-source')
@@ -155,12 +190,27 @@ try {
   const named = await diagnostics.waitFor({ state: 'visible', timeout: 10000 })
     .then(() => kit.waitForFunction(() => /html\.resource-unavailable.*missing-picture\.jpg/.test(document.querySelector('[data-testid="html-diagnostics"]')?.textContent ?? ''), null, { timeout: 10000 }))
     .then(() => true, () => false)
-  step('diagnostics-shown', named && await previewPane.locator('[data-testid="html-diagnostics"]').count() === 1, `the bar: ${await diagnostics.textContent().catch(() => '(none)')}`)
+  step('diagnostics-shown', named && await previewPane.locator('[data-testid="html-diagnostics"]').count() === 1, named ? `the bar: ${await diagnostics.textContent().catch(() => '(none)')}` : `the bar: (none); ${await happened()}`)
 
   // Fixed: the picture is gone, and so is the bar.
   await source.fill('<!doctype html><p>A page with nothing missing.</p>')
   const cleared = await diagnostics.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false)
   step('diagnostics-cleared', cleared && (await gaps(previewPane, preview))[1] < 1)
+
+  // The bar follows the source each time: two texts one right after the other, the find bar just closed.
+  const rounds = 10
+  let followed = 0
+  while (followed < rounds) {
+    await source.press(`${mod}+KeyF`)
+    await field.fill('nothing')
+    await kit.getByTestId('html-find-bar-close').click()
+    await source.fill('<!doctype html><p>A page with nothing missing.</p>')
+    if (!await diagnostics.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false)) break
+    await source.fill('<!doctype html><p>A page with <img src="images/missing-picture.jpg" alt="missing"></p>')
+    if (!await diagnostics.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)) break
+    followed += 1
+  }
+  step('diagnostics-follow', followed === rounds, followed === rounds ? `${rounds} times` : `not the ${followed + 1}. time; ${await happened()}`)
 
   step('no page errors', errors.length === 0, errors.join(' | '))
 } finally {
