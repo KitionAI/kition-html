@@ -280,6 +280,10 @@ pub struct BaseDocument {
     // Parley contexts
     /// A Parley font context
     pub(crate) font_ctx: Arc<Mutex<parley::FontContext>>,
+    /// The families of `font_ctx` that are the computer's ([`BaseDocument::add_lent_fonts`]).
+    pub(crate) lent_fonts: HashSet<parley::fontique::FamilyId>,
+    /// How the text scripts wrote on a canvas was set.
+    pub(crate) canvas_fonts: Mutex<crate::text_fonts::TextFonts>,
     /// The fonts SVG text draws with ([`DocumentConfig::svg_fonts`]).
     #[cfg(feature = "svg")]
     pub(crate) svg_fonts: Arc<usvg::fontdb::Database>,
@@ -530,6 +534,8 @@ impl BaseDocument {
             nodes_to_stylesheet: BTreeMap::new(),
             stylesheet_generation: 0,
             font_ctx,
+            lent_fonts: HashSet::new(),
+            canvas_fonts: Mutex::default(),
             #[cfg(feature = "svg")]
             svg_fonts,
             #[cfg(feature = "parallel-construct")]
@@ -1404,6 +1410,13 @@ impl BaseDocument {
 
                 // TODO: Investigate eliminating double-box
                 let mut global_font_ctx = self.font_ctx.lock().unwrap();
+                // The page's own font of a name comes before the computer's.
+                if let Some(name) = overrides.family_name.as_deref()
+                    && let Some(family) = global_font_ctx.collection.family_id(name)
+                    && self.lent_fonts.remove(&family)
+                {
+                    crate::text_fonts::forget_family(&mut global_font_ctx, family);
+                }
                 global_font_ctx
                     .collection
                     .register_fonts(font.clone(), Some(info_override));

@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use kition_fontbook::kition_fonts::{DROID_SANS_FALLBACK_FULL, INTER_VARIABLE, NANUM_GOTHIC_REGULAR};
 use kition_fontbook::{Package, PackagedFont};
 
-use crate::{FONTS_GENERATION, read_font};
+use crate::{FONTS_GENERATION, PageFont, read_font};
 
 /// In the order a character looks for its face ([`crate::font_context`]).
 static PACKAGE: [&PackagedFont; 3] = [&INTER_VARIABLE, &DROID_SANS_FALLBACK_FULL, &NANUM_GOTHIC_REGULAR];
@@ -38,14 +38,27 @@ fn state() -> MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The files that came besides Inter's, in the fonts' order, whichever came first.
-pub(crate) fn came() -> Vec<Arc<Vec<u8>>> {
-    state().came.iter().skip(INTER + 1).flatten().cloned().collect()
+/// The fonts whose files came besides Inter's, in their order, whichever came first.
+pub(crate) fn came() -> Vec<PageFont> {
+    fonts_that_came().into_iter().filter(|font| font.of_kit != Some(INTER_VARIABLE.family)).collect()
 }
 
-/// Inter's file, once it came.
-pub(crate) fn inter() -> Option<Arc<Vec<u8>>> {
-    state().came.get(INTER).cloned().flatten()
+/// Inter, once its file came.
+pub(crate) fn inter() -> Option<PageFont> {
+    fonts_that_came().into_iter().find(|font| font.of_kit == Some(INTER_VARIABLE.family))
+}
+
+fn fonts_that_came() -> Vec<PageFont> {
+    let came = |(font, file): (&&PackagedFont, &Option<Arc<Vec<u8>>>)| file.clone().map(|bytes| PageFont { bytes, of_kit: Some(font.family) });
+    PACKAGE.iter().zip(&state().came).filter_map(came).collect()
+}
+
+/// The characters of `text` that a font of the package named `family` will have, whose file is asked
+/// for and has not come.
+pub(crate) fn will_have(family: &str, text: &BTreeSet<char>) -> BTreeSet<char> {
+    let coming = wanted();
+    let fonts: Vec<_> = PACKAGE.iter().filter(|font| font.is_named(family) && coming.iter().any(|file| file == font.file)).collect();
+    text.iter().copied().filter(|ch| fonts.iter().any(|font| font.covers(*ch))).collect()
 }
 
 /// Whether a file of the package is still to come; false in a process that does not ask for them.

@@ -163,6 +163,27 @@ pub fn take_unread_svg_images() -> Vec<String> {
     UNREAD_SVG_IMAGES.with(|unread| std::mem::take(&mut *unread.borrow_mut()))
 }
 
+/// A family name that marks a face of [`DocumentConfig::svg_fonts`](crate::DocumentConfig::svg_fonts)
+/// as one that draws only text that names another of its families, never the characters some other
+/// face lacks.
+#[cfg(feature = "svg")]
+pub const NAMED_ONLY: &str = "-kition-named-only";
+
+/// The face for a character the ones in `used` lack: usvg's choice among those not [`NAMED_ONLY`].
+#[cfg(feature = "svg")]
+fn fallback_face(character: char, used: &[fontdb::ID], fonts: &mut Arc<fontdb::Database>) -> Option<fontdb::ID> {
+    let next = usvg::FontResolver::default_fallback_selector();
+    let mut used = used.to_vec();
+    loop {
+        let face = next(character, &used, fonts)?;
+        let named_only = |face: &fontdb::FaceInfo| face.families.iter().any(|(name, _)| name == NAMED_ONLY);
+        if !fonts.face(face).is_some_and(named_only) {
+            return Some(face);
+        }
+        used.push(face);
+    }
+}
+
 /// Parse an SVG image, its text drawn with `fonts` (the document's). A picture it links
 /// (`<image href>`) is drawn only from a `data:` URL: any other link is never read (usvg's default
 /// reads it as a path of the machine, relative to the process's folder) and is kept for
@@ -171,6 +192,10 @@ pub fn take_unread_svg_images() -> Vec<String> {
 pub(crate) fn parse_svg_image(source: &[u8], fonts: &Arc<fontdb::Database>) -> Result<crate::node::SvgImageData, usvg::Error> {
     let options = usvg::Options {
         fontdb: Arc::clone(fonts),
+        font_resolver: usvg::FontResolver {
+            select_font: usvg::FontResolver::default_font_selector(),
+            select_fallback: Box::new(fallback_face),
+        },
         image_href_resolver: usvg::ImageHrefResolver {
             resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
             resolve_string: Box::new(|href: &str, _: &usvg::Options| {

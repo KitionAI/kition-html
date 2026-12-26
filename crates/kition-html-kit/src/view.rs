@@ -60,12 +60,14 @@ impl HtmlDocument {
     pub(crate) fn draw_again(&self) {
         self.cache.replace(None);
         self.size.set(None);
+        self.text.replace(None);
     }
 
     /// The page is laid out again from its source, its scripts from their start.
     pub(crate) fn lay_out_again(&self) {
         self.draw_again();
         self.script.replace(None);
+        self.ran.set(false);
     }
 
     /// The messages of the page as it was drawn last; drawn first when it was not yet.

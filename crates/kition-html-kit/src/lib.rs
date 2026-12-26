@@ -5,7 +5,8 @@ use kition_html_engine::{RenderOptions, Resources, SessionHandle};
 
 /// Adds a font file for every page: see [`kition_html_engine::add_font`].
 pub use kition_html_engine::add_font;
-use kition_html_engine::package;
+use kition_html_engine::{lent, package};
+use kition_kit::fonts::{FontFamilyEntry, FontFile, FontUse};
 use kition_kit::kdm::{ActorId, Origin, Schema, asset};
 use kition_kit::session::{Damage, KitModel, KitSession, KitSessionDocument, MemoryBlobs, history_scope};
 use kition_kit::{KitCommand, KitDocument};
@@ -143,8 +144,14 @@ pub struct HtmlDocument {
     /// The page's size as the preview opened it, before its scripts ran on: a movie's
     /// ([`movie_pictures`](Self::movie_pictures)).
     opened: std::cell::Cell<(u32, u32)>,
-    /// The fonts the page was last laid out with ([`kition_html_engine::fonts_generation`]).
-    fonts: std::cell::Cell<u64>,
+    /// The fonts the page was last laid out with: the kit's ([`kition_html_engine::fonts_generation`])
+    /// and those the host lent ([`lent::generation`]).
+    fonts: std::cell::Cell<(u64, u64)>,
+    /// How the text of the page as it is now is set, once it was asked for
+    /// ([`font_families`](KitDocument::font_families)).
+    text: RefCell<Option<Vec<lent::PageText>>>,
+    /// Whether the page ran on since it was laid out: a click, its scripts' time.
+    ran: std::cell::Cell<bool>,
     /// Whether the source as it is was looked through for the package's fonts it needs.
     fonts_looked: std::cell::Cell<bool>,
     /// Where the last `edit.find` stood in the source (not part of the page).
@@ -177,17 +184,26 @@ impl HtmlDocument {
             size: std::cell::Cell::new(None),
             script: RefCell::new(None),
             opened: std::cell::Cell::new((0, 0)),
-            fonts: std::cell::Cell::new(kition_html_engine::fonts_generation()),
+            fonts: std::cell::Cell::new((kition_html_engine::fonts_generation(), lent::generation())),
+            text: RefCell::new(None),
+            ran: std::cell::Cell::new(false),
             fonts_looked: std::cell::Cell::new(false),
             find: common::FindState::default(),
         }
     }
 
-    /// A page laid out before a font came draws again with it.
+    /// A page laid out before a font came draws again with it. One that ran on keeps where it is when
+    /// the host lent the font: text a click brought up is what the font was asked for.
     fn follow_fonts(&self) {
-        let generation = kition_html_engine::fonts_generation();
-        if self.fonts.get() != generation {
-            self.fonts.set(generation);
+        let now = (kition_html_engine::fonts_generation(), lent::generation());
+        let before = self.fonts.replace(now);
+        if before == now {
+            return;
+        }
+        let kept = before.0 == now.0 && self.ran.get();
+        if kept && self.script.borrow().as_ref().is_some_and(|session| session.add_lent_fonts().is_ok()) {
+            self.draw_again();
+        } else {
             self.lay_out_again();
         }
     }
@@ -550,6 +566,27 @@ impl KitDocument for HtmlDocument {
     }
     fn add_package_resource(path: &str, bytes: Vec<u8>) -> bool {
         kition_kit::resources::file_of(kition_kit::resources::FONTS, path).is_some_and(|file| package::add(file, &bytes) > 0)
+    }
+    /// The families the page's text names that the host can lend, each until the text has a font for
+    /// every character. Nothing before the host said what it has, so a page is not laid out for it.
+    fn font_families(&self) -> Vec<FontUse> {
+        if !lent::can_lend_any() {
+            return Vec::new();
+        }
+        self.follow_fonts();
+        if self.text.borrow().is_none() {
+            // A page that cannot be laid out draws no text.
+            let text = self.with_session(SessionHandle::page_text).unwrap_or_default();
+            self.text.replace(Some(text));
+        }
+        let wanted = lent::wanted(self.text.borrow().as_deref().unwrap_or_default());
+        wanted.into_iter().map(|(font_family, weight, italic)| FontUse { font_family, weight: Some(weight), italic: Some(italic) }).collect()
+    }
+    fn add_fonts(files: Vec<FontFile>) -> usize {
+        lent::add(files.into_iter().map(|file| (file.bytes, file.indices)).collect())
+    }
+    fn set_font_families(families: &[FontFamilyEntry]) {
+        lent::set_lendable(families.iter().map(|family| (family.font_family.clone(), family.local_name.clone())));
     }
     /// What is in the page: its title and how long its source is, `empty` for a new one.
     fn summary(&self) -> String {
@@ -933,6 +970,7 @@ impl KitSessionDocument for HtmlDocument {
                     self.with_session(|session| session.click(x as f32, y as f32))?
                 };
                 if changed {
+                    self.ran.set(true);
                     self.draw_again();
                 }
                 Ok(json!({"changed":changed}))

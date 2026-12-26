@@ -2029,6 +2029,7 @@ version = "0.2.2026122601"
 dependencies = [
  "base64 0.22.1",
  "image",
+ "kition-fontbook",
  "kition-html-engine",
  "kition-kit",
  "kition-media-assembly",

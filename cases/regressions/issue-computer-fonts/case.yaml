@@ -1,0 +1,25 @@
+format: 1
+id: regressions/issue-computer-fonts
+feature: html.render.fonts
+intent: >-
+  A page's text is set in the fonts installed where the host runs, which it lends. The kit names the
+  families of the text the page shows, by any of a family's names, with the weight and the slant: HTML
+  text, generated content, SVG text and text a script writes on a canvas. It asks for the families of a
+  list one after another, until every character has a font. The page's own fonts go before the
+  computer's; a lent font goes before the kit's own of the same name and draws no text that does not
+  name it. A page that is open is drawn again when a font came, and what a click brought up stays.
+  Before, such text was drawn in Inter whatever the computer had.
+layer: gate
+dimension: fidelity
+source:
+  kind: probe
+  from: a page that names a font installed on the computer drew in Inter
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: lent_fonts }
+expected:
+  - actual: out:exit
+    compare: exit
+    value: 0
+since: "2026-12-26"

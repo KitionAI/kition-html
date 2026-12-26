@@ -53,6 +53,13 @@ pub(crate) fn shape(ctx: &DomCtx, request: &Value) -> JsResult<TextLayout> {
             .with_message("Canvas font size exceeds the preview limit")
             .into());
     }
+    let family = font["family"].as_str().unwrap_or("sans-serif");
+    let weight = font["weight"].as_f64().unwrap_or(400.) as f32;
+    let style =
+        FontStyle::parse_css(font["style"].as_str().unwrap_or("normal")).unwrap_or_default();
+    ctx.doc
+        .borrow()
+        .note_canvas_text(family, weight, style != FontStyle::Normal, &text);
     let (letter_spacing, word_spacing) = crate::canvas_spacing::resolve(ctx, state, size)?;
     let fonts = ctx.doc.borrow().font_context();
     let mut fonts = fonts
@@ -66,15 +73,11 @@ pub(crate) fn shape(ctx: &DomCtx, request: &Value) -> JsResult<TextLayout> {
         BaseDirection::Ltr
     });
     builder.push_default(StyleProperty::FontFamily(FontFamily::Source(
-        Cow::Borrowed(font["family"].as_str().unwrap_or("sans-serif")),
+        Cow::Borrowed(family),
     )));
     builder.push_default(StyleProperty::FontSize(size as f32));
-    builder.push_default(StyleProperty::FontWeight(FontWeight::new(
-        font["weight"].as_f64().unwrap_or(400.) as f32,
-    )));
-    builder.push_default(StyleProperty::FontStyle(
-        FontStyle::parse_css(font["style"].as_str().unwrap_or("normal")).unwrap_or_default(),
-    ));
+    builder.push_default(StyleProperty::FontWeight(FontWeight::new(weight)));
+    builder.push_default(StyleProperty::FontStyle(style));
     let variations = format!("'opsz' {size}");
     builder.push_default(StyleProperty::FontVariations(FontVariations::from(
         variations.as_str(),

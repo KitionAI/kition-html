@@ -12,7 +12,8 @@ The output must be a new file. The CLI and the SDK draw with the fonts the kit b
 page has such text, so plain HTML text renders without an asset directory. A native host adds more faces
 for every page with `add_font`: the CSS generic families take them by their family names (serif,
 monospace, emoji, and a Chinese, Japanese or Korean face for the characters the others lack). SVG text
-uses the same faces. Supplied resources can replace the default font. Vendored source licenses are copied
+uses the same faces. In the editor and the headless kit the host also lends the computer's fonts that a
+page names ([architecture.md](../architecture.md#rendering)); the CLI has none of them. Supplied resources can replace the default font. Vendored source licenses are copied
 into `engine/licenses/`. The CLI reads only the supplied HTML, the asset directory and the kit's fonts. Asset files are exposed under `/assets/`; the engine itself reads
 neither the filesystem nor the network. Missing resources and unsupported
 filters are reported in the command's JSON result. PNG output is available to

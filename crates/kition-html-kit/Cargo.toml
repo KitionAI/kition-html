@@ -24,6 +24,8 @@ workspace = true
 [dev-dependencies]
 # The showcase sample builder (examples/showcase.rs) saves its thumbnails.
 image = { version = "0.25", default-features = false, features = ["png"] }
+# Fonts made in code, lent as a host lends the computer's (tests/lent_fonts.rs).
+kition-fontbook = { workspace = true, features = ["testing"] }
 # The kit's fonts, for the showcase sample builder.
 kition-resources.workspace = true
 # The conformance fixtures' expected previews (src/conformance.rs).

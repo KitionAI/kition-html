@@ -18,7 +18,8 @@ This kit keeps its native executable in `apps/kition-html` and its WASM engine i
 ## Rendering
 
 The renderer uses Blitz and Vello CPU. It needs no browser executable, browser window, GPU,
-network access, or operating-system fonts at runtime. JavaScript runs in Boa against the same DOM
+network access, or operating-system fonts at runtime; it draws with the computer's fonts when its host
+lends them (below). JavaScript runs in Boa against the same DOM
 on native and WASM. Browser APIs, glyph rasterization and curve coverage are incomplete. The
 expected values the engine tests read are described in
 [conformance/README.md](../conformance/README.md).
@@ -39,6 +40,16 @@ Every page asks for Inter. When a page's source, or a file it loads, has a chara
 engine names the font file that has it (`packageResources`, the platform's rule E9c;
 `crates/kition-html-engine/src/package.rs`), and the editor or the executable gives it that one: Droid
 Sans Fallback (Chinese and Japanese), else Nanum Gothic (Korean).
+
+The fonts installed on the computer come only from the host, which lends them (the platform's rule E9b;
+`crates/kition-html-engine/src/lent.rs`). Once the host said which families it has, the kit lays the page
+out and names those its text needs (`font_families`): for each text the first family of its
+`font-family` list that the host has, and the next one only for characters the ones before it lack. The
+document keeps how its text is set for that (`vendor/blitz-dom/src/text_fonts.rs`): HTML text, SVG text, and
+text a script wrote on a canvas. A font the page brings goes before a lent one, and a lent one before a font
+of the kit with the same name. A lent font draws only text that names its family, so a page looks the same
+whatever was open before it. When a font came the page is laid out again from its start; one that ran on
+since (a click, its scripts' time) stays as it is, and its HTML text is set in the new font in place.
 
 ## The document
 

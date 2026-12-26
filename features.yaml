@@ -207,12 +207,12 @@ features:
     cases: [html.platform.templates/instantiate]
     since: "2026-12-19"
   - id: html.render.fonts
-    title: "Text draws in the faces the page and the host supply: generic families, Chinese, emoji, SVG text"
+    title: "Text draws in the faces the page brings, the fonts of the computer the host lends (Kition platform E9b) and the kit's: generic families, Chinese, emoji, SVG text"
     dimension: [fidelity, platform]
     priority: P1
     status: has
-    paths: [crates/kition-html-engine/src/lib.rs, crates/kition-html-engine/src/package.rs, crates/kition-html-kit/src/lib.rs, vendor/blitz-dom/src/util.rs, vendor/blitz-dom/src/config.rs]
-    cases: [regressions/issue-1, regressions/issue-2, regressions/issue-east-asian-text]
+    paths: [crates/kition-html-engine/src/lib.rs, crates/kition-html-engine/src/package.rs, crates/kition-html-engine/src/lent.rs, crates/kition-html-kit/src/lib.rs, vendor/blitz-dom/src/text_fonts.rs, vendor/blitz-dom/src/util.rs, vendor/blitz-dom/src/config.rs]
+    cases: [regressions/issue-1, regressions/issue-2, regressions/issue-east-asian-text, regressions/issue-computer-fonts]
     since: "2026-11-16"
   - id: html.render.inline-layout
     title: "Inline elements take their horizontal margins, borders and paddings on the line"

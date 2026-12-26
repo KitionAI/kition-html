@@ -20,12 +20,12 @@ Modified upstream files:
 | --- | --- |
 | `blitz-dom/assets/default.css` | Use border-box 13px native checkbox/radio defaults, browser margins, automatic appearance, and HTML yellow/black mark defaults; embed Mozilla Bullet 1.1 as the `-moz-bullet-font` WOFF2 |
 | `blitz-dom/assets/moz-bullet-font.ttf` | Mozilla Bullet 1.1 from mozilla-central `7d5056c95c12` (TrueType, SIL Open Font License 1.1) replaces upstream's `moz-bullet-font.otf` (Bullet 1.0 with CFF outlines); the `-moz-bullet-font` WOFF2 in `default.css` is version 1.1 too. Provenance and license in `blitz-dom/assets/moz-bullet-font.LICENSE.md` |
-| `blitz-dom/src/lib.rs` | `BULLET_FONT` embeds `moz-bullet-font.ttf` |
+| `blitz-dom/src/lib.rs` | `BULLET_FONT` embeds `moz-bullet-font.ttf`; exports `TextFont` |
 | `blitz-dom/Cargo.toml` | Standalone manifest with explicit pinned dependencies |
 | `blitz-dom/src/stylo_to_parley.rs` | Resolve automatic optical size before shaping; preserve explicit axis overrides |
 | `blitz-dom/src/font_metrics.rs` | Use the same optical-size settings for font metrics |
-| `blitz-dom/src/document.rs` | Cache generated counter text per element and pseudo-element; deliver loaded border images; track style/layout dependency convergence; keep the animations' time (`set_animation_time`) for a layout a script starts (`resolve_now`) |
-| `blitz-dom/src/util.rs` | Add the border image resource kind; an SVG image's linked pictures are drawn only from `data:` URLs, never read by path, and kept for `take_unread_svg_images` |
+| `blitz-dom/src/document.rs` | Cache generated counter text per element and pseudo-element; deliver loaded border images; track style/layout dependency convergence; keep the animations' time (`set_animation_time`) for a layout a script starts (`resolve_now`); keep which fonts are the computer's, whose place an `@font-face` of the same name takes |
+| `blitz-dom/src/util.rs` | Add the border image resource kind; an SVG image's linked pictures are drawn only from `data:` URLs, never read by path, and kept for `take_unread_svg_images`; a font marked `NAMED_ONLY` draws only SVG text that names it |
 | `blitz-dom/src/node/text.rs` | Carry optional geometric-marker metadata through layout brushes |
 | `blitz-dom/src/node/element.rs` | Store, clone, and debug border image resources; retain transient subgrid layout styles |
 | `blitz-dom/src/layout/damage.rs` | Load border image sources through the shared image cache |
@@ -52,7 +52,7 @@ Modified upstream files:
 | `blitz-paint/src/kurbo_css/non_uniform_radii.rs` | Remove obsolete radius averaging |
 | `blitz-paint/src/kurbo_css/css_box.rs` | Build offset outline and shadow geometry with adjusted individual corner radii |
 
-`blitz-paint/src/blend.rs`, `blitz-dom/src/layout/counters.rs`, and
+`blitz-paint/src/blend.rs`, `blitz-dom/src/text_fonts.rs`, `blitz-dom/src/layout/counters.rs`, and
 `blitz-dom/src/layout/table_caption.rs`, `blitz-dom/src/layout/table_width.rs`,
 `blitz-paint/src/render/table.rs`, `blitz-paint/src/text_shadows.rs`,
 `blitz-paint/src/text_markers.rs`, and `blitz-paint/src/render/border_image.rs` are new Kition code. Engine integration tests cover
@@ -803,6 +803,8 @@ alpha. Regression tests exercise translucent Canvas paint and CSS layers.
   text is implemented; kerning is added in the later Canvas font kerning patch.
   Gradients, letter/word spacing controls, font-size keywords, and glyph
   scan conversion remain incomplete.
+- `canvas_text.rs` tells the document the families, weight and slant of the text it shapes
+  (`BaseDocument::note_canvas_text`), for a host that lends the fonts a page names.
 - `canvas_paths.rs`, `canvas.rs`, and `canvas.js` construct tangent arcs for
   arcTo, including degenerate lines, retained paths, and current points recorded
   under an earlier transform. Negative radii throw IndexSizeError. Curve and
