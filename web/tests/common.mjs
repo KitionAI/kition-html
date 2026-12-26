@@ -198,6 +198,7 @@ try {
   step('diagnostics-cleared', cleared && (await gaps(previewPane, preview))[1] < 1)
 
   // The bar follows the source each time: two texts one right after the other, the find bar just closed.
+  // Each round misses a picture of its own, so that a bar left from the round before does not pass for it.
   const rounds = 10
   let followed = 0
   while (followed < rounds) {
@@ -206,8 +207,13 @@ try {
     await kit.getByTestId('html-find-bar-close').click()
     await source.fill('<!doctype html><p>A page with nothing missing.</p>')
     if (!await diagnostics.waitFor({ state: 'detached', timeout: 10000 }).then(() => true, () => false)) break
-    await source.fill('<!doctype html><p>A page with <img src="images/missing-picture.jpg" alt="missing"></p>')
-    if (!await diagnostics.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false)) break
+    const picture = `missing-picture-${followed + 1}.jpg`
+    await source.fill(`<!doctype html><p>A page with <img src="images/${picture}" alt="missing"></p>`)
+    const told = await kit.waitForFunction((name) => {
+      const lines = document.querySelector('[data-testid="html-diagnostics"]')?.textContent ?? ''
+      return lines.includes('html.resource-unavailable') && lines.includes(name) && lines.split('missing-picture').length === lines.split(name).length
+    }, picture, { timeout: 10000 }).then(() => true, () => false)
+    if (!told) break
     followed += 1
   }
   step('diagnostics-follow', followed === rounds, followed === rounds ? `${rounds} times` : `not the ${followed + 1}. time; ${await happened()}`)
