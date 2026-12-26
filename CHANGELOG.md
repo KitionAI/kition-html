@@ -4,6 +4,12 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- A page in another encoding than UTF-8 opens read-only, says so above the source, and is saved with the bytes it had. It did not open at all, nor did a page with a form feed or another control character, which is edited like any other now.
+- A movie waits for every picture and stylesheet the page asks for, and says which ones were not there. It was made without them when the workspace was still reading them, and nothing said so.
+- A page with many timers goes on. One whose timers fired more than 128 times in one step stopped for good.
+- A page whose file another program emptied opens empty. Its old source came back.
+- Replace All refuses a page that would become too large before it changes anything, instead of running out of memory.
+
 ## 0.2.2026122601
 
 - The editor loads only the font a page's text needs: Droid Sans Fallback for Chinese and Japanese, Nanum Gothic for Korean. It loaded both (5.8 MB) for either.
