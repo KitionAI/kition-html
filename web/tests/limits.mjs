@@ -51,13 +51,13 @@ const fill = async (name, value) => {
 const exported = async () => {
   await kit.getByTestId('html-export-dialog-export').click()
   // The longest movie of a long page is all the engine takes: it may take minutes to draw.
-  await until(() => page.evaluate(() => window.devHost.files.has('Sample.mp4')), 3000)
+  await until(() => page.evaluate(() => (window.devHost.files.get('Sample.mp4')?.bytes.byteLength ?? 0) > 64), 3000)
   const length = await page.evaluate(() => {
-    const bytes = Uint8Array.from(window.devHost.files.get('Sample.mp4')?.bytes ?? [])
+    const bytes = new Uint8Array(window.devHost.files.get('Sample.mp4')?.bytes ?? [])
     window.devHost.files.delete('Sample.mp4')
     const at = bytes.findIndex((byte, index) => byte === 0x6d && bytes[index + 1] === 0x76 && bytes[index + 2] === 0x68 && bytes[index + 3] === 0x64)
     if (at < 0) return 0
-    const header = new DataView(bytes.buffer, at + 4)
+    const header = new DataView(bytes.buffer, bytes.byteOffset + at + 4)
     return header.getUint32(16) / header.getUint32(12) * 1000
   })
   await dialog.waitFor({ state: 'detached' })
