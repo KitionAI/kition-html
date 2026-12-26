@@ -212,7 +212,7 @@ features:
     priority: P1
     status: has
     paths: [crates/kition-html-engine/src/lib.rs, crates/kition-html-engine/src/package.rs, crates/kition-html-engine/src/lent.rs, crates/kition-html-kit/src/lib.rs, vendor/blitz-dom/src/text_fonts.rs, vendor/blitz-dom/src/util.rs, vendor/blitz-dom/src/config.rs, vendor/blitz-dom/src/font_metrics.rs, vendor/parley/src/resolve/mod.rs, vendor/usvg/src/text/layout.rs]
-    cases: [regressions/issue-1, regressions/issue-2, regressions/issue-east-asian-text, regressions/issue-computer-fonts, regressions/issue-letters-beside-chinese, regressions/issue-late-kit-font, regressions/issue-page-font-by-script, regressions/issue-damaged-page-font, regressions/issue-svg-font-name-case]
+    cases: [regressions/issue-1, regressions/issue-2, regressions/issue-east-asian-text, regressions/issue-computer-fonts, regressions/issue-letters-beside-chinese, regressions/issue-late-kit-font, regressions/issue-picture-in-the-pages-font, regressions/issue-page-font-by-script, regressions/issue-damaged-page-font, regressions/issue-svg-font-name-case]
     since: "2026-11-16"
   - id: html.render.inline-layout
     title: "Inline elements take their horizontal margins, borders and paddings on the line"

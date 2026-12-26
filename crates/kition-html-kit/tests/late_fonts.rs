@@ -1,7 +1,8 @@
 //! Regressions of fonts that come after a page was laid out: what a click opened stays open when the
-//! kit's own font comes (`regressions/issue-late-kit-font`), a font the page brings later takes the
-//! place of every other of its name (`regressions/issue-page-font-by-script`) when it can be read
-//! (`regressions/issue-damaged-page-font`), and the longest movie follows the fonts and files its
+//! kit's own font comes (`regressions/issue-late-kit-font`), also in a page whose picture has text in a
+//! font of the page's own (`regressions/issue-picture-in-the-pages-font`), a font the page brings later
+//! takes the place of every other of its name (`regressions/issue-page-font-by-script`) when it can be
+//! read (`regressions/issue-damaged-page-font`), and the longest movie follows the fonts and files its
 //! layout has (`regressions/issue-movie-limit-of-its-layout`). A test binary of its own, one test at a
 //! time: the kit's fonts are the process's.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -136,6 +137,50 @@ fn what_a_click_opened_stays_when_the_kits_own_font_comes() {
         pixels(&open);
         inter_comes();
         assert!(pixels(&open) == pixels(&page(&opens(&body))), "{body}");
+    }
+}
+
+/// Regression (issue-picture-in-the-pages-font): what a click opened in a page closed when Inter came,
+/// though its canvas had its text drawn in a font of the page's own.
+#[test]
+fn a_picture_drawn_in_the_pages_own_font_starts_no_page_again() {
+    let _alone = no_font_came();
+    let own = TestFont::new("Anything").advance(1000).build();
+    let drawing = |families: &str, text: &str, how: &str| {
+        format!(
+            "<style>@font-face{{font-family:Own;src:url(/assets/own.ttf)}}</style><canvas width=400 height=60 style=\"display:block\"></canvas><script>{{const c=document.querySelector('canvas').getContext('2d');c.font='40px {families}';c.fillStyle='#000';c.{how};c.fillRect(0,0,10,10)}}</script>",
+            how = how.replace("TEXT", &format!("'{text}'"))
+        )
+    };
+    let with_own = |body: &str| {
+        let mut page = page(&opens(body));
+        page.set_resource("/assets/own.ttf".into(), own.clone()).unwrap();
+        page
+    };
+    let opened = |body: &str| {
+        let mut page = with_own(body);
+        click(&mut page);
+        page
+    };
+    let (fill, measure) = ("fillText(TEXT,0,44)", "measureText(TEXT)");
+    for (families, text, how, starts_again) in [
+        ("Own", "Text", fill, false),
+        ("Own", "Text", measure, false),
+        ("Own, Inter", "Text", fill, false),
+        ("Lora, Own", "Text", fill, false),
+        // The kit's font goes first, or draws what the page's has not.
+        ("Inter, Own", "Text", fill, true),
+        ("sans-serif, Own", "Text", fill, true),
+        ("Own", "Text\u{e9}", fill, true),
+    ] {
+        package::fonts_from_package();
+        let body = drawing(families, text, how);
+        let open = opened(&body);
+        pixels(&open);
+        inter_comes();
+        let after = pixels(&open);
+        assert!((after == pixels(&with_own(&body))) == starts_again, "{body}");
+        assert!((after == pixels(&opened(&body))) != starts_again, "{body}");
     }
 }
 

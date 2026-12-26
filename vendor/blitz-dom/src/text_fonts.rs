@@ -62,15 +62,26 @@ pub(crate) struct TextFonts {
     /// The ways of text that is part of a picture: of an SVG image, or what a script wrote on a
     /// canvas. A picture keeps the fonts it was drawn with.
     pictures: BTreeSet<Way>,
-    /// The characters of that text, by the families it names.
+    /// The characters of that text, by the families it could still be set in.
     pictured: PictureText,
     /// Whether an SVG image has text that found no font at all: its characters are not known.
     unset: bool,
 }
 
-/// The characters of the text of a document's pictures, by the families it names (none for text
-/// that names only generic ones).
-pub type PictureText = BTreeMap<Vec<String>, BTreeSet<char>>;
+/// The characters of the text of a document's pictures, by the families it could be set in once
+/// they come.
+pub type PictureText = BTreeMap<PictureFamilies, BTreeSet<char>>;
+
+/// The families a font that comes may set text of a picture in.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct PictureFamilies {
+    /// The ones the text names, generic ones left out: those before the document's own font that
+    /// draws it, or all of them when none does.
+    pub named: Vec<String>,
+    /// Whether no font of the document's own draws it: it is set in the fonts behind every text
+    /// then, unless one it names has it.
+    pub falls_back: bool,
+}
 
 impl TextFonts {
     fn add(&mut self, way: Option<Way>, text: &str) {
@@ -80,14 +91,30 @@ impl TextFonts {
         }
     }
 
-    fn add_pictured(&mut self, way: Option<Way>, text: &str) {
-        let families = way.iter().flat_map(|(families, ..)| families);
-        let named = families.filter_map(|family| match family {
-            TextFamily::Named(name) => Some(name.clone()),
-            TextFamily::Generic(_) => None,
-        });
-        let characters = self.pictured.entry(named.collect()).or_default();
-        characters.extend(text.chars().filter(|ch| is_drawn(*ch)));
+    /// Text of a picture. `own` says at which of its families a font of the document's own draws a
+    /// character.
+    fn add_pictured(&mut self, way: Option<Way>, text: &str, own: &BTreeMap<char, usize>) {
+        let families = way.as_ref().map(|(families, ..)| families.as_slice());
+        let families = families.unwrap_or_default();
+        let mut places: BTreeMap<Option<usize>, BTreeSet<char>> = BTreeMap::new();
+        for ch in text.chars().filter(|ch| is_drawn(*ch)) {
+            places.entry(own.get(&ch).copied()).or_default().insert(ch);
+        }
+        for (place, characters) in places {
+            let before = families.iter().take(place.unwrap_or(families.len()));
+            let named = before.filter_map(|family| match family {
+                TextFamily::Named(name) => Some(name.clone()),
+                TextFamily::Generic(_) => None,
+            });
+            let families = PictureFamilies {
+                named: named.collect(),
+                falls_back: place.is_none(),
+            };
+            self.pictured
+                .entry(families)
+                .or_default()
+                .extend(characters);
+        }
         self.pictures.extend(way.clone());
         self.add(way, text);
     }
@@ -126,6 +153,8 @@ impl TextFonts {
                             self.add_pictured(
                                 way(families, f32::from(font.weight()), italic),
                                 text.unwrap_or_default(),
+                                // An image has none of the document's own fonts.
+                                &BTreeMap::new(),
                             );
                         }
                     }
@@ -167,6 +196,14 @@ impl TextFonts {
                 self.add_image(&image.image);
             }
         }
+    }
+}
+
+fn slant(italic: bool) -> FontStyle {
+    if italic {
+        FontStyle::Italic
+    } else {
+        FontStyle::Normal
     }
 }
 
@@ -255,7 +292,43 @@ impl BaseDocument {
             FontFamilyName::Generic(generic) => QueryFamily::Generic(*generic),
         });
         let way = way(families, weight, italic);
-        self.canvas_fonts.lock().unwrap().add_pictured(way, text);
+        let own = way
+            .as_ref()
+            .map(|way| self.drawn_in_own(way, text))
+            .unwrap_or_default();
+        let mut canvas = self.canvas_fonts.lock().unwrap();
+        canvas.add_pictured(way, text, &own);
+    }
+
+    /// The characters of `text`, set in `way`, that a font of the document's own or of the computer
+    /// draws, each with the place of that font's family: no font of the host that comes later goes
+    /// before it, but one of a family named earlier. Behind a generic family none is looked for.
+    fn drawn_in_own(&self, (families, weight, italic): &Way, text: &str) -> BTreeMap<char, usize> {
+        let mut drawn = BTreeMap::new();
+        let mut font_ctx = self.font_ctx.lock().unwrap();
+        for (place, family) in families.iter().enumerate() {
+            let TextFamily::Named(name) = family else {
+                break;
+            };
+            let family = font_ctx.collection.family_by_name(name);
+            let Some(family) = family.filter(|it| !self.font_owners.host.contains(&it.id())) else {
+                continue;
+            };
+            let weight = FontWeight::new(f32::from(*weight));
+            let font = family.match_font(FontWidth::NORMAL, slant(*italic), weight, true);
+            let Some((font, file)) = font.and_then(|font| Some((font, font.load(None)?))) else {
+                continue;
+            };
+            let Some(characters) = font.charmap_index().charmap(file.data()) else {
+                continue;
+            };
+            for ch in text.chars().filter(|ch| is_drawn(*ch)) {
+                if characters.map(ch).is_some_and(|glyph| glyph != 0) {
+                    drawn.entry(ch).or_insert(place);
+                }
+            }
+        }
+        drawn
     }
 
     /// Adds fonts of the computer, each under a name of its family: a font draws only text that
@@ -349,11 +422,7 @@ impl BaseDocument {
         let mut font_ctx = self.font_ctx.lock().unwrap();
         found.pictures.iter().any(|(families, weight, italic)| {
             let (width, weight) = (FontWidth::NORMAL, FontWeight::new(f32::from(*weight)));
-            let style = if *italic {
-                FontStyle::Italic
-            } else {
-                FontStyle::Normal
-            };
+            let style = slant(*italic);
             families.iter().any(|family| {
                 let TextFamily::Named(name) = family else {
                     return false;

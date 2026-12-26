@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use blitz_dom::PictureText;
+use blitz_dom::{PictureFamilies, PictureText};
 use kition_fontbook::kition_fonts::{DROID_SANS_FALLBACK_FULL, INTER_VARIABLE, NANUM_GOTHIC_REGULAR};
 use kition_fontbook::{Package, PackagedFont};
 
@@ -63,14 +63,15 @@ pub(crate) fn here() -> Here {
 
 /// Whether any of `text`, that of a page's pictures, would be drawn in a font that came between
 /// `before` and `now`: a character is drawn in the first that has it, a box for one that none has in
-/// Inter, and one the text names draws what it has. The page may have a font of its own for it: that is
-/// not looked at.
+/// Inter, and one the text names draws what it has. What a font of the page's own draws takes only one
+/// the text names before it.
 pub(crate) fn draws(before: Here, now: Here, text: &PictureText) -> bool {
     let came = PACKAGE.iter().zip(before.into_iter().zip(now));
     let new: Vec<_> = came.filter(|(_, (before, now))| *now && !before).map(|(font, _)| *font).collect();
-    let in_new = |families: &[String], ch: char| {
+    let in_new = |families: &PictureFamilies, ch: char| {
         let first = PACKAGE.iter().find(|font| font.covers(ch)).map_or(INTER_VARIABLE.file, |font| font.file);
-        new.iter().any(|font| font.file == first || (font.covers(ch) && families.iter().any(|name| font.is_named(name))))
+        let named = |font: &PackagedFont| font.covers(ch) && families.named.iter().any(|name| font.is_named(name));
+        new.iter().any(|font| (families.falls_back && font.file == first) || named(font))
     };
     text.iter().any(|(families, characters)| characters.iter().any(|ch| in_new(families, *ch)))
 }

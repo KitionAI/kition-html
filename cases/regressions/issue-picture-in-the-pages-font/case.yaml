@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-picture-in-the-pages-font
+feature: html.render.fonts
+intent: >-
+  What you opened in a page stays open when a font of the kit arrives, also when a canvas of the page has
+  text that a font of the page's own draws. The page started again from the beginning though its picture
+  had no use for the new font. A picture the new font does belong to still starts the page again.
+layer: gate
+dimension: fidelity
+source:
+  kind: issue
+  from: the review before the launch (2026-12-26)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: late_fonts, filter: a_picture_drawn_in_the_pages_own_font_starts_no_page_again }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"
