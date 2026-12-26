@@ -1,8 +1,9 @@
 //! Regressions of fonts that come after a page was laid out: what a click opened stays open when the
 //! kit's own font comes (`regressions/issue-late-kit-font`), a font the page brings later takes the
-//! place of every other of its name (`regressions/issue-page-font-by-script`), and the longest movie
-//! follows the fonts and files its layout has (`regressions/issue-movie-limit-of-its-layout`). A test
-//! binary of its own, one test at a time: the kit's fonts are the process's.
+//! place of every other of its name (`regressions/issue-page-font-by-script`) when it can be read
+//! (`regressions/issue-damaged-page-font`), and the longest movie follows the fonts and files its
+//! layout has (`regressions/issue-movie-limit-of-its-layout`). A test binary of its own, one test at a
+//! time: the kit's fonts are the process's.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::{Path, PathBuf};
@@ -172,6 +173,39 @@ fn a_font_the_page_brings_later_takes_the_place_of_every_other_of_its_name() {
     inter_comes();
     let after = pixels(&page);
     assert!(after != without && after == from_the_start);
+}
+
+/// Regression (issue-damaged-page-font): text in `Inter, Other` went to the next font it names when a
+/// file that is no font was to take the place of Inter.
+#[test]
+fn a_font_that_cannot_be_read_leaves_the_others_of_its_name() {
+    let _alone = no_font_came();
+    inter_comes();
+    let own = TestFont::new("Anything").advance(1000).build();
+    let rule = |family: &str, file: &str| format!("@font-face{{font-family:{family};src:url(/assets/{file}.ttf)}}");
+    let later = format!(
+        "<script>setTimeout(()=>{{const own=document.createElement('style');own.textContent='{}';document.head.appendChild(own)}},100)</script>",
+        rule("Inter", "cut")
+    );
+    let with = |families: &str, cut: &[u8]| {
+        let mut page = page(&format!("{later}<style>{}</style><p style=\"font-family:{families}\">Report</p>", rule("Other", "own")));
+        page.set_resource("/assets/own.ttf".into(), own.clone()).unwrap();
+        page.set_resource("/assets/cut.ttf".into(), cut.to_vec()).unwrap();
+        page
+    };
+    let signature_alone = [&[0, 1, 0, 0][..], &[0xff; 60]].concat();
+    for cut in [&signature_alone[..], &own[..own.len() / 2], &own[..own.len() - 40]] {
+        let mut page = with("Inter,Other", cut);
+        let kits = pixels(&page);
+        assert!(kits != pixels(&with("Other", cut)), "the two fonts draw the text differently");
+        page.execute("preview.advance", json!({ "duration": 200 })).unwrap();
+        assert!(pixels(&page) == kits, "{} bytes of a font: the text stays in the kit's", cut.len());
+    }
+    // The whole file does take its place.
+    let mut page = with("Inter,Other", &own);
+    let kits = pixels(&page);
+    page.execute("preview.advance", json!({ "duration": 200 })).unwrap();
+    assert!(pixels(&page) != kits);
 }
 
 #[test]

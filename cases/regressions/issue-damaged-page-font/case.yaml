@@ -1,0 +1,19 @@
+format: 1
+id: regressions/issue-damaged-page-font
+feature: html.render.fonts
+intent: >-
+  A font file a page brings that cannot be read, or that was cut short, takes no font out: text that
+  names its family stays in the kit's or the computer's font of that name. The working font was taken
+  out before the new one was read, and the text went to the next font it names.
+layer: gate
+dimension: fidelity
+source:
+  kind: issue
+  from: the review before the launch (2026-12-26)
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: late_fonts, filter: a_font_that_cannot_be_read_leaves_the_others_of_its_name }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

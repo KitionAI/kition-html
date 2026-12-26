@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
 
 use parley::fontique::{
-    Blob, FamilyId, FontInfoOverride, FontStyle, FontWeight, FontWidth, GenericFamily, QueryFamily,
-    SourceKind,
+    Blob, Collection, CollectionOptions, FamilyId, FontInfoOverride, FontStyle, FontWeight,
+    FontWidth, GenericFamily, QueryFamily, SourceKind,
 };
 use parley::{FontContext, FontFamilyName};
 
@@ -399,7 +399,8 @@ impl FontOwners {
         }
     }
 
-    /// Adds a font the document brings, described by `face`.
+    /// Adds a font the document brings, described by `face`. One that cannot be read, or a file cut
+    /// short, is no font: those of its name stay.
     pub(crate) fn add_own(
         &mut self,
         fonts: &mut FontContext,
@@ -407,11 +408,6 @@ impl FontOwners {
         face: FontFaceOverrides,
     ) {
         let name = face.family_name.as_deref();
-        if let Some(family) = name.and_then(|name| fonts.collection.family_id(name))
-            && (self.host.remove(&family) | self.lent.remove(&family))
-        {
-            forget_family(fonts, family);
-        }
         // Without the family of the rule, parley reads the name from the font's own metadata, which
         // means CSS `font-family: 'Avenir Book'` won't match a font file that internally
         // identifies as `Avenir 45 Book`.
@@ -421,11 +417,44 @@ impl FontOwners {
             style: face.style,
             ..Default::default()
         };
+        let mut alone = Collection::new(CollectionOptions {
+            shared: false,
+            system_fonts: false,
+        });
+        if !is_whole(font.data())
+            || alone
+                .register_fonts(font.clone(), Some(described))
+                .is_empty()
+        {
+            return;
+        }
+        if let Some(family) = name.and_then(|name| fonts.collection.family_id(name))
+            && (self.host.remove(&family) | self.lent.remove(&family))
+        {
+            forget_family(fonts, family);
+        }
         fonts
             .collection
             .register_fonts(font.clone(), Some(described));
         self.own.push((font, face));
     }
+}
+
+/// Whether every font of a file is all there: no table of it goes on beyond its end.
+fn is_whole(file: &[u8]) -> bool {
+    let within =
+        |offset: u32, length: u32| u64::from(offset) + u64::from(length) <= file.len() as u64;
+    skrifa::raw::FileRef::new(file).is_ok_and(|fonts| {
+        fonts.fonts().all(|font| {
+            font.is_ok_and(|font| {
+                let tables = font.table_directory().table_records();
+                !tables.is_empty()
+                    && tables
+                        .iter()
+                        .all(|table| within(table.offset(), table.length()))
+            })
+        })
+    })
 }
 
 /// Takes the fonts of `family` out: others of that name go before them.
