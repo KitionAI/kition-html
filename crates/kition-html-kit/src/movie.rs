@@ -1,8 +1,9 @@
 //! Replay a page on a private script clock. Never advance the editor's preview, nor restart it: the
 //! files a movie needs and the preview was not given are kept apart ([`HtmlDocument::set_movie_file`]).
+use std::collections::BTreeSet;
 use std::io::Cursor;
 
-use kition_html_engine::{PAGE_LIMIT, SessionHandle};
+use kition_html_engine::{PAGE_LIMIT, SessionHandle, lent};
 use kition_media_assembly::{MovieWriter, RawFrames};
 use serde_json::Value;
 
@@ -49,7 +50,7 @@ fn pictures(size: [u32; 2], duration: u64, fps: u64) -> Result<u64, String> {
     Ok(count)
 }
 
-/// How far the page is run at once to learn which files it asks for, in milliseconds.
+/// How far the page is run at once to learn which files and fonts it asks for, in milliseconds.
 const FILES_STEP: u64 = 100;
 
 /// The duration of a movie, in milliseconds, and its frames per second.
@@ -75,18 +76,39 @@ impl HtmlDocument {
         SessionHandle::new(self.source().to_owned(), resources, self.options.clone())
     }
 
+    /// The page run from its start through a movie with these `options`, and `look`ed at as it opens and
+    /// each time it changed.
+    fn run_through(&self, options: &Value, mut look: impl FnMut(&SessionHandle) -> Result<(), String>) -> Result<SessionHandle, String> {
+        let (duration, fps) = timing(options)?;
+        let session = self.movie_session()?;
+        look(&session)?;
+        let (end, mut at) = (shown_at(frames(duration, fps) - 1, fps), 0);
+        while at < end {
+            let step = FILES_STEP.min(end - at);
+            if session.advance(step)? {
+                look(&session)?;
+            }
+            at += step;
+        }
+        Ok(session)
+    }
+
+    /// The fonts of the computer a movie with these `options` is drawn with, those of text it shows
+    /// only later among them.
+    pub(crate) fn movie_fonts(&self, options: &Value) -> Result<BTreeSet<lent::Use>, String> {
+        let mut fonts = BTreeSet::new();
+        self.run_through(options, |session| {
+            fonts.extend(lent::wanted_at_once(&session.page_text()?));
+            Ok(())
+        })?;
+        Ok(fonts)
+    }
+
     /// The files a movie with these `options` (its `duration` and `fps`) asks for and has not, each
     /// once: one of the page's folder by its path under [`PAGE_FOLDER`], percent-encoded as the page
     /// writes it, an asset by its reference (`kition-asset:<sha256>`), any other by its address.
     pub fn movie_missing(&self, options: &Value) -> Result<Vec<String>, String> {
-        let (duration, fps) = timing(options)?;
-        let session = self.movie_session()?;
-        let (end, mut at) = (shown_at(frames(duration, fps) - 1, fps), 0);
-        while at < end {
-            let step = FILES_STEP.min(end - at);
-            session.advance(step)?;
-            at += step;
-        }
+        let session = self.run_through(options, |_| Ok(()))?;
         let mut files: Vec<String> = session
             .missing_files()?
             .into_iter()

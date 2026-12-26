@@ -167,6 +167,16 @@ pub(crate) fn add_to_svg(fonts: &mut fontdb::Database) {
 /// for once the host answered for that family, so a page that names five fonts for one text does not
 /// have all five read.
 pub fn wanted(texts: &[PageText]) -> Vec<Use> {
+    ask(texts, false)
+}
+
+/// The same for text that is drawn before the host can be asked again: the ones after a family are
+/// asked for with it, while nobody knows which characters it has.
+pub fn wanted_at_once(texts: &[PageText]) -> Vec<Use> {
+    ask(texts, true)
+}
+
+fn ask(texts: &[PageText], at_once: bool) -> Vec<Use> {
     let mut state = state();
     let mut wanted = Vec::new();
     for set in texts {
@@ -187,7 +197,7 @@ pub fn wanted(texts: &[PageText]) -> Vec<Use> {
             let faces: Vec<_> = state.faces.iter().map(|lent| lent.face).filter(|face| face.is_named(&family.name)).collect();
             if !faces.is_empty() {
                 lacking.retain(|ch| !faces.iter().any(|face| face.covers(*ch)));
-            } else if answered {
+            } else if answered || at_once {
                 // The host has none after all: the text is drawn without it.
                 lacking.retain(|ch| !family.has.contains(ch));
             } else {

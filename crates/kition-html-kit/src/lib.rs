@@ -37,6 +37,10 @@ pub fn agent_viewport_only() {
 /// folder or below, is asked for under it.
 pub const PAGE_FOLDER: &str = "/cases/";
 
+fn font_use((font_family, weight, italic): lent::Use) -> FontUse {
+    FontUse { font_family, weight: Some(weight), italic: Some(italic) }
+}
+
 pub mod check;
 pub mod comments;
 #[cfg(test)]
@@ -581,8 +585,14 @@ impl KitDocument for HtmlDocument {
             let text = self.with_session(SessionHandle::page_text).unwrap_or_default();
             self.text.replace(Some(text));
         }
-        let wanted = lent::wanted(self.text.borrow().as_deref().unwrap_or_default());
-        wanted.into_iter().map(|(font_family, weight, italic)| FontUse { font_family, weight: Some(weight), italic: Some(italic) }).collect()
+        lent::wanted(self.text.borrow().as_deref().unwrap_or_default()).into_iter().map(font_use).collect()
+    }
+    /// The families of the text a movie shows, which the preview may not have shown yet.
+    fn command_fonts(&self, command: &str, params: &Value) -> Vec<FontUse> {
+        if command != "file.export" || !lent::can_lend_any() {
+            return Vec::new();
+        }
+        self.movie_fonts(params).unwrap_or_default().into_iter().map(font_use).collect()
     }
     fn add_fonts(files: Vec<FontFile>) -> usize {
         lent::add(files.into_iter().map(|file| (file.bytes, file.indices)).collect())

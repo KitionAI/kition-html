@@ -97,6 +97,8 @@ fn a_page_is_drawn_in_the_fonts_the_host_lends() {
         "Test Canvas",
         "Test Latin",
         "Test Han",
+        "Test Later",
+        "Test Last",
         "Inter",
     ];
     let mut listed: Vec<_> = names.into_iter().map(|name| entry(name, None)).collect();
@@ -212,6 +214,19 @@ fn a_page_is_drawn_in_the_fonts_the_host_lends() {
         assert!(after != before && after == pixels(&click(&body)), "{family}: the text in bold, in its font");
         assert!(after != drawn_now(&(shows.to_owned() + &body)), "{family}: what the click brought up is there");
     }
+
+    // A movie is made in the fonts of the text it shows later than the preview, which are asked for
+    // with the export, all at once.
+    let later = "<p id=later style=\"font-family:'Test Later','Test Last'\"></p><script>setTimeout(()=>{document.querySelector('#later').textContent='Report'},400)</script>";
+    let film = page(later);
+    let movie_fonts = |duration: u32| film.command_fonts("file.export", &json!({ "format": "mp4", "duration": duration, "fps": 2 }));
+    assert!(film.font_families().is_empty() && movie_fonts(400).is_empty());
+    assert!(film.command_fonts("file.inspect", &json!({})).is_empty());
+    assert_eq!(movie_fonts(1000), [font("Test Last", 400, false), font("Test Later", 400, false)]);
+    let movie = |page: &HtmlDocument| page.export("mp4", &json!({ "duration": 1000, "fps": 2 })).unwrap();
+    let without = movie(&film);
+    assert_eq!(lend(&[TestFont::new("Test Later").advance(900)]), 1);
+    assert!(movie(&film) != without && movie(&film) == movie(&page(later)));
 
     // A lent font goes before the kit's own of the same name, which still serves the generic families.
     let ways = [text_in("Inter", "Report"), svg_in("Inter", "Report")];

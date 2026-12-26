@@ -11,7 +11,8 @@ intent: >-
   computer's; a lent font goes before the kit's own of the same name and draws no text that does not
   name it. A page that is open is drawn again when a font came, and what a click brought up stays,
   unless an SVG image or a canvas has text to set in that font: the page then starts again.
-  Before, such text was drawn in Inter whatever the computer had.
+  An export asks for the fonts of the text its movie shows later than the preview. Before, such text was
+  drawn in Inter whatever the computer had.
 layer: gate
 dimension: fidelity
 source:

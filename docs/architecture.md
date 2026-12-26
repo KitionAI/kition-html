@@ -52,7 +52,9 @@ of the kit with the same name. A lent font draws only text that names its family
 whatever was open before it. When a font came the page is laid out again from its start; one that ran on
 since (a click, its scripts' time) stays as it is, and its HTML text is set in the new font in place. When
 an SVG image or a canvas has text to set in the new font, such a page starts again too: both keep the font
-they were drawn with, and only the page's scripts can draw a canvas again.
+they were drawn with, and only the page's scripts can draw a canvas again. An export names the fonts of the
+text its movie shows (`command_fonts`), which the preview may not have come to yet: the page is run through
+the movie's length once before it is drawn, as it is for the files it asks for.
 
 ## The document
 
