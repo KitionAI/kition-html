@@ -22,18 +22,15 @@ fn a_page_may_hold_control_characters() -> Result<(), String> {
 }
 
 /// The file of a template begins with the template's own words, and a person types before the first tag
-/// of a page. Text without any markup is not a page yet.
+/// of a page.
 #[test]
 fn a_page_may_begin_with_text_before_its_markup() -> Result<(), String> {
-    for text in ["{% extends \"base.html\" %}\n<p>Fair</p>\n", "Welcome<br>\n", "\u{feff}{{title}} <b>x</b>"] {
+    for text in ["{% extends \"base.html\" %}\n<p>Fair</p>\n", "Welcome<br>\n", "\u{feff}{{title}} <b>x</b>", "Welcome", "{{title}}"] {
         let mut page = HtmlDocument::open("page.html", text.as_bytes()).map_err(|error| format!("{text:?}: {error}"))?;
         assert_eq!((page.source(), page.save(None)?.as_slice()), (text, text.as_bytes()));
         page.render_png().map_err(|error| format!("{text:?}: {error}"))?;
         page.execute("file.setSource", json!({ "source": format!("Dear {text}") }))?;
         assert_eq!(page.source(), format!("Dear {text}"));
-    }
-    for text in ["Welcome", "{{title}}"] {
-        assert!(HtmlDocument::open("page.html", text.as_bytes()).is_err(), "{text}");
     }
     Ok(())
 }

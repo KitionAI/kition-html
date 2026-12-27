@@ -4,7 +4,7 @@ feature: html.page.edit
 intent: >-
   A page may have text before its first tag, as the file of a template begins with the template's own
   words: it opens, is typed into there, and is saved as it was. It did not open, and typing before the
-  first tag was refused. Text without any markup is still refused.
+  first tag was refused. Text without any markup is a page too.
 layer: gate
 source:
   kind: issue
