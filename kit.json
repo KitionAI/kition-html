@@ -159,8 +159,6 @@
       "file.setSource#base": "`basis` on html_run instead, the `revision` of your last read: a write over a change you have not read is refused; read again",
       "edit.undo#scope": "edit.undo {} without it: an agent undoes its own last step",
       "edit.redo#scope": "edit.redo {} without it: an agent redoes its own last undone step",
-      "comment.move": "comment.resolve {id} on the thread, then comment.add {anchor: {page: \"page\", point: {x, y}}, body} at the new place",
-      "comment.delete": "comment.resolve {id}: a thread you have dealt with is resolved, not deleted",
       "comment.add#author": "comment.add {anchor, body} without it: a comment is written as its caller",
       "comment.add#created": "comment.add {anchor, body} without it: a comment is dated when it is written",
       "comment.reply#author": "comment.reply {id, body} without it: a reply is written as its caller",

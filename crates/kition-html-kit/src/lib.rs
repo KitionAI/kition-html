@@ -86,6 +86,8 @@ pub const AGENT_COMMANDS: &[&str] = &[
     "comment.reply",
     "comment.edit",
     "comment.resolve",
+    "comment.move",
+    "comment.delete",
 ];
 
 /// `kit.json`'s `agent.editorOnly`: each command (or `command#parameter`) kept for a person, with
@@ -810,27 +812,9 @@ impl KitDocument for HtmlDocument {
     /// program's edit of the file) changed the source since that revision, instead of writing
     /// over a change the agent never read. The page has no position to depend on.
     ///
-    /// A comment write that names a thread or a comment by `id` holds that object by the same typed
-    /// id the guard reads in others' changes (`thread:…`, `comment:…`, the schema's tool ids): a
-    /// thread's `resolved` and `anchor`, a comment's `body`. Another writer's reply to the thread is
-    /// a new comment and refuses nothing; `comment.add` makes a new thread and holds nothing.
-    fn under(&self, command: &str, params: &Value) -> Result<Option<kition_kit::Under>, String> {
-        if kition_kit::comments::WRITES.contains(&command) {
-            let Some(id) = params.get("id").and_then(Value::as_str) else { return Ok(None) };
-            let fields: &[&str] = if id.starts_with(kition_kit::comments::COMMENT) {
-                &["body"]
-            } else if id.starts_with(kition_kit::comments::THREAD) {
-                &["resolved", "anchor"]
-            } else {
-                return Ok(None);
-            };
-            let premise = kition_kit::Premise {
-                fields: Some(fields.iter().map(|field| (*field).to_owned()).collect()),
-                positions: Some(Vec::new()),
-                ..kition_kit::Premise::on(json!(id))
-            };
-            return Ok(Some(kition_kit::Under { premises: vec![premise], ..Default::default() }));
-        }
+    /// What a comment write replaces (a thread's answers and place, a comment's text) is the SDK's
+    /// to say, as for every kit (`kition_kit::comments::premise`).
+    fn under(&self, command: &str, _: &Value) -> Result<Option<kition_kit::Under>, String> {
         if command != "file.setSource" {
             return Ok(None);
         }

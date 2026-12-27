@@ -130,6 +130,8 @@ never fetched and an unavailable automatic recording stops the export.
 | [`comment.reply`](/kits/html/commands/comment.reply/) | `{id, body}` | Replies in the thread `id` and answers the reply's `id` |
 | [`comment.edit`](/kits/html/commands/comment.edit/) | `{id, body}` | Changes the text of your comment `id` (`comment:…`) |
 | [`comment.resolve`](/kits/html/commands/comment.resolve/) | `{id}` | Marks the thread `id` resolved (`resolved: false` opens it again) |
+| [`comment.move`](/kits/html/commands/comment.move/) | `{id, anchor: {page: "page", point: {x, y}}}` | Moves the thread `id` to another point of the page |
+| [`comment.delete`](/kits/html/commands/comment.delete/) | `{id}` | Deletes the comment `id` (`comment:…`), or the thread `id` with everything in it |
 
 ## Example 1: add a link under the date
 
@@ -213,7 +215,7 @@ from the host's store. A picture that is a file of the workspace keeps its relat
 - **Undo:** your [`edit.undo`](/kits/html/commands/edit.undo/) takes back your own steps only; the
   person's edits stay.
 - **Comments you have dealt with** are resolved ([`comment.resolve`](/kits/html/commands/comment.resolve/)),
-  not deleted or moved: those are the person's.
+  not deleted: a deleted thread takes with it what others wrote there.
 - **A page that cannot be drawn** is not a diagnostic: `html_inspect` with a preview fails with the
   engine's message, and `html_check` reports nothing. Undo or simplify what you last added.
 

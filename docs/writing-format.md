@@ -34,7 +34,7 @@ No schema states a default; the parameter descriptions name the defaults that ex
 
 ## Commands
 
-10 commands, by menu.
+12 commands, by menu.
 
 ### Edit
 
@@ -50,23 +50,29 @@ No schema states a default; the parameter descriptions name the defaults that ex
   - `y` number, required, CSS pixels from the page's top edge
 - `preview.advance` (reads): Runs the page's timers and animations forward by `duration` (a whole number of milliseconds, at most 1000), without changing the saved source; answers whether the rendered page changed.
   - `duration` integer, required, How far to run the page's clock
-- `comment.list` (reads): Lists the comment threads with their anchors, resolved state and comments, oldest first: the `thread:…` and `comment:…` ids the other comment commands take. Changes nothing. Each thread says the page it shows on (`page`); a thread whose anchor is not on the page is `orphaned`.
+- `comment.list` (reads): Lists the comment threads with their anchors, resolved state and comments (with the people each mentions), oldest first: the `thread:…` and `comment:…` ids the other comment commands take. Changes nothing. Each thread says the page it shows on (`page`); a thread whose anchor is not on the page, or whose range of the source lost all its text, is `orphaned`.
   - `author` string, Only threads with a comment by this principal
   - `resolved` boolean, Only resolved threads (true) or only open ones (false)
 - `comment.add` (writes): Starts a comment thread at `anchor` with its first comment and answers the thread's id, `{id: "thread:…"}`.
   - `anchor` object, required, Where the thread is: a point of the rendered page, as comment.list reads it
   - `body` string, required, The comment's text
-  - `name` string, The author's display name
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
 - `comment.reply` (writes): Adds a comment at the end of the thread `id` and answers its id, `{id: "comment:…"}`.
   - `body` string, required, The reply's text
   - `id` string, required, The thread's id, `thread:…` as comment.list gives it
-  - `name` string, The author's display name
-- `comment.edit` (writes): Changes the text of the comment `id` (`comment:…`); only its author changes it.
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
+- `comment.edit` (writes): Changes the text of the comment `id` (`comment:…`) and the people it mentions (none when `mentions` is left out); only its author changes it.
   - `body` string, required, The comment's new text
   - `id` string, required, The comment's id, `comment:…` as comment.list gives it
+  - `mentions` object[], The people `body` mentions, in the order they appear: each one's `person` id (the host's), `name`, and the `@Name` it covers in `body` (`start`, `length`, in UTF-16 code units, inside the body, not overlapping)
 - `comment.resolve` (writes): Marks the thread `id` resolved, or open again with `resolved: false`.
   - `id` string, required, The thread's id, `thread:…` as comment.list gives it
   - `resolved` boolean, false opens the thread again (true by default)
+- `comment.move` (writes): Anchors the thread `id` at another place. One who may only comment moves only a thread whose every comment is their own.
+  - `anchor` object, required, Where the thread is: a point of the rendered page, as comment.list reads it
+  - `id` string, required, The thread's id, `thread:…` as comment.list gives it
+- `comment.delete` (writes): Deletes the comment `id` (`comment:…`; deleting a thread's last comment deletes the thread) or the whole thread (`thread:…`). One who may edit the document deletes any; one who may only comment deletes their own comments, and a thread only when its every comment is their own.
+  - `id` string, required, A comment's id (`comment:…`), or a thread's (`thread:…`) to delete it whole
 
 ## Examples
 
