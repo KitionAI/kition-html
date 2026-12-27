@@ -35,7 +35,10 @@ Third-party material
   Project), Apache License 2.0 (LICENSE).
 - MPL-2.0 crates used unmodified (source on crates.io): selectors, stylo_atoms, stylo_derive, stylo_dom,
   stylo_static_prefs, stylo_traits, to_shmem, to_shmem_derive, app_units, cssparser, cssparser-macros,
-  dtoa-short, uluru.
+  dtoa-short, uluru, symphonia, symphonia-bundle-flac, symphonia-bundle-mp3, symphonia-codec-aac,
+  symphonia-codec-adpcm, symphonia-codec-alac, symphonia-codec-pcm, symphonia-codec-vorbis,
+  symphonia-common, symphonia-core, symphonia-format-caf, symphonia-format-ogg, symphonia-format-riff,
+  symphonia-metadata.
 
 MIT License (Blitz, Boa parser, Glifo, Vello CPU, Parley, usvg)
 
