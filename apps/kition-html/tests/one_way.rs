@@ -56,6 +56,8 @@ const OFFERED: &[&str] = &[
     "comment.reply",
     "comment.edit",
     "comment.resolve",
+    "comment.move",
+    "comment.delete",
 ];
 
 /// The engine also accepts the command the host calls on behalf of html_export.
@@ -326,10 +328,7 @@ async fn each_command_offered_lists_exactly_the_members_it_takes() {
         ("file.setSource", json!({ "source": changed })),
         ("preview.click", json!({ "x": 12, "y": 24 })),
         ("preview.advance", json!({ "duration": 16 })),
-        (
-            "comment.add",
-            json!({ "anchor": anchor, "body": "Is the time right, @Ann?", "name": "Reviewer", "mentions": [mention("user:ann", "Ann", 19)] }),
-        ),
+        ("comment.add", json!({ "anchor": anchor, "body": "Is the time right, @Ann?", "mentions": [mention("user:ann", "Ann", 19)] })),
     ];
     for (command, params) in &written {
         assert_eq!(members(&listed[command]), params.as_object().unwrap().keys().cloned().collect(), "{command} lists what it is given here");
@@ -343,14 +342,13 @@ async fn each_command_offered_lists_exactly_the_members_it_takes() {
     assert_eq!(threads["threads"][0]["anchor"], anchor, "the anchor reads back as written");
     written = vec![
         ("comment.list", json!({ "resolved": false, "author": "nobody" })),
-        (
-            "comment.reply",
-            json!({ "id": thread, "body": "Doors open at eight, @Ann.", "name": "Reviewer", "mentions": [mention("user:ann", "Ann", 21)] }),
-        ),
+        ("comment.reply", json!({ "id": thread, "body": "Doors open at eight, @Ann.", "mentions": [mention("user:ann", "Ann", 21)] })),
         ("comment.edit", json!({ "id": comment, "body": "Is eight right, @Ann?", "mentions": [mention("user:ann", "Ann", 16)] })),
         ("comment.resolve", json!({ "id": thread, "resolved": true })),
         ("edit.undo", json!({})),
         ("edit.redo", json!({})),
+        ("comment.move", json!({ "id": thread, "anchor": anchor })),
+        ("comment.delete", json!({ "id": comment })),
     ];
     for (command, params) in &written {
         assert_eq!(members(&listed[command]), params.as_object().unwrap().keys().cloned().collect(), "{command} lists what it is given here");
@@ -371,6 +369,8 @@ async fn each_command_offered_lists_exactly_the_members_it_takes() {
         ("comment.reply", json!({ "id": thread, "body": "x" })),
         ("comment.edit", json!({ "id": comment, "body": "x" })),
         ("comment.resolve", json!({ "id": thread })),
+        ("comment.move", json!({ "id": thread, "anchor": { "page": "page", "point": { "x": 1, "y": 1 } } })),
+        ("comment.delete", json!({ "id": thread })),
     ] {
         params["colour"] = json!("red");
         let refused = ws.refused("html_run", json!({ "path": "Plan.html", "steps": [{ "command": command, "params": params }] })).await;
@@ -398,9 +398,7 @@ fn closed_step(key: &str, thread: &str, comment: &str, author: &str) -> (String,
         "edit.replace" => json!({ "text": "seven", "replacement": "eight", "all": true }),
         "file.setSource#base" => json!({ "source": PAGE.replace("Plan", "Plans"), "base": PAGE }),
         "edit.undo#scope" | "edit.redo#scope" => json!({ "scope": "person" }),
-        "comment.move" => json!({ "id": thread, "anchor": anchor }),
         "comment.goto" | "comment.next" | "comment.previous" => json!({ "id": thread }),
-        "comment.delete" => json!({ "id": thread }),
         "comment.add#author" => json!({ "anchor": anchor, "body": "Mine", "author": author }),
         "comment.add#created" => json!({ "anchor": anchor, "body": "Mine", "created": "2026-01-01T00:00:00Z" }),
         "comment.reply#author" => json!({ "id": thread, "body": "Mine", "author": author }),
@@ -417,13 +415,13 @@ async fn each_command_kept_for_a_person_is_refused_naming_the_kept_way() {
     ws.write("Plan.html", PAGE);
     let navigation = ["comment.goto", "comment.next", "comment.previous"];
     let (visits, mut closed): (Vec<_>, Vec<_>) = closed().into_iter().partition(|(key, _)| navigation.contains(&key.as_str()));
-    assert_eq!(closed.len(), 15, "{closed:?}");
+    assert_eq!(closed.len(), 13, "{closed:?}");
     assert_eq!(visits.len(), 3, "{visits:?}");
     for id in navigation {
         assert!(visits.iter().any(|(key, instead)| key == id && instead.starts_with("comment.list")), "{visits:?}");
     }
     closed.extend(visits);
-    assert_eq!(closed.len(), 18, "{closed:?}");
+    assert_eq!(closed.len(), 16, "{closed:?}");
     for (key, instead) in &closed {
         let (command, params) = closed_step(key, "thread-id", "comment-id", "someone-else");
         let refused = ws.refused("html_run", json!({ "path": "Plan.html", "steps": [{ "command": command, "params": params }] })).await;
@@ -447,10 +445,7 @@ async fn each_command_kept_for_a_person_is_refused_naming_the_kept_way() {
     let added = doc.execute("comment.add", json!({ "anchor": { "page": "page", "point": { "x": 1, "y": 1 } }, "body": "First" })).unwrap();
     let thread = added["id"].as_str().unwrap().to_owned();
     let comment = doc.execute("comment.list", json!({})).unwrap()["threads"][0]["comments"][0]["id"].as_str().unwrap().to_owned();
-    // The comment's deletion last: it removes the thread the others name.
-    let mut keys: Vec<&String> = closed.iter().map(|(key, _)| key).collect();
-    keys.sort_by_key(|key| *key == "comment.delete");
-    for key in keys {
+    for (key, _) in &closed {
         let (command, params) = closed_step(key, &thread, &comment, "person:local");
         doc.execute(&command, params.clone()).unwrap_or_else(|error| panic!("the person runs {key} {params}: {error}"));
     }
