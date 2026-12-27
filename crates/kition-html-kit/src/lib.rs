@@ -1072,10 +1072,10 @@ impl KitSessionDocument for HtmlDocument {
     /// A draft merged in (`mergeChanges`, one step of the person's Undo, M12a): a new revision the
     /// preview and `inspect` see, as after a command.
     fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> Result<(Option<kition_kit::kdm::UndoScope>, Damage), String> {
-        // The draft and the document's own changes may together leave a page that would not open again.
+        // Whoever wrote the draft may have checked nothing: it leaves a page that opens again, or is refused.
         let merged = self.session.merged_state(bytes)?;
         if let Some(source) = merged["objects"][model::root_id().as_str()][model::SOURCE].as_str() {
-            validate_source(source).map_err(|reason| format!("the draft does not go together with the page's changes: {reason}"))?;
+            validate_source(source).map_err(|reason| format!("the draft would leave no page: {reason}"))?;
         }
         let (scope, damage) = self.session.merge_changes(bytes, origin)?;
         self.changed(&damage);
