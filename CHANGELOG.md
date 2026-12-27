@@ -7,6 +7,8 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 - An agent moves a comment thread and deletes a comment or a thread (`comment.move`, `comment.delete`), as a person does. The delete of a thread that got a reply the agent has not read is refused.
 - An agent gives no name of its own with a comment: what it writes carries its own author, beside the person's.
 - A page may be text without any tag. One whose tags were deleted, or their typing undone, was saved and did not open again, and deleting the last tag was refused.
+- A page counts as unsaved until its file holds what it shows and its comments are kept. After a save that failed, a change the file did not have could count as saved. A page also counted as changed because its kept comments came into it.
+- The preview shows a change an extension or a workspace script makes in the page.
 - A movie of more than 48 MB an agent exports arrives. The export never ended.
 - A font of the computer is found by every name it has, in Traditional as in Simplified Chinese.
 - A page may have text before its first tag, as the file of a template does. It did not open, and typing there was refused.

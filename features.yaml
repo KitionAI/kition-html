@@ -68,16 +68,16 @@ features:
     priority: P1
     status: has
     paths: [crates/kition-html-kit/src/model.rs, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/model/schema.json, crates/kition-html-kit/src/stored_values_tests.rs, docs/format.md]
-    cases: [html.collab.kdm-state/round-trip, html.collab.kdm-state/unchanged-save, html.collab.kdm-state/agent-undo, html.collab.kdm-state/described-values, regressions/issue-headless-features, regressions/issue-merge-revision]
+    cases: [html.collab.kdm-state/round-trip, html.collab.kdm-state/unchanged-save, html.collab.kdm-state/agent-undo, html.collab.kdm-state/described-values, regressions/issue-headless-features, regressions/issue-merge-revision, regressions/issue-batch-not-shown]
     since: "2026-11-16"
   - id: html.collab.host-history
     title: "The editor keeps the page's history with the host: it opens on the stored KDM state and writes it on each save (capability `kdmState`); a file changed outside Kition is written on the stored KDM state as one import change, keeping the KDM state's id (UI-R1)"
     dimension: [collab, data-safety]
     priority: P1
     status: has
-    paths: [web/src/App.tsx, web/src/main.tsx, web/tests/history.mjs, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/kdm_state_tests.rs]
+    paths: [web/src/App.tsx, web/src/main.tsx, web/tests/history.mjs, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/kdm_state_tests.rs, crates/kition-html-kit/src/saved_tests.rs]
     gap: "Undo steps live in the session, not in the KDM state: after a reload or an outside change the page opens with no undo history."
-    cases: [html.collab.host-history/reload-and-outside-change, regressions/issue-emptied-page-opens-empty]
+    cases: [html.collab.host-history/reload-and-outside-change, regressions/issue-emptied-page-opens-empty, regressions/issue-unsaved-after-a-failed-save]
     since: "2026-11-24"
   - id: html.collab.drafts
     title: "An agent's draft is compared, accepted and undone in the editor as one step, and a checkpoint is restored as one step of the person's Undo (Kit UI protocol sections 7d and 7m)"

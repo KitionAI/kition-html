@@ -1,0 +1,22 @@
+format: 1
+id: regressions/issue-unsaved-after-a-failed-save
+feature: html.collab.host-history
+intent: >-
+  A page is unsaved unless it is what its file and the comments kept beside it hold. A save whose write
+  failed counted as saved once the file was read again, and a page counted as changed because its stored
+  comments came into it.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: a page written in the test
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, filter: a_save_that_failed_leaves_the_file_as_it_was }
+  - cargo-test: { package: kition-html-kit, filter: a_file_read_again_beside_a_change_leaves_the_change_unsaved }
+  - cargo-test: { package: kition-html-kit, filter: comments_the_host_stored_are_no_edit }
+  - cargo-test: { package: kition-html-kit, filter: what_the_room_answers_leaves_a_page_undone_to_its_file_saved }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"

@@ -7,8 +7,9 @@ use kition_html_engine::{RenderOptions, Resources, SessionHandle};
 pub use kition_html_engine::add_font;
 use kition_html_engine::{lent, package};
 use kition_kit::fonts::{FontFamilyEntry, FontFile, FontUse};
+use kition_kit::kdm::live_port::LiveRequest;
 use kition_kit::kdm::{ActorId, Origin, Schema, asset};
-use kition_kit::session::{Damage, KitModel, KitSession, KitSessionDocument, MemoryBlobs, history_scope};
+use kition_kit::session::{Damage, KitModel, KitSession, KitSessionDocument, MemoryBlobs, SavedState, history_scope};
 use kition_kit::{KitCommand, KitDocument};
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -57,6 +58,8 @@ mod files;
 mod kdm_state_tests;
 pub mod model;
 mod movie;
+#[cfg(test)]
+mod saved_tests;
 #[cfg(test)]
 mod size_tests;
 #[cfg(test)]
@@ -127,10 +130,8 @@ const NEW_PAGE: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"u
 
 pub struct HtmlDocument {
     session: KitSession<HtmlModel>,
-    /// The source and the comment threads as last saved: the page is dirty when either differs.
-    saved: String,
-    saved_threads: String,
-    pending_save: RefCell<Option<(String, String)>>,
+    /// Whether the page, its comment threads among it, has changes its file does not (engine contract E4).
+    saved: SavedState,
     /// The source the preview was last laid out from: a change that leaves it (a comment) keeps
     /// the preview and its scripts' state.
     previewed: String,
@@ -178,11 +179,9 @@ impl HtmlDocument {
         #[cfg(test)]
         test_fonts::give_inter();
         Self {
-            saved: session.model().source().to_owned(),
-            saved_threads: comments::fingerprint(session.kdm_state()),
+            saved: SavedState::opened(session.kdm_state()),
             previewed: session.model().source().to_owned(),
             session,
-            pending_save: RefCell::new(None),
             revision: 0,
             options: RenderOptions::default(),
             whole_page: true,
@@ -454,17 +453,27 @@ impl HtmlDocument {
         Ok(answer)
     }
 
-    /// The page changed (a command, an undo, another KDM state's changes): a new revision, and the
+    /// The page changed (a command, another KDM state's changes): a new revision, unsaved, and the
     /// preview starts again from the new source.
     fn changed(&mut self, damage: &Damage) {
         if *damage == Damage::None {
             return;
         }
+        self.saved.changed();
         self.revision += 1;
         if self.previewed != self.source() {
             self.previewed = self.source().to_owned();
             self.fonts_looked.set(false);
             self.lay_out_again();
+        }
+    }
+
+    /// [`Self::changed`] by an undo, a redo, or the answer to a live submission: a page that is again
+    /// what its file holds has no unsaved changes.
+    fn stepped(&mut self, damage: &Damage) {
+        self.changed(damage);
+        if self.saved.unsaved() {
+            self.saved.stepped(self.session.kdm_state());
         }
     }
 
@@ -539,6 +548,13 @@ fn check_no_blobs(blobs: &[u8]) -> Result<(), String> {
 }
 
 impl KitDocument for HtmlDocument {
+    /// A committed run of the object model's operations is a change as a command's is. One that came in as
+    /// another KDM state's change was taken in already ([`KitSessionDocument::import_changes`]).
+    fn batch_applied(&mut self) {
+        let damage = if self.previewed == self.source() { Damage::None } else { Damage::Full };
+        self.changed(&damage);
+        self.saved.stepped(self.session.kdm_state());
+    }
     fn open(name: &str, bytes: &[u8]) -> Result<Self, String> {
         Ok(Self::from_session(KitSession::<HtmlModel>::import(name, bytes, Box::new(MemoryBlobs::default()), ActorId::random())?))
     }
@@ -623,7 +639,7 @@ impl KitDocument for HtmlDocument {
         self.revision
     }
     fn dirty(&self) -> bool {
-        self.source() != self.saved || comments::fingerprint(self.session.kdm_state()) != self.saved_threads
+        self.saved.unsaved()
     }
     fn render(&self, x: f64, y: f64, scale: f64, width: u32, height: u32) -> Result<Vec<u8>, String> {
         if !x.is_finite()
@@ -798,14 +814,16 @@ impl KitDocument for HtmlDocument {
         }) {
             return Err("save requires .html or .htm".into());
         }
-        self.pending_save.replace(Some((self.source().to_owned(), comments::fingerprint(self.session.kdm_state()))));
-        Ok(self.session.export(name.unwrap_or("page.html"))?)
+        let bytes = self.session.export(name.unwrap_or("page.html"))?;
+        self.saved.gave(self.session.kdm_state());
+        Ok(bytes)
     }
     fn mark_saved(&mut self) {
-        if let Some((source, threads)) = self.pending_save.take() {
-            self.saved = source;
-            self.saved_threads = threads;
-        }
+        self.saved.saved(self.session.kdm_state());
+    }
+    /// The bytes of the last save did not reach the file, which holds what it held before.
+    fn save_dropped(&mut self) {
+        self.saved.dropped();
     }
     /// What a whole-page write replaces: the page's `source`, so an agent's `file.setSource`
     /// with `basis` is refused as a conflict when another writer (another agent, another
@@ -831,13 +849,15 @@ impl KitDocument for HtmlDocument {
     /// agent's next write with an older `basis` is refused as a conflict rather than every call
     /// failing until the page is closed.
     fn reconcile_reread(&mut self, fresh: &Self) -> Result<bool, String> {
+        // The file says nothing of a comment that is not saved yet.
+        let same = !self.dirty();
         let incoming = fresh.source().to_owned();
         let current = self.source().to_owned();
         if incoming != current {
             let (_, damage) = self.session.execute(&Origin::system("import"), |_, tx| write_source(tx, &current, &incoming))?;
             self.changed(&damage);
         }
-        self.saved = incoming;
+        self.saved.took_in(self.session.kdm_state(), same);
         Ok(true)
     }
     fn check(&self) -> Vec<kition_kit::diagnostics::Diagnostic> {
@@ -1027,8 +1047,27 @@ impl KitSessionDocument for HtmlDocument {
     }
 
     fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
-        let damage = self.session.import_changes(bytes)?;
-        self.changed(&damage);
+        let Some(request) = LiveRequest::from_import(bytes) else {
+            let damage = self.session.import_changes(bytes)?;
+            self.changed(&damage);
+            return Ok(damage);
+        };
+        let answered = matches!(request, LiveRequest::Accept(..));
+        let damage = request.through(|key| self.session.import_changes(key).map_err(String::from), str::to_owned)?;
+        // The answer to this page's own changes may leave it as its file is.
+        if answered {
+            self.stepped(&damage)
+        } else {
+            self.changed(&damage)
+        }
+        Ok(damage)
+    }
+
+    /// The comments the host stored for the page (`reconcileComments`, once it opened): they are no edit.
+    fn reconcile_comments(&mut self, part: &kition_kit::kdm::comments_part::KitionComments) -> Result<Damage, String> {
+        let same = !self.dirty();
+        let damage = self.session.reconcile_comments(part)?;
+        self.saved.took_in(self.session.kdm_state(), same);
         Ok(damage)
     }
 
@@ -1058,13 +1097,13 @@ impl KitSessionDocument for HtmlDocument {
 
     fn undo_in(&mut self, scope: kition_kit::kdm::UndoScope) -> Result<(bool, Damage), String> {
         let (done, damage) = self.session.undo_in(scope)?;
-        self.changed(&damage);
+        self.stepped(&damage);
         Ok((done, damage))
     }
 
     fn redo_in(&mut self, scope: kition_kit::kdm::UndoScope) -> Result<(bool, Damage), String> {
         let (done, damage) = self.session.redo_in(scope)?;
-        self.changed(&damage);
+        self.stepped(&damage);
         Ok((done, damage))
     }
 }

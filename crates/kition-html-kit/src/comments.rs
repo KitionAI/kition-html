@@ -305,8 +305,3 @@ pub fn list(kdm_state: &KdmState, params: &Value) -> Result<Value> {
     }
     Ok(listed)
 }
-
-/// The threads as one value, to tell whether they changed since the page was saved.
-pub fn fingerprint(kdm_state: &KdmState) -> String {
-    list(kdm_state, &json!({})).map(|threads| threads.to_string()).unwrap_or_default()
-}

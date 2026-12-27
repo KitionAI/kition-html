@@ -149,8 +149,8 @@ again from it on every change, so a thread at a point stays at that point when t
 Threads live beside the source, never in the HTML file: `kit.json` declares `.html` and `.htm` in
 `collaboration.comments.home`, so the editor writes the document's comments part (`comments.json`,
 Kit UI protocol UI-R8) with `role: "home"` together with the KDM state, and on opening the engine
-brings the KDM state's threads in line with it (`reconcileComments`). A new comment makes the page
-dirty so that its save writes them. A comment is written as its caller and keeps the people it
+brings the KDM state's threads in line with it (`reconcileComments`), which is no edit. A new comment
+makes the page dirty so that its save writes them. A comment is written as its caller and keeps the people it
 mentions (`mentions`, KitCommon CM-C13); who may change or delete it is KitCommon CM-C12's one rule,
 by the session's comment role (`KitSession::comment_caller`): its author changes its text, one who
 may edit deletes any comment, a commenter only their own. Each write is one undo step of its

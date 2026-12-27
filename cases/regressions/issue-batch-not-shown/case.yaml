@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-batch-not-shown
+feature: html.collab.kdm-state
+intent: >-
+  A change an extension or a workspace script makes through the object model is shown in the preview, and
+  is unsaved. The preview kept the page of before.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: a page written in the test
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, filter: a_batch_is_an_unsaved_change_the_preview_shows }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"
