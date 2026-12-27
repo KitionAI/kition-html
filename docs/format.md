@@ -21,9 +21,9 @@ its document id and its object ids. The snapshot's object table is the content t
 with the KDM state's version beside it. The file itself carries no document id (`file.identity`
 answers none, and a fork is the same bytes).
 
-The kit refuses to open as a page: bytes that are not UTF-8, text without any markup (no `<` in it; an
-empty file is an empty page), text holding null characters (as UTF-16 does), and a page over 8 MiB
-(`too-large:`). Text may stand before the first tag, as in the file of a template.
+The kit refuses to open as a page: bytes that are not UTF-8, text holding null characters (as
+UTF-16 does), and a page over 8 MiB (`too-large:`). An empty file is an empty page. Text may stand before
+the first tag, as in the file of a template, and text without any tag is a page of that text.
 
 ## The kit's own value types
 

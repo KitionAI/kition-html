@@ -38,6 +38,24 @@ fn a_page_may_begin_with_text_before_its_markup() -> Result<(), String> {
     Ok(())
 }
 
+/// Text alone is a page too: the one left when the tags were deleted, or their typing undone, is saved
+/// and opens again.
+#[test]
+fn a_page_without_any_tag_is_saved_and_opens_again() -> Result<(), String> {
+    let mut page = HtmlDocument::open("page.html", b"")?;
+    page.execute("file.setSource", json!({ "source": "Saturday, 8 pm" }))?;
+    page.execute("file.setSource", json!({ "source": "<p>Saturday, 8 pm</p>" }))?;
+    page.execute("edit.undo", json!({}))?;
+    let saved = page.save(None)?;
+    assert_eq!(saved, b"Saturday, 8 pm");
+    let again = HtmlDocument::open("page.html", &saved)?;
+    assert_eq!(again.source(), "Saturday, 8 pm");
+    assert_eq!(again.render_png()?, page.render_png()?);
+    let stored = page.session().snapshot().map_err(|error| error.to_string())?;
+    assert_eq!(HtmlDocument::open_file_with_kdm_state("page.html", &saved, &stored, &[])?.source(), "Saturday, 8 pm");
+    Ok(())
+}
+
 /// A page saved in GB18030, which is not UTF-8.
 const GB18030: &[u8] = b"<!doctype html><title>\xc4\xe3\xba\xc3</title><p>\xc4\xe3\xba\xc3, world</p>\n";
 
