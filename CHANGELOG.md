@@ -4,6 +4,8 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026122801
+
 - An agent moves a comment thread and deletes a comment or a thread (`comment.move`, `comment.delete`), as a person does. The delete of a thread that got a reply the agent has not read is refused.
 - An agent gives no name of its own with a comment: what it writes carries its own author, beside the person's.
 - A page may be text without any tag. One whose tags were deleted, or their typing undone, was saved and did not open again, and deleting the last tag was refused.
