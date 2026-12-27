@@ -61,8 +61,10 @@ fn a_save_that_failed_leaves_the_file_as_it_was() -> Result<(), String> {
     write(&mut doc, MINE)?;
     doc.save(None)?;
     undo(&mut doc)?;
+    assert!(doc.dirty(), "the bytes may yet be written, so no host reads the file again");
+    doc.save_dropped();
+    assert!(!doc.dirty());
     read_again(&mut doc, THEIRS)?;
-    doc.mark_saved();
     assert_eq!(doc.source(), THEIRS);
     assert!(!doc.dirty());
     write(&mut doc, MINE)?;

@@ -118,8 +118,7 @@ fn a_file_that_is_no_page_by_its_name_or_its_text_is_refused() -> Result<(), Str
     Ok(())
 }
 
-/// The operations of the object model, and a draft beside the page's own changes, leave a page that opens
-/// again too.
+/// The operations of the object model, and a draft, leave a page that opens again too.
 #[test]
 fn what_would_not_open_again_comes_into_a_page_in_no_way() -> Result<(), String> {
     let before = "<p>\u{1b}X";
@@ -129,18 +128,31 @@ fn what_would_not_open_again_comes_into_a_page_in_no_way() -> Result<(), String>
     assert!(error.is_err_and(|error| error.contains("no HTML page")));
     assert_eq!((page.source(), page.dirty()), (before, false), "the batch is taken back whole");
 
-    // The draft puts a control character into a page whose tags the person takes out meanwhile.
+    // A draft whose page would not open again: its writer checked nothing.
+    let agent = Origin::agent("agent:test");
     let mut page = HtmlDocument::open("page.html", b"<p>X")?;
-    let mut draft = HtmlDocument::open_with_kdm_state("page.html", b"<p>X", &page.session().snapshot().map_err(|error| error.to_string())?, &[])?;
+    let draft_of = |page: &HtmlDocument| -> Result<HtmlDocument, String> {
+        HtmlDocument::open_with_kdm_state("page.html", b"<p>X", &page.session().snapshot().map_err(|error| error.to_string())?, &[])
+    };
+    let mut draft = draft_of(&page)?;
     let since = draft.session().version().encode();
-    draft.execute_as("file.setSource", json!({ "source": "<p>X\u{1b}" }), &Origin::agent("agent:test"))?;
+    draft.session_mut().execute(&agent, |model, tx| model::write_source(tx, model.source(), "X\u{1b}"))?;
+    let changes = kition_kit::session::__export_changes(&draft, &since)?;
+    let error = KitSessionDocument::merge_changes(&mut page, &changes, &agent).map(drop);
+    assert!(error.is_err_and(|error| error.contains("no HTML page")));
+    assert_eq!((page.source(), page.dirty()), ("<p>X", false));
+
+    // The draft puts a control character into a page whose tags the person takes out meanwhile: the two are not
+    // put together.
+    let mut draft = draft_of(&page)?;
+    let since = draft.session().version().encode();
+    draft.execute_as("file.setSource", json!({ "source": "<p>X\u{1b}" }), &agent)?;
     let changes = kition_kit::session::__export_changes(&draft, &since)?;
     page.execute("file.setSource", json!({ "source": "X" }))?;
-    let error = KitSessionDocument::merge_changes(&mut page, &changes, &Origin::agent("agent:test")).map(drop);
-    assert!(error.is_err_and(|error| error.contains("no HTML page")));
+    assert!(KitSessionDocument::merge_changes(&mut page, &changes, &agent).is_err());
     assert_eq!(page.source(), "X");
     page.execute("edit.undo", json!({}))?;
-    KitSessionDocument::merge_changes(&mut page, &changes, &Origin::agent("agent:test"))?;
+    KitSessionDocument::merge_changes(&mut page, &changes, &agent)?;
     assert_eq!(page.source(), "<p>X\u{1b}");
     Ok(())
 }
