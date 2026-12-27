@@ -1,6 +1,6 @@
 //! The characters a page may hold and the files that open as one: control characters like any
-//! other, none that is not UTF-8, text before the first tag, an emptied file as an empty page; and how
-//! large a replace may make a page.
+//! other in a page with tags, none that is not UTF-8, text before the first tag, an emptied file as an
+//! empty page, no file of another name; and how large a replace may make a page.
 use super::*;
 
 #[test]
@@ -76,6 +76,45 @@ fn a_page_in_another_encoding_is_refused_and_says_so() -> Result<(), String> {
     let mut page = HtmlDocument::open("page.html", b"<p>Before</p>")?;
     assert!(page.execute("file.setSource", json!({ "source": "<p>\u{0}</p>" })).is_err());
     assert_eq!(page.source(), "<p>Before</p>");
+    Ok(())
+}
+
+/// A file is a page by its name, as its host picks the kit by it, and by its text: one without any tag that
+/// holds control characters is the data of another program.
+#[test]
+fn a_file_that_is_no_page_by_its_name_or_its_text_is_refused() -> Result<(), String> {
+    let stored = HtmlDocument::open("page.html", b"<p>Before</p>")?.session().snapshot().map_err(|error| error.to_string())?;
+    let opened = |name: &str, bytes: &[u8]| {
+        [
+            HtmlDocument::open(name, bytes),
+            HtmlDocument::open_with_kdm_state(name, bytes, &stored, &[]),
+            HtmlDocument::open_with_kdm_state(name, bytes, b"damaged", &[]),
+        ]
+    };
+    for name in ["accounts.csv", "page.txt", "page.html.bak", "page", "html"] {
+        for page in opened(name, b"name,amount\nAnn,3\n") {
+            let error = page.err().unwrap_or_default();
+            assert!(error.starts_with("unsupported-format:") && error.contains(name), "{name}: {error}");
+        }
+    }
+    for name in ["Page.HTML", "a.b.htm"] {
+        for page in opened(name, b"name,amount\nAnn,3\n") {
+            assert_eq!(page.map_err(|error| format!("{name}: {error}"))?.source(), "name,amount\nAnn,3\n");
+        }
+    }
+    let mut edited = HtmlDocument::open("page.html", b"<p>Before</p>")?;
+    for text in ["\u{1}\u{2}Ann\u{1f}3", "\u{1b}[31mred\u{1b}[0m", "Ann\u{7f}", "Ann\u{90}"] {
+        for page in opened("page.html", text.as_bytes()) {
+            let error = page.err().unwrap_or_default();
+            assert!(error.contains("no HTML page"), "{text:?}: {error}");
+        }
+        assert!(edited.execute("file.setSource", json!({ "source": text })).is_err(), "{text:?} is not saved either");
+    }
+    // White space is no control character of that kind.
+    let text = "Ann\tBen\r\n\u{c}Cleo\n";
+    for page in opened("page.html", text.as_bytes()) {
+        assert_eq!(page.map_err(|error| format!("{text:?}: {error}"))?.source(), text);
+    }
     Ok(())
 }
 

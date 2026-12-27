@@ -22,8 +22,10 @@ with the KDM state's version beside it. The file itself carries no document id (
 answers none, and a fork is the same bytes).
 
 The kit refuses to open as a page: bytes that are not UTF-8, text holding null characters (as
-UTF-16 does), and a page over 8 MiB (`too-large:`). An empty file is an empty page. Text may stand before
-the first tag, as in the file of a template, and text without any tag is a page of that text.
+UTF-16 does), a page over 8 MiB (`too-large:`), and a file of another name than `.html` or `.htm`
+(`unsupported-format:`). An empty file is an empty page. Text may stand before the first tag, as in the
+file of a template, and text without any tag is a page of that text, unless it holds control characters
+other than white space.
 
 ## The kit's own value types
 

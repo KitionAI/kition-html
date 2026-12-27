@@ -522,6 +522,7 @@ impl HtmlDocument {
             }
         };
         if let Some(bytes) = file {
+            model::check_name(name)?;
             let incoming = model::source_of(bytes)?;
             let current = session.model().source().to_owned();
             if current != incoming {
@@ -808,10 +809,7 @@ impl KitDocument for HtmlDocument {
     }
 
     fn save(&self, name: Option<&str>) -> Result<Vec<u8>, String> {
-        if name.is_some_and(|name| {
-            let name = name.to_ascii_lowercase();
-            !name.ends_with(".html") && !name.ends_with(".htm")
-        }) {
+        if name.is_some_and(|name| !model::is_page_name(name)) {
             return Err("save requires .html or .htm".into());
         }
         let bytes = self.session.export(name.unwrap_or("page.html"))?;

@@ -57,17 +57,33 @@ impl HtmlModel {
 /// release engine; a page of 12 MB takes longer than that.
 pub const MAX_SOURCE_BYTES: usize = 8 * 1024 * 1024;
 
-/// Why `source` cannot be a page: too large ([`check_size`]), or holding U+0000 ([`check_nulls`]).
+/// Whether `name` is the name of a page's file: the extensions `kit.json` gives the kit (`formats`), by
+/// which a host picks it.
+pub fn is_page_name(name: &str) -> bool {
+    name.rsplit_once('.').is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("html") || extension.eq_ignore_ascii_case("htm"))
+}
+
+/// Refuses a file that is no page by its name ([`is_page_name`]), as its host does.
+pub fn check_name(name: &str) -> std::result::Result<(), String> {
+    if is_page_name(name) { Ok(()) } else { Err(format!("unsupported-format: `{name}` is no HTML page: its name ends in .html or .htm")) }
+}
+
+/// Why `source` cannot be a page: too large ([`check_size`]), or no text of one ([`check_text`]).
 /// Text without any markup is a page of that text: a page whose tags were deleted opens again.
 pub fn validate_source(source: &str) -> std::result::Result<(), String> {
     check_size(source.len())?;
-    check_nulls(source)
+    check_text(source)
 }
 
 /// Refuses U+0000, which no page holds: it is what text in UTF-16 without a byte order mark looks like.
-fn check_nulls(source: &str) -> std::result::Result<(), String> {
+/// Control characters other than white space may stand in a page, but not in text without any tag:
+/// that is the data of another program.
+fn check_text(source: &str) -> std::result::Result<(), String> {
     if source.contains('\0') {
         return Err("HTML must be UTF-8: the page holds null characters, as text in UTF-16 does".into());
+    }
+    if !source.contains('<') && source.chars().any(|char| char.is_control() && !char.is_ascii_whitespace()) {
+        return Err("the text is no HTML page: it has no tag, and control characters in it".into());
     }
     Ok(())
 }
@@ -75,7 +91,7 @@ fn check_nulls(source: &str) -> std::result::Result<(), String> {
 /// The text a file holds, when it is UTF-8: what the editor and the `kition-html` command read of one.
 pub fn text_of(bytes: &[u8]) -> std::result::Result<&str, String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "HTML must be UTF-8: the page is in another encoding")?;
-    check_nulls(text)?;
+    check_text(text)?;
     Ok(text)
 }
 
@@ -201,7 +217,8 @@ impl KitModel for HtmlModel {
     }
 
     /// A new page from an HTML file: UTF-8 markup of at most [`MAX_SOURCE_BYTES`].
-    fn import(_name: &str, bytes: &[u8], _blobs: &mut dyn BlobSink, actor: ActorId) -> Result<KdmState> {
+    fn import(name: &str, bytes: &[u8], _blobs: &mut dyn BlobSink, actor: ActorId) -> Result<KdmState> {
+        check_name(name).map_err(KitError::new)?;
         let source = source_of(bytes).map_err(KitError::new)?;
         create_kdm_state(source, actor, &Origin::system("import"))
     }

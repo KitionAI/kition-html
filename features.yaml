@@ -107,7 +107,7 @@ features:
     commands: [file.setSource, edit.undo, edit.redo]
     paths: [crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/model.rs, crates/kition-html-kit/src/edit_tests.rs, apps/kition-html/src/main.rs, vendor/blitz-dom/src/util.rs, crates/kition-html-engine/src/lib.rs]
     target: "Chrome"
-    cases: [html.page.edit/save-reopen, regressions/issue-html-large-file, regressions/issue-reads-outside-workspace, regressions/issue-page-not-utf8, regressions/issue-replace-all-size, regressions/issue-text-before-markup, regressions/issue-cli-page-not-utf8, regressions/issue-page-without-tags]
+    cases: [html.page.edit/save-reopen, regressions/issue-html-large-file, regressions/issue-reads-outside-workspace, regressions/issue-page-not-utf8, regressions/issue-replace-all-size, regressions/issue-text-before-markup, regressions/issue-cli-page-not-utf8, regressions/issue-page-without-tags, regressions/issue-file-that-is-no-page]
     since: "2026-11-16"
   - id: html.page.interact
     title: "Click elements and advance time on the rendered page"
