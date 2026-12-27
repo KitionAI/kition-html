@@ -82,7 +82,7 @@ fn check_text(source: &str) -> std::result::Result<(), String> {
     if source.contains('\0') {
         return Err("HTML must be UTF-8: the page holds null characters, as text in UTF-16 does".into());
     }
-    if !source.contains('<') && source.chars().any(|char| char.is_control() && !char.is_ascii_whitespace()) {
+    if !source.contains('<') && source.chars().any(|char| char.is_control() && !char.is_whitespace()) {
         return Err("the text is no HTML page: it has no tag, and control characters in it".into());
     }
     Ok(())
@@ -223,7 +223,10 @@ impl KitModel for HtmlModel {
         create_kdm_state(source, actor, &Origin::system("import"))
     }
 
+    /// Refuses a source that would not open again ([`validate_source`]): two people's edits together may
+    /// leave one. It stays in the editor, where the person can put it right.
     fn export(&self, _kdm_state: &KdmState, _name: &str, _blobs: &dyn BlobSource) -> Result<Vec<u8>> {
+        validate_source(&self.source).map_err(KitError::new)?;
         Ok(self.source.as_bytes().to_vec())
     }
 }

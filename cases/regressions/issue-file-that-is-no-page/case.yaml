@@ -3,7 +3,8 @@ id: regressions/issue-file-that-is-no-page
 feature: html.page.edit
 intent: >-
   A file that is no page by its name (`accounts.csv`), or text without any tag that holds control
-  characters, is refused when it is opened. It opened as a page of its text.
+  characters, is refused when it is opened. It opened as a page of its text. No batch of an
+  extension, no draft and no save leaves such a page either.
 layer: gate
 dimension: data-safety
 source:
@@ -13,6 +14,7 @@ source:
 input: []
 steps:
   - cargo-test: { package: kition-html-kit, filter: a_file_that_is_no_page_by_its_name_or_its_text_is_refused }
+  - cargo-test: { package: kition-html-kit, filter: what_would_not_open_again_comes_into_a_page_in_no_way }
 expected:
   - { actual: "out:exit", compare: exit, value: 0 }
 since: "2026-12-26"

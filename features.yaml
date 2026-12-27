@@ -77,7 +77,7 @@ features:
     status: has
     paths: [web/src/App.tsx, web/src/main.tsx, web/tests/history.mjs, crates/kition-html-kit/src/lib.rs, crates/kition-html-kit/src/kdm_state_tests.rs, crates/kition-html-kit/src/saved_tests.rs]
     gap: "Undo steps live in the session, not in the KDM state: after a reload or an outside change the page opens with no undo history."
-    cases: [html.collab.host-history/reload-and-outside-change, regressions/issue-emptied-page-opens-empty, regressions/issue-unsaved-after-a-failed-save]
+    cases: [html.collab.host-history/reload-and-outside-change, regressions/issue-emptied-page-opens-empty, regressions/issue-unsaved-after-a-failed-save, regressions/issue-peer-undo-unsaved]
     since: "2026-11-24"
   - id: html.collab.drafts
     title: "An agent's draft is compared, accepted and undone in the editor as one step, and a checkpoint is restored as one step of the person's Undo (Kit UI protocol sections 7d and 7m)"

@@ -468,7 +468,7 @@ impl HtmlDocument {
         }
     }
 
-    /// [`Self::changed`] by an undo, a redo, or the answer to a live submission: a page that is again
+    /// [`Self::changed`] by an undo, a redo, or what came in from another KDM state: a page that is again
     /// what its file holds has no unsaved changes.
     fn stepped(&mut self, damage: &Damage) {
         self.changed(damage);
@@ -549,6 +549,13 @@ fn check_no_blobs(blobs: &[u8]) -> Result<(), String> {
 }
 
 impl KitDocument for HtmlDocument {
+    /// The object model's operations leave a page that opens again, as `file.setSource` does.
+    fn batch_settler(&self) -> Option<kition_kit::BatchSettler> {
+        Some(Box::new(|tx| {
+            let source = tx.text(&model::root_id(), model::SOURCE).map_err(|error| error.to_string())?;
+            validate_source(&source)
+        }))
+    }
     /// A committed run of the object model's operations is a change as a command's is. One that came in as
     /// another KDM state's change was taken in already ([`KitSessionDocument::import_changes`]).
     fn batch_applied(&mut self) {
@@ -1045,19 +1052,12 @@ impl KitSessionDocument for HtmlDocument {
     }
 
     fn import_changes(&mut self, bytes: &[u8]) -> Result<Damage, String> {
-        let Some(request) = LiveRequest::from_import(bytes) else {
-            let damage = self.session.import_changes(bytes)?;
-            self.changed(&damage);
-            return Ok(damage);
+        let damage = match LiveRequest::from_import(bytes) {
+            Some(request) => request.through(|key| self.session.import_changes(key).map_err(String::from), str::to_owned)?,
+            None => self.session.import_changes(bytes)?,
         };
-        let answered = matches!(request, LiveRequest::Accept(..));
-        let damage = request.through(|key| self.session.import_changes(key).map_err(String::from), str::to_owned)?;
-        // The answer to this page's own changes may leave it as its file is.
-        if answered {
-            self.stepped(&damage)
-        } else {
-            self.changed(&damage)
-        }
+        // The answer to this page's own changes, and another person's undo, may leave it as its file is.
+        self.stepped(&damage);
         Ok(damage)
     }
 
@@ -1072,6 +1072,11 @@ impl KitSessionDocument for HtmlDocument {
     /// A draft merged in (`mergeChanges`, one step of the person's Undo, M12a): a new revision the
     /// preview and `inspect` see, as after a command.
     fn merge_changes(&mut self, bytes: &[u8], origin: &Origin) -> Result<(Option<kition_kit::kdm::UndoScope>, Damage), String> {
+        // The draft and the document's own changes may together leave a page that would not open again.
+        let merged = self.session.merged_state(bytes)?;
+        if let Some(source) = merged["objects"][model::root_id().as_str()][model::SOURCE].as_str() {
+            validate_source(source).map_err(|reason| format!("the draft does not go together with the page's changes: {reason}"))?;
+        }
         let (scope, damage) = self.session.merge_changes(bytes, origin)?;
         self.changed(&damage);
         Ok((scope, damage))

@@ -111,10 +111,37 @@ fn a_file_that_is_no_page_by_its_name_or_its_text_is_refused() -> Result<(), Str
         assert!(edited.execute("file.setSource", json!({ "source": text })).is_err(), "{text:?} is not saved either");
     }
     // White space is no control character of that kind.
-    let text = "Ann\tBen\r\n\u{c}Cleo\n";
+    let text = "Ann\tBen\r\n\u{c}Cleo\u{b}Dan\u{85}Eve\n";
     for page in opened("page.html", text.as_bytes()) {
         assert_eq!(page.map_err(|error| format!("{text:?}: {error}"))?.source(), text);
     }
+    Ok(())
+}
+
+/// The operations of the object model, and a draft beside the page's own changes, leave a page that opens
+/// again too.
+#[test]
+fn what_would_not_open_again_comes_into_a_page_in_no_way() -> Result<(), String> {
+    let before = "<p>\u{1b}X";
+    let mut page = HtmlDocument::open("page.html", before.as_bytes())?;
+    let cut = json!({ "ops": [{ "op": "text.delete", "target": "root", "field": "source", "index": 0, "count": 3 }] });
+    let error = kition_kit::session::model::session_batch(&mut page, &cut, false).map(drop).map_err(|error| error.message);
+    assert!(error.is_err_and(|error| error.contains("no HTML page")));
+    assert_eq!((page.source(), page.dirty()), (before, false), "the batch is taken back whole");
+
+    // The draft puts a control character into a page whose tags the person takes out meanwhile.
+    let mut page = HtmlDocument::open("page.html", b"<p>X")?;
+    let mut draft = HtmlDocument::open_with_kdm_state("page.html", b"<p>X", &page.session().snapshot().map_err(|error| error.to_string())?, &[])?;
+    let since = draft.session().version().encode();
+    draft.execute_as("file.setSource", json!({ "source": "<p>X\u{1b}" }), &Origin::agent("agent:test"))?;
+    let changes = kition_kit::session::__export_changes(&draft, &since)?;
+    page.execute("file.setSource", json!({ "source": "X" }))?;
+    let error = KitSessionDocument::merge_changes(&mut page, &changes, &Origin::agent("agent:test")).map(drop);
+    assert!(error.is_err_and(|error| error.contains("no HTML page")));
+    assert_eq!(page.source(), "X");
+    page.execute("edit.undo", json!({}))?;
+    KitSessionDocument::merge_changes(&mut page, &changes, &Origin::agent("agent:test"))?;
+    assert_eq!(page.source(), "<p>X\u{1b}");
     Ok(())
 }
 

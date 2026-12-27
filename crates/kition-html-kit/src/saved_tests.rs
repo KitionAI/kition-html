@@ -12,6 +12,11 @@ fn page() -> Result<HtmlDocument, String> {
     HtmlDocument::open("page.html", FILE.as_bytes())
 }
 
+/// The same page open elsewhere: another copy of the document `doc` is.
+fn page_on(doc: &HtmlDocument) -> Result<HtmlDocument, String> {
+    HtmlDocument::open_with_kdm_state("page.html", FILE.as_bytes(), &doc.session().snapshot().map_err(|error| error.to_string())?, &[])
+}
+
 fn write(doc: &mut HtmlDocument, source: &str) -> Result<(), String> {
     doc.execute("file.setSource", json!({ "source": source })).map(|_| ())
 }
@@ -125,6 +130,26 @@ fn what_the_room_answers_leaves_a_page_undone_to_its_file_saved() -> Result<(), 
     answer(&mut doc, 2, second)?;
     assert_eq!(doc.source(), FILE);
     assert!(!doc.dirty());
+    Ok(())
+}
+
+/// A page that takes in another person's edit and then its undo is what its file holds.
+#[test]
+fn an_edit_of_another_person_and_its_undo_leave_nothing_unsaved() -> Result<(), String> {
+    let mut theirs = page()?;
+    let mut doc = page_on(&theirs)?;
+    for (step, unsaved) in [(true, true), (false, false)] {
+        let since = doc.session().version().encode();
+        if step {
+            write(&mut theirs, MINE)?
+        } else {
+            undo(&mut theirs)?
+        }
+        let changes = kition_kit::session::__export_changes(&theirs, &since)?;
+        KitSessionDocument::import_changes(&mut doc, &changes)?;
+        assert_eq!(doc.source(), if step { MINE } else { FILE });
+        assert_eq!(doc.dirty(), unsaved);
+    }
     Ok(())
 }
 
