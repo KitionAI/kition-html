@@ -287,6 +287,39 @@ fn a_range_of_the_source_follows_its_edits_and_is_kept_when_its_text_is_gone() -
     Ok(())
 }
 
+/// The comments part holds the beginning alone of a long quote: the comment is on all of its range again when
+/// the page is opened from its file, and follows its edits.
+#[test]
+fn a_comment_on_a_long_passage_is_on_all_of_it_after_the_page_is_opened_again() -> Result<(), String> {
+    use kition_kit::kdm::comments_part::{CommentsRole, KitionComments};
+    let passage: String = (0..250).map(|n| format!("item {n:03} ")).collect::<String>().chars().take(2_000).collect();
+    let source = format!("<p>{passage}</p>\n");
+    let on = |doc: &mut HtmlDocument| -> Result<String, String> {
+        let thread = threads(doc)?.first().cloned().ok_or("the comment is there")?;
+        assert!(thread.get("orphaned").is_none(), "{thread}");
+        let at = |name: &str| thread["anchor"]["range"][name].as_u64().and_then(|at| usize::try_from(at).ok()).ok_or("a range");
+        let (start, end) = (at("start")?, at("end")?);
+        Ok(doc.source().chars().skip(start).take(end - start).collect())
+    };
+    let mut doc = HtmlDocument::open("page.html", source.as_bytes())?;
+    let anchor = json!({ "ids": ["page"], "field": "source", "range": { "start": 3, "end": 2_003 } });
+    doc.execute("comment.add", json!({ "anchor": anchor, "body": "All of it?" }))?;
+    assert_eq!(on(&mut doc)?, passage);
+    let listed = doc.execute("comment.list", json!({}))?;
+    let part = KitionComments::from_list(CommentsRole::Home, &"0".repeat(64), &listed)?;
+    let snapshot = doc.session().snapshot().map_err(|error| error.to_string())?;
+    for mut opened in
+        [HtmlDocument::open("page.html", source.as_bytes())?, HtmlDocument::open_with_kdm_state("page.html", source.as_bytes(), &snapshot, &[])?]
+    {
+        KitSessionDocument::reconcile_comments(&mut opened, &part)?;
+        assert_eq!(on(&mut opened)?, passage);
+        assert!(!opened.dirty());
+        opened.execute("file.setSource", json!({ "source": format!("<h1>List</h1>{source}") }))?;
+        assert_eq!(on(&mut opened)?, passage);
+    }
+    Ok(())
+}
+
 #[test]
 fn a_range_moves_widens_narrows_and_empties() {
     let at = |index: usize, delete: usize, insert: &str| TextEdit { index, delete, insert: insert.to_owned() };

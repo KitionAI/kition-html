@@ -9,6 +9,7 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 - A page may be text without any tag. One whose tags were deleted, or their typing undone, was saved and did not open again, and deleting the last tag was refused.
 - A file of another name than `.html` or `.htm`, and text without any tag that holds control characters, are not opened as a page.
 - A page counts as unsaved until its file holds what it shows and its comments are kept. After a save that failed, a change the file did not have could count as saved. A page also counted as changed because its kept comments came into it.
+- A comment on a long passage of the source is kept. One on more than 500 characters was lost.
 - The preview shows a change an extension or a workspace script makes in the page.
 - A movie of more than 48 MB an agent exports arrives. The export never ended.
 - A font of the computer is found by every name it has, in Traditional as in Simplified Chinese.

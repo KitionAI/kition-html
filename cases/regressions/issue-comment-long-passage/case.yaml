@@ -1,0 +1,18 @@
+format: 1
+id: regressions/issue-comment-long-passage
+feature: html.review.comments
+intent: >-
+  A comment on more than 500 characters of the source is kept, and is on all of them when the page is
+  opened again. It was not kept.
+layer: gate
+dimension: data-safety
+source:
+  kind: synthetic
+  from: a page written in the test
+  license: owned
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, filter: a_comment_on_a_long_passage_is_on_all_of_it_after_the_page_is_opened_again }
+expected:
+  - { actual: "out:exit", compare: exit, value: 0 }
+since: "2026-12-26"
