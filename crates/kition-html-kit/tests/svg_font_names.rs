@@ -32,7 +32,7 @@ fn drawn(family: &str) -> [Vec<u8>; 2] {
 fn an_svg_image_finds_a_family_whatever_the_case_of_its_name() {
     common::give_inter();
     let inter = drawn("Inter");
-    HtmlDocument::set_font_families(&[FontFamilyEntry { font_family: "Lent Face".into(), local_name: None }]);
+    HtmlDocument::set_font_families(&[FontFamilyEntry { font_family: "Lent Face".into(), local_names: Vec::new() }]);
     let lent = FontFile { bytes: TestFont::new("Lent Face").advance(300).build(), indices: Vec::new() };
     assert_eq!(HtmlDocument::add_fonts(vec![lent]), 1);
     for (name, others) in [("Own Écran", ["own écran", "OWN ÉCRAN"]), ("Lent Face", ["lent face", "LENT FACE"])] {

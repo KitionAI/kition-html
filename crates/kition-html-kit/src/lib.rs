@@ -600,7 +600,7 @@ impl KitDocument for HtmlDocument {
         lent::add(files.into_iter().map(|file| (file.bytes, file.indices)).collect())
     }
     fn set_font_families(families: &[FontFamilyEntry]) {
-        lent::set_lendable(families.iter().map(|family| (family.font_family.clone(), family.local_name.clone())));
+        lent::set_lendable(families.iter().map(|family| (family.font_family.clone(), family.local_names.clone())));
     }
     /// What is in the page: its title and how long its source is, `empty` for a new one.
     fn summary(&self) -> String {

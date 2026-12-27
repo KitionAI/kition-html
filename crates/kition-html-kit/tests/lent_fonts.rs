@@ -83,7 +83,10 @@ fn a_page_is_drawn_in_the_fonts_the_host_lends() {
     let open = page(&every_way("Test Sans").concat());
     assert!(open.font_families().is_empty(), "nothing is asked for before the host said what it has");
 
-    let entry = |name: &str, local_name: Option<&str>| FontFamilyEntry { font_family: name.into(), local_name: local_name.map(str::to_owned) };
+    let entry = |name: &str, local_names: &[&str]| FontFamilyEntry {
+        font_family: name.into(),
+        local_names: local_names.iter().map(|name| (*name).to_owned()).collect(),
+    };
     let names = [
         "Test Sans",
         "Test Hidden",
@@ -101,8 +104,8 @@ fn a_page_is_drawn_in_the_fonts_the_host_lends() {
         "Test Last",
         "Inter",
     ];
-    let mut listed: Vec<_> = names.into_iter().map(|name| entry(name, None)).collect();
-    listed.push(entry("Test Song", Some("测试宋体")));
+    let mut listed: Vec<_> = names.into_iter().map(|name| entry(name, &[])).collect();
+    listed.push(entry("Test Song", &["测试宋体"]));
     HtmlDocument::set_font_families(&listed);
 
     // What the page shows, each with its weight and slant, by either name; no family the host has not

@@ -122,9 +122,9 @@ pub fn generation() -> u64 {
     GENERATION.load(Ordering::SeqCst)
 }
 
-/// The families the host can lend, each with its name in the person's language when it has one.
-pub fn set_lendable(families: impl IntoIterator<Item = (String, Option<String>)>) {
-    BOOK.set_lendable(families.into_iter().map(|(name, local_name)| Family { name, local_name }).collect());
+/// The families the host can lend, each with its names in other languages.
+pub fn set_lendable(families: impl IntoIterator<Item = (String, Vec<String>)>) {
+    BOOK.set_lendable(families.into_iter().map(|(name, local_names)| Family { name, local_names }).collect());
 }
 
 /// Whether the host said it can lend any family.

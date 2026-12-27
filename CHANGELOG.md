@@ -4,6 +4,7 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- A font of the computer is found by every name it has, in Traditional as in Simplified Chinese.
 - A page may have text before its first tag, as the file of a template does. It did not open, and typing there was refused.
 - `kition-html render` and `preview` refuse a page saved as UTF-16 without a byte order mark, in the words of the editor. They drew it as garbled text.
 - What you opened in a page stays open when a font of the kit arrives after it, also when a canvas of the page has text in a font of the page's own. The page started again from the beginning.
