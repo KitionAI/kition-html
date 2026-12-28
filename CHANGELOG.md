@@ -4,6 +4,10 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026122821
+
+- Changes since 0.2.2026122801.
+
 ## 0.2.2026122801
 
 - An agent moves a comment thread and deletes a comment or a thread (`comment.move`, `comment.delete`), as a person does. The delete of a thread that got a reply the agent has not read is refused.
