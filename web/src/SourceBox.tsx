@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
-import { useFrameFind } from '@kition/sdk/editor'
+import { useFrameFind } from '@kition/base/editor'
 
 /** A match's UTF-16 offsets in the source it was found in (App converts the engine's characters). */
 export type SourceMatch = { start: number; end: number; source: string }

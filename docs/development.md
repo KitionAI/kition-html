@@ -34,7 +34,7 @@ that was not there before.
 |---|---|
 | `crates/` | The engine (Rust): `kition-html-engine` (the renderer, with JavaScript in Boa) and `kition-html-kit` (the shared WASM engine behind the `KitDocument` contract) |
 | `apps/` | `kition-html`: the native executable (`render`, `preview`, and the headless KHP server) |
-| `web/` | The kit's editor on `@kition/sdk/editor` |
+| `web/` | The kit's editor on `@kition/base/editor` |
 | `vendor/` | Modified copies of upstream crates ([vendor/README.md](../vendor/README.md)) |
 | `agent/` | The agent guide and the check catalogue |
 | `conformance/` | The expected values the engine tests read, the bundled fonts, and the KHP conformance fixtures ([conformance/README.md](../conformance/README.md)) |
@@ -65,15 +65,15 @@ HEAD passes and HEAD is on `origin/main` (Kition's `scripts/kit-ci.sh` `push`, `
 [architecture.md](architecture.md#guides)) describe the native renderer, the WebAssembly build,
 the editor and the JavaScript preview.
 
-By default `pnpm install` in `web/` installs the published `@kition/sdk` and `@kition/tessera`
+By default `pnpm install` in `web/` installs the published `@kition/base` and `@kition/tessera`
 from npm, at the versions the committed `web/pnpm-lock.yaml` pins, so the editor needs no other
 checkout. `web/package.json` names them as npm aliases of the rehearsal copies
 (`npm:@kitionstage/sdk@...`, `npm:@kitionstage/tessera@...`), so the code imports the final names. To work against local checkouts instead, run
-`KITION_LINK=1 pnpm install` in `web/`: `web/.pnpmfile.cjs` then links `@kition/sdk` from the
-kition-sdk checkout next to this repository (`packages/sdk`, or the checkout `KITION_SDK` names)
+`KITION_LINK=1 pnpm install` in `web/`: `web/.pnpmfile.cjs` then links `@kition/base` from the
+kition-sdk checkout next to this repository (`packages/base`, or the checkout `KITION_SDK` names)
 and `@kition/tessera` from the kition-tessera checkout (`packages`, or `KITION_TESSERA`),
 each one whose package is there. Both packages' exports point at their `dist/`, so build them
-first (`pnpm --filter @kition/sdk build` in kition-sdk, `pnpm build` in kition-tessera's
+first (`pnpm --filter @kition/base build` in kition-sdk, `pnpm build` in kition-tessera's
 `packages`). The linked install rewrites `web/pnpm-lock.yaml`; do not commit that lockfile.
 
 `pnpm engine` in `web/` runs `web/scripts/build-engine.sh`: it runs `tools/build-wasm.sh`, which

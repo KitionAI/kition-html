@@ -4,7 +4,7 @@
  * command list, so the frame has its Edit tab from the first drawing (it would show Menus until the
  * engine answered). The File menu is kit-editor's (`fileTab`, KitCommon CM-S1).
  */
-import type { MenuRow } from '@kition/sdk/editor'
+import type { MenuRow } from '@kition/base/editor'
 
 const EDIT = ['Edit']
 

@@ -11,7 +11,7 @@
  * next), so a pin stays at its point when the page changes.
  */
 import { useEffect, useRef, useState } from 'react'
-import { CommentMarker, useFrameComments, type CommentAnchor, type CommentsController } from '@kition/sdk/editor'
+import { CommentMarker, useFrameComments, type CommentAnchor, type CommentsController } from '@kition/base/editor'
 import type { ViewStore } from './CanvasScrollbars'
 import { CommentBeside, type Box } from './CommentBeside'
 

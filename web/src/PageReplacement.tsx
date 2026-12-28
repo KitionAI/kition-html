@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { colourOf, kitLeases, useKitEditor, withObjectLease, type KitEngine } from '@kition/sdk/editor'
+import { colourOf, kitLeases, useKitEditor, withObjectLease, type KitEngine } from '@kition/base/editor'
 import { Button, Dialog, Textarea } from '@kition/tessera/ui'
 import { inputSource } from './sourceText'
 import { confirmHeld, tellRefusal } from './leases'

@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitPresence, type KitPresenceCaret } from '@kition/sdk/editor'
+import { CollaborationOverlay, useKitEditor, usePresence, type CollaborationLocate, type KitPresence, type KitPresenceCaret } from '@kition/base/editor'
 import { displayed, fileOffset } from './sourceText'
 
 /** The mirror uses the textarea's wrap, padding, font and scroll. Only its geometry is used. */

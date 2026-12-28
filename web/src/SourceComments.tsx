@@ -11,7 +11,7 @@
  * The tints let presses through to the field: a press on commented text puts the caret there.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { CommentMarker, IconButton, TesseraIcons, useFrameComments, useKitEditor, type CommentAnchor } from '@kition/sdk/editor'
+import { CommentMarker, IconButton, TesseraIcons, useFrameComments, useKitEditor, type CommentAnchor } from '@kition/base/editor'
 import { displayed, fieldOffset } from './sourceText'
 import { CommentBeside, around, type Box } from './CommentBeside'
 import { useShownResolved } from './CommentPins'

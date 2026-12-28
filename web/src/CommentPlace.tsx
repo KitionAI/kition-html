@@ -11,7 +11,7 @@
  *   was before (the source, or the editor over the preview), unless they put it somewhere else.
  */
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react'
-import { useFrameComments, useKitEditor } from '@kition/sdk/editor'
+import { useFrameComments, useKitEditor } from '@kition/base/editor'
 
 /** A request for a place: answered `true` when the person chose one, `false` when it ended without. */
 export type PlaceRequests = ReturnType<typeof createPlaceRequests>

@@ -1,6 +1,6 @@
 # Editor and Kition integration
 
-The self-contained editor in `web/` uses `@kition/sdk/editor` and renders
+The self-contained editor in `web/` uses `@kition/base/editor` and renders
 HTML/CSS/JavaScript in a Web Worker. It edits source, previews the engine's raster, reports
 rendering diagnostics, and shares undo/redo, save (it saves itself a moment after each change),
 read-only handling, comments, and on-disk conflict detection with other kits. Comment threads

@@ -73,7 +73,7 @@ the movie's length once before it is drawn, as it is for the files it asks for.
 
 The engine contract is 2: the page is a KDM state, schema `kit.html` v1 in
 [model/schema.json](../crates/kition-html-kit/model/schema.json). The editor (`web/`) draws on
-`@kition/sdk/editor` and runs the WebAssembly engine in a Worker; files go only through the host.
+`@kition/base/editor` and runs the WebAssembly engine in a Worker; files go only through the host.
 The preview places the page's folder at `/cases/`: the engine answers the files of that folder it
 asked for and lacks (`missingResources`), and the editor reads each from the workspace (`host/read`,
 relative to the page's folder, never above it) and hands it back (`setResource`); the bytes live

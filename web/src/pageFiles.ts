@@ -20,7 +20,7 @@
  * that run asks for (`movieMissing`), and what is handed over for it (`setMovieFile`) leaves the
  * preview as it is ({@link loadMovieFiles}).
  */
-import { getAsset, type HostConnection } from '@kition/sdk/editor'
+import { getAsset, type HostConnection } from '@kition/base/editor'
 
 /** Where the preview places the page's folder (kition-html-kit `PAGE_FOLDER`). */
 export const PAGE_FOLDER = '/cases/'

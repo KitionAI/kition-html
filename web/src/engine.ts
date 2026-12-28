@@ -1,4 +1,4 @@
-import type { KitModuleManifest, PageFont } from '@kition/sdk/editor'
+import type { KitModuleManifest, PageFont } from '@kition/base/editor'
 import manifest from '../../kit.json'
 
 /** The commands that write only comment threads (kit.json `collaboration.comments.commands`): a commenter runs them. */

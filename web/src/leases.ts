@@ -8,7 +8,7 @@
  * - A lease held across a dialog (Replace HTML…) is confirmed again before the dialog's change is
  *   written: it may have expired while the connection was down, and someone else may hold it now.
  */
-import type { HostConnection, KitLease, KitLeases, LeaseOutcome } from '@kition/sdk/editor'
+import type { HostConnection, KitLease, KitLeases, LeaseOutcome } from '@kition/base/editor'
 
 /** What a command holds while it runs: `scope` null takes no lease. */
 export type LeasePlan = { scope: string | null; permission?: 'edit' | 'comment' }

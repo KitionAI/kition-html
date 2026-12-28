@@ -3,7 +3,7 @@ import {
   ContextMenu, EditorFrame, KitDocumentCanvas, KitEditorProvider, KitElement, MenuItem, MenuSeparator,
   catalogTabs, createKitStrings, fileTab, kitLeases, useFrameComments, useKitEditor, useKitEditorState, useKitSession, useUi, withObjectLease, withPhrases,
   type CommentAnchor, type CommentsOptions, type FindOptionsOfKit, type HostConnection, type KitCanvasHandle, type KitEngineInfo, type KitTool, type KitViewState, type RasterView,
-} from '@kition/sdk/editor'
+} from '@kition/base/editor'
 import manifest from '../../kit.json'
 import { engineManifest } from './engine'
 import { SourceBox, type SourceMatch } from './SourceBox'

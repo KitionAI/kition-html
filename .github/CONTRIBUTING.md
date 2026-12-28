@@ -12,7 +12,7 @@ Thank you for contributing; every change keeps the checks green.
 | `crates/kition-html-engine` | The renderer (Blitz and Vello CPU), with JavaScript in Boa |
 | `crates/kition-html-kit` | The shared WASM engine behind Kition's `KitDocument` contract |
 | `apps/kition-html` | The native executable: `render`, `preview`, and the headless KHP server |
-| `web/` | The kit's editor (on kition-sdk's `@kition/sdk/editor`) |
+| `web/` | The kit's editor (on kition-sdk's `@kition/base/editor`) |
 | `conformance/` | The engine tests' expected values, the bundled fonts, and the KHP conformance fixtures |
 | `tools/` | The WASM checks, the glyph-table generator, and the WebAssembly build scripts |
 | `kit.json` | The kit manifest (KHP) |

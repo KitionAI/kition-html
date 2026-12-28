@@ -14,7 +14,7 @@
 import { chromium, webkit } from '@playwright/test'
 import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
-import { parseSchema, readChangeList, KdmState, Version } from '@kition/sdk/kdm'
+import { parseSchema, readChangeList, KdmState, Version } from '@kition/base/kdm'
 
 const which = process.argv[2] ?? 'chromium'
 const FILE = 'Sample.htm'

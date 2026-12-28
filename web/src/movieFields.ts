@@ -1,4 +1,4 @@
-import type { ExportField, ExportOptions } from '@kition/sdk/editor'
+import type { ExportField, ExportOptions } from '@kition/base/editor'
 
 /** The words the fields take from the kit's strings. */
 type Words = (key: 'movieMost', values: { label: string; most: string }) => string
