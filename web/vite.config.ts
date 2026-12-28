@@ -13,7 +13,7 @@ export default defineConfig({
     include: ['@kition/base > use-sync-external-store/shim'],
   },
   worker: { format: 'es' },
-  // The development host (dev.html) and the kition-sdk and Tessera checkouts KITION_LINK=1 links.
-  server: { fs: { allow: [fileURLToPath(new URL('..', import.meta.url)), fileURLToPath(new URL('../../kition-sdk', import.meta.url)), fileURLToPath(new URL('../../kition-tessera', import.meta.url))] } },
+  // The development host (dev.html) and the kition-base and Tessera checkouts KITION_LINK=1 links.
+  server: { fs: { allow: [fileURLToPath(new URL('..', import.meta.url)), fileURLToPath(new URL('../../kition-base', import.meta.url)), fileURLToPath(new URL('../../kition-tessera', import.meta.url))] } },
   build: { outDir: 'dist' },
 })

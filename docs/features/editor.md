@@ -19,7 +19,7 @@ its own: a change the kit refuses is reported, and the panel shows the page as i
 
 The editor installs the published `@kition/*` packages from npm;
 [Build and test](../development.md#build-and-test) in the development guide describes the install
-and the `KITION_LINK=1` opt-in for a kition-sdk checkout.
+and the `KITION_LINK=1` opt-in for a kition-base checkout.
 
 From an adjacent Kition checkout, build and open it locally:
 
@@ -64,4 +64,4 @@ Unsupported features must remain visible in diagnostics.
 
 Dependencies: [Blitz](https://github.com/DioxusLabs/blitz),
 [AnyRender](https://github.com/linebender/anyrender), and
-[Kition SDK](https://github.com/KitionAI/kition-sdk).
+[Kition Base](https://github.com/KitionPkg/kition-base).

@@ -23,8 +23,8 @@ Canvas 2D and `<select>` expected values in `conformance/`
 ([conformance/README.md](../../conformance/README.md)). `tools/check-raster-size-wasm.mjs` checks
 that text keeps its raster size across device scales.
 
-`tools/check-sdk.sh` uses the adjacent `kition-sdk` checkout; override
-`KITION_SDK_DIR` when necessary. Rust 1.95 is required by that SDK. The native
+`tools/check-sdk.sh` uses the adjacent `kition-base` checkout; override
+`KITION_BASE_DIR` when necessary. Rust 1.95 is required by that SDK. The native
 executable also requires Rust 1.95 for its headless KHP server. If Cargo is configured to use a
 different compiler, set `RUSTC` to the result of `rustup which --toolchain 1.95.0
 rustc` when testing the SDK; the WASM build script does this automatically.

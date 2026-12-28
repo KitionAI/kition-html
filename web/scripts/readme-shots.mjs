@@ -5,7 +5,7 @@
 //
 //   node web/scripts/readme-shots.mjs [name ...]   # every shot, or only the named ones
 //
-// It follows the rules of kition-sdk's shared runner (tools/readme-shots) without using it: that
+// It follows the rules of kition-base's shared runner (tools/readme-shots) without using it: that
 // runner takes Playwright from web/node_modules, and this repository installs @playwright/test at
 // its root instead, as web/tests/modes.mjs uses it. Vite comes from web/node_modules.
 //

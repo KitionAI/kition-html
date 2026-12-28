@@ -8,7 +8,7 @@ How Kition HTML is built today. This describes the code on `main`, not plans; pl
 | Path | Crate | What it does |
 |---|---|---|
 | `crates/kition-html-engine` | `kition-html-engine` | The renderer: parses the page, lays it out and paints it, and runs its JavaScript in Boa |
-| `crates/kition-html-kit` | `kition-html-kit` | The shared engine behind kition-sdk's `KitDocument` contract, built to WebAssembly for the editor |
+| `crates/kition-html-kit` | `kition-html-kit` | The shared engine behind kition-base's `KitDocument` contract, built to WebAssembly for the editor |
 | `apps/kition-html` | `kition-html` | The native executable: `render`, `preview`, and the headless executable a host runs with `--kition-kit` |
 | `vendor/` | | Modified copies of upstream crates ([vendor/README.md](../vendor/README.md)) |
 
@@ -130,7 +130,7 @@ the view rests, when the page goes away, and with each save. A read-only person'
 
 ## Comments
 
-Comment threads use the shared `CommentThread` and `Comment` types of the schema and kition-sdk's
+Comment threads use the shared `CommentThread` and `Comment` types of the schema and kition-base's
 comment commands (`kition_kit::comments`): `comment.list`, `comment.add`, `comment.reply`,
 `comment.edit`, `comment.resolve`, `comment.move` and `comment.delete`, which name a thread
 `thread:<id>` and a comment `comment:<id>` (the schema's tool ids, so receipts and conflicts name
