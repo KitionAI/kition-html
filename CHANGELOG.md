@@ -4,6 +4,10 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+## 0.2.2026122913
+
+- Changes since 0.2.2026122801.
+
 ## 0.2.2026122821
 
 - Changes since 0.2.2026122801.
