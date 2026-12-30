@@ -50,12 +50,12 @@ experimental; what it has and lacks is in [the parity page](../parity/target-app
 
 `cases/html.agent.*` are `layer: eval` cases (docs/quality.md): a real model edits a page through the
 kits' MCP server, judged from the file it leaves. This repository has no xtask, so they run through
-kition-sdk's runner from the checkout beside this one; only a maintainer starts a real run,
+kition-base's runner from the checkout beside this one; only a maintainer starts a real run,
 never a hook, CI or an agent on its own:
 
 ```sh
-node ../kition-sdk/tools/eval-cases.mjs --repo . --list
-node ../kition-sdk/tools/eval-cases.mjs --repo . --dry-run   # no model: the cases and their solutions
+node ../kition-base/tools/eval-cases.mjs --repo . --list
+node ../kition-base/tools/eval-cases.mjs --repo . --dry-run   # no model: the cases and their solutions
 ```
 
 The inputs are copies of `conformance/basic.html` and `conformance/check-resource-unavailable.html`.
