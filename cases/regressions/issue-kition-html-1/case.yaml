@@ -4,6 +4,8 @@ feature: html.preview.movie
 intent: >-
   Refuse an MP4 when a script fails during playback, even between pictures.
   Report the first failure with its page time and the affected movie time.
+  Include unhandled Promise rejections and timers left due when a step
+  reaches its limit. Allow rejections handled in the same microtask checkpoint.
   An animation that uses up its instruction budget must not produce a frozen
   movie. Start the movie at zero and stop at its last picture, including
   when measuring the page and finding files. Keep the preview independent.

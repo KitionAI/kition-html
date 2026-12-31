@@ -645,8 +645,9 @@ Local modifications to upstream files are:
   iterations and recursion. Boa's `fuzz` feature supplies the instruction counter;
   no host JavaScript evaluator is used.
 - `blitz-vibey-script/src/runtime.rs`, `state.rs` and `document.rs`: retain the page time
-  and a bounded summary of the first uncaught exception for movie export, separately
-  from the list of script and resource diagnostics.
+  and a bounded summary of the first uncaught exception or unhandled Promise rejection
+  for movie export. Track rejections through Boa's host hooks until microtasks finish,
+  independently of the list of script and resource diagnostics.
 - `blitz-vibey-script/src/fetch.rs`: remove implicit filesystem fetching, including
   the non-portable WASM file-URL conversion. Kition installs its supplied-resource
   fetcher before running page code.

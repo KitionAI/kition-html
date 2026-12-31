@@ -1,15 +1,17 @@
 //! The script runtime: owns the Boa [`Context`], registers the DOM globals and
 //! dispatches events / timers into JavaScript.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 
 use blitz_dom::{BaseDocument, NodeId};
 use blitz_traits::events::{DomEvent, DomEventData, EventState};
-use boa_engine::builtins::promise::PromiseState;
+use boa_engine::builtins::promise::{OperationType, Promise, PromiseState};
+use boa_engine::context::HostHooks;
 use boa_engine::module::{Module, ModuleLoader, ModuleRequest, Referrer};
+use boa_engine::object::builtins::JsPromise;
 use boa_engine::object::{JsObject, ObjectInitializer};
 use boa_engine::property::Attribute;
 use boa_engine::value::JsValue;
@@ -1127,14 +1129,7 @@ pub(crate) fn report_js_error(ctx: &DomCtx, context: &mut Context, what: &str, e
     let already_dispatching = {
         let mut state = ctx.state.borrow_mut();
         let reason = error.to_string();
-        if state.first_script_failure.is_none() {
-            let at = state
-                .clock
-                .now()
-                .saturating_duration_since(state.clock.origin());
-            // Keep a bounded summary. Even a long data URL must leave room for the cause.
-            state.first_script_failure = Some((at, format!("{what:.128}: {reason:.512}")));
-        }
+        state.remember_failure(what, &reason);
         state.record_error(format!("Uncaught JS error in {what}: {reason}"));
         std::mem::replace(&mut state.dispatching_error_event, true)
     };
@@ -1272,10 +1267,40 @@ impl Logger for LogCrateLogger {
     }
 }
 
+/// Boa calls the hook when a promise rejects and again when a handler is added.
+/// A later microtask can still handle it. Keep object identity and rejection order
+/// only until the end of this checkpoint.
+#[derive(Default)]
+struct Rejections {
+    pending: RefCell<HashMap<JsObject<Promise>, u64>>,
+    next: Cell<u64>,
+}
+
+impl HostHooks for Rejections {
+    fn promise_rejection_tracker(
+        &self,
+        promise: &JsObject<Promise>,
+        operation: OperationType,
+        _: &mut Context,
+    ) {
+        match operation {
+            OperationType::Reject => {
+                let order = self.next.get();
+                self.next.set(order + 1);
+                self.pending.borrow_mut().insert(promise.clone(), order);
+            }
+            OperationType::Handle => {
+                self.pending.borrow_mut().remove(promise);
+            }
+        }
+    }
+}
+
 pub(crate) struct ScriptRuntime {
     pub context: Context,
     pub ctx: DomCtx,
     module_loader: Rc<BlitzModuleLoader>,
+    rejections: Rc<Rejections>,
 }
 
 impl ScriptRuntime {
@@ -1299,7 +1324,9 @@ impl ScriptRuntime {
         // Share the runtime's clock with boa so that `Date` observes the same
         // (possibly virtual) time as timers
         let clock = ctx.state.borrow().clock.clone();
+        let rejections = Rc::new(Rejections::default());
         let mut context = Context::builder()
+            .host_hooks(rejections.clone())
             .instructions_remaining(5_000_000)
             .can_block(false)
             .module_loader(module_loader.clone())
@@ -1508,6 +1535,7 @@ impl ScriptRuntime {
             context,
             ctx,
             module_loader,
+            rejections,
         };
 
         // Small JS bootstrap for APIs that are easiest to define in JS
@@ -1548,8 +1576,31 @@ impl ScriptRuntime {
 
     /// Run pending promise jobs (microtasks)
     pub fn run_jobs(&mut self, description: &str) {
+        self.drain_jobs(description);
+        self.check_rejections();
+    }
+
+    fn drain_jobs(&mut self, description: &str) {
         if let Err(error) = self.context.run_jobs() {
             report_js_error(&self.ctx, &mut self.context, description, &error);
+        }
+    }
+
+    fn check_rejections(&self) {
+        let first = self
+            .rejections
+            .pending
+            .borrow_mut()
+            .drain()
+            .min_by_key(|(_, order)| *order);
+        if let Some((promise, _)) = first
+            && let PromiseState::Rejected(reason) = JsPromise::from(promise).state()
+        {
+            // This is a promise rejection, so do not fire a window error event.
+            self.ctx.state.borrow_mut().remember_failure(
+                "unhandled promise rejection",
+                &JsError::from_opaque(reason).to_string(),
+            );
         }
     }
 
@@ -1589,7 +1640,8 @@ impl ScriptRuntime {
         }
 
         let promise = module.load_link_evaluate(&mut self.context);
-        self.run_jobs(&description);
+        // Give a failed module its own URL and error event before checking other promises.
+        self.drain_jobs(&description);
         if let PromiseState::Rejected(reason) = promise.state() {
             report_js_error(
                 &self.ctx,
@@ -1598,6 +1650,7 @@ impl ScriptRuntime {
                 &JsError::from_opaque(reason),
             );
         }
+        self.check_rejections();
     }
 
     /// The deadline of the soonest pending timer (if any)

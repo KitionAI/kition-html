@@ -267,8 +267,8 @@ impl ScriptDocument {
         std::mem::take(&mut self.runtime.ctx.state.borrow_mut().outbound_messages)
     }
 
-    /// The first uncaught exception and when it happened, even after diagnostics
-    /// were collected. A script the host has yet to supply is not an exception.
+    /// The first uncaught exception or unhandled promise rejection, even after
+    /// diagnostics were collected. A script still awaiting its file is not an exception.
     pub fn first_script_failure(&self) -> Option<(std::time::Duration, String)> {
         self.runtime.ctx.state.borrow().first_script_failure.clone()
     }

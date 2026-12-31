@@ -50,8 +50,9 @@ fn pictures(size: [u32; 2], duration: u64, fps: u64) -> Result<u64, String> {
     Ok(count)
 }
 
-/// How far the page is run at once to learn which files and fonts it asks for, in milliseconds.
-const FILES_STEP: u64 = 100;
+/// Bound the gap between clock steps during both discovery and export. Even a 1 ms
+/// interval fits inside the per-step timer budget when pictures are far apart.
+const REPLAY_STEP: u64 = 100;
 
 /// The duration of a movie, in milliseconds, and its frames per second.
 fn timing(options: &Value) -> Result<(u64, u64), String> {
@@ -77,6 +78,18 @@ fn check_scripts(session: &SessionHandle, now: u64) -> Result<(), String> {
     Ok(())
 }
 
+/// Run up to the next picture, reporting failures against that picture even if
+/// its interval needs several bounded steps.
+fn advance_to_picture(session: &SessionHandle, mut previous: u64, now: u64) -> Result<(), String> {
+    while previous < now {
+        let step = REPLAY_STEP.min(now - previous);
+        session.advance(step)?;
+        check_scripts(session, now)?;
+        previous += step;
+    }
+    Ok(())
+}
+
 impl HtmlDocument {
     /// The page from its start, with the files of the preview and those handed over for a movie.
     fn movie_session(&self) -> Result<SessionHandle, String> {
@@ -93,7 +106,7 @@ impl HtmlDocument {
         look(&session)?;
         let (end, mut at) = (shown_at(frames(duration, fps) - 1, fps), 0);
         while at < end {
-            let step = FILES_STEP.min(end - at);
+            let step = REPLAY_STEP.min(end - at);
             if session.advance(step)? {
                 look(&session)?;
             }
@@ -220,10 +233,7 @@ impl HtmlDocument {
         let mut padded = if size == [w, h] { Vec::new() } else { vec![0; size[0] as usize * size[1] as usize * 4] };
         for index in 0..count {
             let now = shown_at(index, fps);
-            if index > 0 {
-                session.advance(now - previous)?;
-                check_scripts(&session, now)?;
-            }
+            advance_to_picture(&session, previous, now)?;
             previous = now;
             let frame =
                 if (w, h) == (self.options.width, self.options.height) { session.frame(1.)? } else { session.area_frame([0, 0, w, h], 1.)? };
@@ -264,14 +274,12 @@ mod tests {
         </script>"#;
         let mut page = HtmlDocument::open("Clock.html", html)?;
         page.set_viewport(32, 32, false)?;
-        for fps in [24, 30, 60] {
+        for fps in [2, 24, 30, 60] {
             let session = page.movie_session()?;
             let mut previous = 0;
             for index in 0..=fps {
                 let now = shown_at(index, fps);
-                if index > 0 {
-                    session.advance(now - previous)?;
-                }
+                advance_to_picture(&session, previous, now)?;
                 previous = now;
                 if matches!(now, 0 | 500 | 1000) {
                     let frame = session.frame(1.)?;

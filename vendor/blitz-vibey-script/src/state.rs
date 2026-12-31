@@ -107,8 +107,8 @@ pub(crate) struct RuntimeState {
     /// listeners, timer callbacks and promise jobs). Drained with
     /// [`ScriptDocument::take_js_errors`](crate::ScriptDocument::take_js_errors).
     pub uncaught_errors: Vec<String>,
-    /// First execution failure and its page time, independent of the diagnostic
-    /// queue. Fetch errors also enter that queue, but no script ran for them.
+    /// First execution failure or unhandled rejection and its page time, independent
+    /// of the diagnostic queue. A missing script file also enters that queue.
     pub first_script_failure: Option<(std::time::Duration, String)>,
     /// Set while a window `error` event is being dispatched for an uncaught
     /// exception, so that exceptions thrown by `error` handlers themselves are
@@ -125,6 +125,18 @@ pub(crate) struct RuntimeState {
 const MAX_STORED_ERRORS: usize = 256;
 
 impl RuntimeState {
+    /// Keep the first failure for movie export, independently of preview diagnostics.
+    pub fn remember_failure(&mut self, what: &str, reason: &str) {
+        if self.first_script_failure.is_none() {
+            let at = self
+                .clock
+                .now()
+                .saturating_duration_since(self.clock.origin());
+            // Even a long data URL must leave room for the cause.
+            self.first_script_failure = Some((at, format!("{what:.128}: {reason:.512}")));
+        }
+    }
+
     /// Record an error for the embedder to collect via
     /// [`ScriptDocument::take_js_errors`](crate::ScriptDocument::take_js_errors).
     /// Errors beyond [`MAX_STORED_ERRORS`] are dropped (with a marker) until the

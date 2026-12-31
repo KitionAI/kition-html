@@ -103,9 +103,17 @@ impl SessionHandle {
     pub fn advance(&self, millis: u64) -> Result<bool, String> {
         self.call(move |session| session.advance(millis))
     }
-    /// Page time and reason of the first uncaught script error, including a runtime limit.
+    /// The first script failure, or the earliest timer still due when a bounded step stopped.
+    /// The preview can run it in the next step. A movie needs its result for this picture.
     pub fn first_script_failure(&self) -> Result<Option<(std::time::Duration, String)>, String> {
-        self.call(|session| Ok(session.document.first_script_failure()))
+        self.call(|session| {
+            let doc = &session.document;
+            Ok(doc.first_script_failure().or_else(|| {
+                let deadline = doc.next_timer_deadline()?;
+                let late = doc.clock_now().checked_duration_since(deadline)?;
+                Some((doc.page_time().saturating_sub(late), "timer limit: a callback is still due".to_owned()))
+            }))
+        })
     }
     pub fn click(&self, x: f32, y: f32) -> Result<bool, String> {
         self.call(move |session| session.click(x, y))

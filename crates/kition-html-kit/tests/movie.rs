@@ -65,6 +65,101 @@ fn movie_script_reports_the_first_failure_between_pictures() {
 }
 
 #[test]
+fn movie_script_reports_unhandled_rejections_between_pictures() -> Result<(), String> {
+    for (source, page_time, picture, reason) in [
+        ("<script>Promise.reject(new Error('at load'))</script>", 0, 0, "at load"),
+        ("<script>let p = Promise.reject('caught'); Promise.reject('first'); Promise.reject('later'); p.catch(() => {})</script>", 0, 0, "first"),
+        ("<script>Promise.resolve().then(() => { throw Error('in then') })</script>", 0, 0, "in then"),
+        ("<script>requestAnimationFrame(async () => { throw Error('in animation') })</script>", 16, 500, "in animation"),
+        (
+            "<script>setTimeout(async () => { await 0; throw Error('in timer') }, 250); setTimeout(() => { throw Error('later') }, 260)</script>",
+            250,
+            500,
+            "in timer",
+        ),
+        ("<script type=module>await new Promise(resolve => setTimeout(resolve, 250)); throw Error('in module')</script>", 250, 500, "in module"),
+    ] {
+        let mut page = HtmlDocument::open("Page.html", source.as_bytes())?;
+        page.set_viewport(32, 32, false)?;
+        let error = page.export("mp4", &json!({"duration":1000,"fps":2})).map(|_| ()).unwrap_err();
+        assert!(error.contains(&format!("MP4 at {picture} ms")) && error.contains(&format!("page time {page_time} ms")), "{error}");
+        assert!(error.contains(reason) && !error.contains("later"), "{error}");
+    }
+    Ok(())
+}
+
+#[test]
+fn movie_script_allows_handled_rejections_and_keeps_module_errors() -> Result<(), String> {
+    let source = br#"<script>
+      Promise.reject('handled').catch(() => {})
+      const p = Promise.reject('handled in a microtask')
+      queueMicrotask(() => p.catch(() => {}))
+      Promise.allSettled([Promise.reject('observed')])
+      Promise.race([Promise.resolve(), Promise.reject('lost')])
+      import('./missing.js').catch(() => {})
+      setTimeout(() => Promise.reject('after the cut'), 501)
+    </script>"#;
+    let mut page = HtmlDocument::open("Page.html", source)?;
+    page.set_viewport(32, 32, false)?;
+    let bytes = page.export("mp4", &json!({"duration":1000,"fps":2}))?;
+    assert_eq!(VideoClock::open(bytes.into()).unwrap().duration(), 1.0);
+    let source = br#"<script type=module>Promise.reject('secondary'); throw Error('module failure')</script>"#;
+    let mut page = HtmlDocument::open("Page.html", source)?;
+    page.set_viewport(32, 32, false)?;
+    let error = page.export("mp4", &json!({"duration":1})).map(|_| ()).unwrap_err();
+    assert!(error.contains("module failure") && error.contains("document.html") && !error.contains("secondary"), "{error}");
+    Ok(())
+}
+
+#[test]
+fn movie_script_fast_intervals_keep_the_first_affected_picture() -> Result<(), String> {
+    let source = br#"<script>
+      setInterval(() => {}, 1)
+      setTimeout(() => { throw Error('quarter second') }, 250)
+    </script>"#;
+    let mut page = HtmlDocument::open("Page.html", source)?;
+    page.set_viewport(32, 32, false)?;
+    for (fps, picture) in [(2, 500), (3, 333), (4, 250), (24, 250)] {
+        let error = page.export("mp4", &json!({"duration":1000,"fps":fps})).map(|_| ()).unwrap_err();
+        assert!(error.contains(&format!("MP4 at {picture} ms")) && error.contains("page time 250 ms") && error.contains("quarter second"), "{error}");
+    }
+    Ok(())
+}
+
+#[test]
+fn movie_script_reports_only_timers_left_due_at_the_limit() -> Result<(), String> {
+    let source = br#"<script>
+      function again() { setTimeout(again, 0) }
+      setTimeout(again, 17)
+    </script>"#;
+    let mut page = HtmlDocument::open("Page.html", source)?;
+    page.set_viewport(32, 32, false)?;
+    let error = page.export("mp4", &json!({"duration":1000,"fps":2})).map(|_| ()).unwrap_err();
+    assert!(error.contains("MP4 at 500 ms") && error.contains("page time 17 ms") && error.contains("timer limit"), "{error}");
+    page.execute("preview.advance", json!({"duration":500}))?;
+    assert!(page.check().iter().any(|d| d.code == "html.javascript-timer-limit"));
+    // One callback more than the per-step limit, all with the same deadline.
+    let source = br#"<script>for (let i = 0; i < 16385; i++) setTimeout(() => {}, 30)</script>"#;
+    let mut page = HtmlDocument::open("Page.html", source)?;
+    page.set_viewport(32, 32, false)?;
+    let error = page.export("mp4", &json!({"duration":1000,"fps":2})).map(|_| ()).unwrap_err();
+    assert!(error.contains("MP4 at 500 ms") && error.contains("page time 30 ms") && error.contains("timer limit"), "{error}");
+    // The 128th batch leaves no work due. The preview's diagnostic alone is not a failure.
+    let source = br#"<script>
+      let n = 0
+      function next() {
+        if (++n < 128) setTimeout(next, 0)
+        else clearTimeout(setTimeout(() => { throw Error('cancelled') }, 0))
+      }
+      setTimeout(next, 17)
+    </script>"#;
+    let mut page = HtmlDocument::open("Page.html", source)?;
+    page.set_viewport(32, 32, false)?;
+    page.export("mp4", &json!({"duration":1000,"fps":2}))?;
+    Ok(())
+}
+
+#[test]
 fn movie_script_stops_at_the_last_picture() {
     common::give_inter();
     let html = br#"<style>body{margin:0;background:red}</style><body><script>

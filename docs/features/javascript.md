@@ -18,16 +18,19 @@ and transitions run on the same clock from the page's first frame, in the previe
 MP4 export, including its file and font discovery, runs through the time of the last picture.
 For example, at 2 fps a one-second movie shows 0 and 500 ms. A timer at 501 ms is outside
 that replay. The first picture uses the page as it loads, before the first animation callback.
-If a script throws an uncaught exception or hits a runtime limit, export stops and reports
-the page time of the first error, its cause and the affected picture's time. The preview
-continues to report diagnostics independently. Missing script files remain discoverable.
+If a script throws an uncaught exception, leaves a Promise rejection unhandled or hits a
+runtime limit, export stops and reports the page time of the first error, its cause and
+the affected picture's time. A handler attached before the current microtask queue drains
+counts as handling a rejection. Missing script files remain discoverable.
 
 Scripts, module imports, and GET/HEAD fetches can read only supplied `https://kit.invalid`
 resources and data URLs. They cannot read local files or make host network requests.
 Resource text must be UTF-8 and at most 1 MiB. Each preview session has a 5,000,000
 VM instruction budget, a 100,000 loop-iteration limit, and a 256 recursion limit.
 Each advance runs at most 128 timer batches and about 16,000 callbacks; the timers still due run in the next
-one, and a diagnostic says so. These bounds prevent tested runaway loops and microtasks;
+one in the preview, and a diagnostic says so. A movie advances in steps of at most 100 ms
+between pictures. If a callback is still due at the step limit, export stops and reports
+the first missed deadline and the affected picture. These bounds prevent tested runaway loops and microtasks;
 they are not a complete memory or execution-time sandbox for every built-in.
 
 `nomodule` scripts and non-JavaScript data blocks are skipped. Deferred external
