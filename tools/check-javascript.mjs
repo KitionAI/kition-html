@@ -41,6 +41,19 @@ check(source("setTimeout(async()=>{await 0;throw Error('first task')},100);setTi
   assert.throws(()=>doc.execute('file.export','{"format":"mp4","duration":500,"fps":4}'),
     /MP4 at 250 ms.*page time 100 ms.*first task/);
 });
+check(source("Object.defineProperty(window,'onload',{get(){throw Error('load lookup')}})"),doc=>{
+  assert.throws(()=>doc.execute('file.export','{"format":"mp4","duration":1}'),
+    /MP4 at 0 ms.*page time 0 ms.*onload lookup.*load lookup/);
+  assert.deepEqual(frame(doc),[255,0,0,255]);
+});
+check(source("Object.defineProperty(window,'onload',{get(){Promise.reject('before timer');return null}});setTimeout(()=>{},125)"),doc=>{
+  assert.throws(()=>doc.execute('file.export','{"format":"mp4","duration":500,"fps":4}'),
+    /MP4 at 0 ms.*page time 0 ms.*before timer/);
+});
+check(source("Object.defineProperty(window,'onload',{get(){queueMicrotask(()=>document.body.style.background='#5645d4');return null}})"),doc=>{
+  assert.deepEqual(frame(doc),purple);
+  assert.deepEqual(diagnostics(doc),[]);
+});
 check('<script src="page.js"></script>',doc=>{
   const options='{"format":"mp4","duration":1}';
   assert.deepEqual(doc.movieMissing('{"duration":1}'),['/cases/page.js']);

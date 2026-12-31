@@ -405,3 +405,73 @@ fn movie_script_distinguishes_an_invalid_file_from_one_still_needed() -> Result<
     page.export("mp4", &options)?;
     Ok(())
 }
+
+#[test]
+fn movie_script_reports_handler_lookup_errors_at_dispatch_time() -> Result<(), String> {
+    for (body, script, page_time, picture, reason) in [
+        ("", "Object.defineProperty(window, 'onload', {get() { throw Error('load lookup') }})", 0, 0, "load lookup"),
+        (
+            "",
+            "const b = document.createElement('button')
+             Object.defineProperty(b, 'onclick', {get() { throw Error('click lookup') }})
+             setTimeout(() => b.click(), 125)",
+            125,
+            250,
+            "click lookup",
+        ),
+        (
+            "<body onload='void 0'>",
+            "let reads = 0
+             Object.defineProperty(window, 'onload', {get() { if (++reads === 1) throw Error('body lookup') }})",
+            0,
+            0,
+            "body lookup",
+        ),
+    ] {
+        let mut page = HtmlDocument::open("Page.html", format!("{body}<script>{script}</script>").as_bytes())?;
+        page.set_viewport(32, 32, false)?;
+        let error = page.export("mp4", &json!({"duration":500,"fps":4})).map(|_| ()).unwrap_err();
+        assert!(
+            error.contains(&format!("MP4 at {picture} ms")) && error.contains(&format!("page time {page_time} ms")) && error.contains(reason),
+            "{error}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn movie_script_drains_load_jobs_even_when_no_handler_is_returned() -> Result<(), String> {
+    for script in [
+        "Object.defineProperty(window, 'onload', {get() { Promise.reject('failed at load'); return null }})",
+        "Object.defineProperty(window, 'onload', {get() { queueMicrotask(() => { throw Error('failed at load') }) }})
+         setTimeout(() => {}, 125)",
+        "let failure
+         Object.defineProperty(window, 'onDOMContentLoaded', {get() { failure = Promise.reject('failed at load') }})
+         window.onload = () => failure.catch(() => {})",
+    ] {
+        let mut page = HtmlDocument::open("Page.html", format!("<script>{script}</script>").as_bytes())?;
+        page.set_viewport(32, 32, false)?;
+        let error = page.export("mp4", &json!({"duration":500,"fps":4})).map(|_| ()).unwrap_err();
+        assert!(error.contains("MP4 at 0 ms") && error.contains("page time 0 ms") && error.contains("failed at load"), "{error}");
+    }
+    Ok(())
+}
+
+#[test]
+fn movie_script_keeps_a_nested_dispatch_in_the_callers_task() -> Result<(), String> {
+    let html = br#"<script>
+        Object.defineProperty(window, 'onload', {get() {
+            const p = Promise.reject('handled')
+            queueMicrotask(() => p.catch(() => {}))
+            return null
+        }})
+        const button = document.createElement('button')
+        let failure
+        button.onclick = () => { failure = Promise.reject('caught after dispatch') }
+        setTimeout(() => { button.click(); failure.catch(() => {}) }, 125)
+    </script>"#;
+    let mut page = HtmlDocument::open("Page.html", html)?;
+    page.set_viewport(32, 32, false)?;
+    page.export("mp4", &json!({"duration":500,"fps":4}))?;
+    Ok(())
+}

@@ -312,9 +312,17 @@ fn invoke(
     if !capture && !flag(event, |e| e.stopped_immediate.get()) {
         let property = JsString::from(format!("on{name}"));
         let wrapper = current.as_object();
-        let handler = wrapper
+        let handler = match wrapper
             .as_ref()
-            .and_then(|w| w.get(property.clone(), context).ok());
+            .map(|w| w.get(property.clone(), context))
+            .transpose()
+        {
+            Ok(value) => value,
+            Err(error) => {
+                crate::runtime::report_js_error(ctx, context, &format!("on{name} lookup"), &error);
+                return called;
+            }
+        };
         let mut callback = handler
             .as_ref()
             .and_then(JsValue::as_object)

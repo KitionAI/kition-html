@@ -22,7 +22,10 @@ If a script throws an uncaught exception, leaves a Promise rejection unhandled o
 runtime limit, export stops and reports the page time of the first error, its cause and
 the affected picture's time. A handler attached before the current microtask queue drains
 counts as handling a rejection. Microtasks run between callbacks, even when two timers
-share a deadline. The reported page time preserves fractional milliseconds.
+share a deadline. If reading an event handler runs a getter, an exception during the
+lookup also stops the movie. Jobs queued by the getter run at the end of the host
+event even when it returns no handler. The reported page time preserves fractional
+milliseconds.
 
 A missing script is still listed for the host to supply. A supplied script that exceeds
 1 MiB or contains invalid UTF-8 stops the movie at load time. A malformed script data URL

@@ -1691,15 +1691,17 @@ impl ScriptRuntime {
         let Some(code) = code else { return };
 
         // Don't override a handler assigned via `window.onload = ...`
-        let already_set = self
+        match self
             .context
             .global_object()
             .get(js_string!("onload"), &mut self.context)
-            .ok()
-            .and_then(|value| value.as_object())
-            .is_some_and(|obj| obj.is_callable());
-        if already_set {
-            return;
+        {
+            Ok(handler) if handler.as_object().is_some_and(|obj| obj.is_callable()) => return,
+            Ok(_) => {}
+            Err(error) => {
+                report_js_error(&self.ctx, &mut self.context, "onload lookup", &error);
+                return;
+            }
         }
 
         let script = format!("window.onload = function (event) {{\n{code}\n}};");
@@ -1840,9 +1842,7 @@ impl ScriptRuntime {
             }
         }
 
-        if any_called {
-            self.run_jobs("event microtasks");
-        }
+        self.run_jobs("event microtasks");
 
         any_called
     }
@@ -1902,9 +1902,9 @@ impl ScriptRuntime {
             |ctx, target, context| create_event(ctx, name, true, false, target, context),
             &mut event_state,
         );
-        if ran {
-            self.run_jobs("event microtasks");
-        }
+        // Looking up a handler can run a getter and queue jobs even if
+        // it returns no callback. Drain them at the host event boundary.
+        self.run_jobs("event microtasks");
         ran
     }
 
@@ -1917,9 +1917,7 @@ impl ScriptRuntime {
         let event = create_event(&ctx, name, false, false, &global, context);
         let any_called = crate::dom::dispatch::dispatch_object(&ctx, context, &[], &event, name);
 
-        if any_called {
-            self.run_jobs("event microtasks");
-        }
+        self.run_jobs("event microtasks");
         any_called
     }
 }

@@ -649,6 +649,9 @@ Local modifications to upstream files are:
   for movie export. Track rejections through Boa's host hooks until microtasks finish
   after each callback, independently of the list of script and resource diagnostics.
   Record invalid script inputs and import maps at load time.
+- `blitz-vibey-script/src/dom/dispatch.rs` and `runtime.rs` report exceptions thrown
+  while looking up event handlers. Drain jobs after host events even if a getter
+  returns no callback. A nested dispatch from JavaScript stays in its caller's task.
 - `blitz-vibey-script/src/fetch.rs`: remove implicit filesystem fetching, including
   the non-portable WASM file-URL conversion. Kition installs its supplied-resource
   fetcher before running page code. Distinguish a missing resource that the host can
