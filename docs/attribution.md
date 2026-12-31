@@ -8,6 +8,24 @@ Nanum Gothic (OFL-1.1), are in neither the package nor the `kition-html` executa
 `resources.lock.json` lists them, each with its SHA-256, its license file and the npm package it comes
 in, and the host lends the ones a page needs ([development.md](development.md#fonts)).
 
+## Offscreen cube experiment
+
+The [developer trial](../tools/webgl-trial/README.md) builds its page locally with
+[three.js](https://github.com/mrdoob/three.js) and [esbuild](https://github.com/evanw/esbuild)
+(both MIT). Only the trial uses the following libraries.
+
+- [glow](https://crates.io/crates/glow), [serde_json](https://crates.io/crates/serde_json)
+  and [euclid](https://crates.io/crates/euclid) under Apache-2.0.
+- [libloading](https://crates.io/crates/libloading) under ISC, with a locally supplied
+  [ANGLE](https://github.com/google/angle) under BSD-3-Clause and optionally
+  [SwiftShader](https://swiftshader.googlesource.com/SwiftShader/) under Apache-2.0.
+- [surfman](https://crates.io/crates/surfman) under Apache-2.0 and
+  [mozangle](https://crates.io/crates/mozangle), including the ANGLE shader translator,
+  under BSD-3-Clause.
+
+The repository contains no generated three.js bundle or driver binaries. Review all transitive
+licenses and carry the required notices before distributing a build of the experiment.
+
 ## Vendored code
 
 Modified copies of upstream crates, kept under `vendor/` with their original license files. What

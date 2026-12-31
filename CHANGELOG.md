@@ -3,6 +3,8 @@
 Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
+- Added a developer experiment to compare two ways of drawing one three.js page. The editor and
+  the distributed executable still support only 2D canvas contexts.
 
 ## 0.2.2026123007
 

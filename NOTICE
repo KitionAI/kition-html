@@ -2,6 +2,14 @@ Kition HTML
 Copyright (c) 2026 the Kition authors.
 Licensed under the Apache License, Version 2.0 (LICENSE).
 
+Developer experiment (tools/webgl-trial)
+
+The offscreen cube experiment uses three.js and esbuild (MIT), glow (Apache-2.0),
+libloading (ISC), ANGLE and mozangle (BSD-3-Clause), SwiftShader (Apache-2.0),
+surfman, euclid and serde_json (Apache-2.0). Developers supply the libraries and
+build the test page locally. No trial binary or bundle is distributed with the kit.
+See docs/attribution.md for sources.
+
 Third-party material
 
 - Blitz (vendor/blitz-dom, vendor/blitz-html, vendor/blitz-paint, vendor/blitz-vibey-script;

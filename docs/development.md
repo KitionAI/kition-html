@@ -40,7 +40,7 @@ that was not there before.
 | `conformance/` | The expected values the engine tests read, the bundled fonts, and the KHP conformance fixtures ([conformance/README.md](../conformance/README.md)) |
 | `cases/` | The test cases of the feature catalogue (`features.yaml`, beside `kit.json`, the kit manifest) |
 | `docs/` | This file, the architecture, gaps, roadmap, the writing format, the quality reference, attribution; `features/` (native rendering, the WASM engine, the editor, JavaScript), `parity/` (the feature comparison with Chrome) |
-| `tools/` | The WASM checks, the glyph-table generator and the WebAssembly build scripts (`package.json` at the root runs the JavaScript check) |
+| `tools/` | The WASM checks, glyph-table generator, WebAssembly build scripts and [isolated WebGL experiment](../tools/webgl-trial/README.md) |
 
 This kit keeps its native executable in `apps/kition-html` and its WASM engine in
 `crates/kition-html-kit`, where other kits use `bindings/headless` and `bindings/wasm`; how the
