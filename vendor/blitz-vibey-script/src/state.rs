@@ -107,6 +107,9 @@ pub(crate) struct RuntimeState {
     /// listeners, timer callbacks and promise jobs). Drained with
     /// [`ScriptDocument::take_js_errors`](crate::ScriptDocument::take_js_errors).
     pub uncaught_errors: Vec<String>,
+    /// First execution failure and its page time, independent of the diagnostic
+    /// queue. Fetch errors also enter that queue, but no script ran for them.
+    pub first_script_failure: Option<(std::time::Duration, String)>,
     /// Set while a window `error` event is being dispatched for an uncaught
     /// exception, so that exceptions thrown by `error` handlers themselves are
     /// only recorded and not re-dispatched

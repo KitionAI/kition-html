@@ -11,9 +11,18 @@ pub struct SessionHandle(std::sync::mpsc::Sender<Work>);
 
 impl SessionHandle {
     pub fn new(html: String, resources: Resources, options: RenderOptions) -> Result<Self, String> {
+        Self::open(move || Session::new(&html, resources, &options))
+    }
+
+    /// A replay starts at page time zero. Its caller chooses each subsequent frame time.
+    pub fn at_load(html: String, resources: Resources, options: RenderOptions) -> Result<Self, String> {
+        Self::open(move || Session::start(&html, resources, &options, 0))
+    }
+
+    fn open(start: impl FnOnce() -> Result<Session, String> + Send + 'static) -> Result<Self, String> {
         #[cfg(target_arch = "wasm32")]
         {
-            Ok(Self(std::cell::RefCell::new(Session::new(&html, resources, &options)?)))
+            Ok(Self(std::cell::RefCell::new(start()?)))
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -22,7 +31,7 @@ impl SessionHandle {
             std::thread::Builder::new()
                 .name("html-script".into())
                 .stack_size(8 * 1024 * 1024)
-                .spawn(move || match Session::new(&html, resources, &options) {
+                .spawn(move || match start() {
                     Ok(mut session) => {
                         if ready.send(Ok(())).is_err() {
                             return;
@@ -93,6 +102,10 @@ impl SessionHandle {
     }
     pub fn advance(&self, millis: u64) -> Result<bool, String> {
         self.call(move |session| session.advance(millis))
+    }
+    /// Page time and reason of the first uncaught script error, including a runtime limit.
+    pub fn first_script_failure(&self) -> Result<Option<(std::time::Duration, String)>, String> {
+        self.call(|session| Ok(session.document.first_script_failure()))
     }
     pub fn click(&self, x: f32, y: f32) -> Result<bool, String> {
         self.call(move |session| session.click(x, y))

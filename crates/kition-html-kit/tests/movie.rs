@@ -39,6 +39,97 @@ fn movie_has_its_own_timer_and_preserves_preview() {
     }
 }
 
+#[test]
+fn movie_script_reports_the_first_failure_between_pictures() {
+    common::give_inter();
+    let html = br#"<body style="background:red"><script>
+      setTimeout(() => { throw new Error('z-first') }, 400)
+      setTimeout(() => { throw new Error('a-second') }, 410)
+      setTimeout(() => document.body.style.background = 'blue', 420)
+    </script>"#;
+    let mut page = HtmlDocument::open("Page.html", html).unwrap();
+    page.set_viewport(64, 48, false).unwrap();
+    let preview = page.render_png().unwrap();
+    let revision = page.revision();
+    let error = page.export("mp4", &json!({"duration":1000,"fps":2})).map(|_| ()).unwrap_err();
+    assert!(error.contains("MP4 at 500 ms") && error.contains("page time 400 ms"), "{error}");
+    assert!(error.contains("z-first") && !error.contains("a-second"), "{error}");
+    assert_eq!(page.execute("file.export", json!({"format":"mp4","duration":1000,"fps":2})).unwrap_err(), error);
+    assert_eq!(page.render_png().unwrap(), preview);
+    assert_eq!(page.revision(), revision);
+    assert!(!page.dirty());
+    page.execute("preview.advance", json!({"duration":500})).unwrap();
+    assert_ne!(page.render_png().unwrap(), preview);
+    let short = page.export("mp4", &json!({"duration":500,"fps":2})).unwrap();
+    assert_eq!(VideoClock::open(short.into()).unwrap().duration(), 0.5);
+}
+
+#[test]
+fn movie_script_stops_at_the_last_picture() {
+    common::give_inter();
+    let html = br#"<style>body{margin:0;background:red}</style><body><script>
+      requestAnimationFrame(() => document.body.style.background = 'lime')
+      setTimeout(() => document.body.style.background = 'blue', 500)
+      setTimeout(() => { throw new Error('after the cut') }, 501)
+    </script>"#;
+    let mut page = HtmlDocument::open("Page.html", html).unwrap();
+    page.set_viewport(64, 48, false).unwrap();
+    let bytes = page.export("mp4", &json!({"duration":1000,"fps":2})).unwrap();
+    let mut video = VideoClock::open(bytes.into()).unwrap();
+    for (time, channel) in [(0., 0), (0.5, 2)] {
+        let picture = video.at(time).unwrap();
+        assert!(picture.rgba.get(channel).is_some_and(|v| *v > 240), "{time}");
+    }
+    let error = page.export("mp4", &json!({"duration":1001,"fps":2})).map(|_| ()).unwrap_err();
+    assert!(error.contains("MP4 at 1000 ms") && error.contains("page time 501 ms") && error.contains("after the cut"), "{error}");
+}
+
+#[test]
+fn movie_script_measures_and_finds_files_on_the_movie_clock() {
+    let html = br#"<style>body{margin:0}div{height:700px}</style><div></div><script>
+      requestAnimationFrame(() => document.querySelector('div').style.height = '2880px')
+      setTimeout(() => document.querySelector('div').style.backgroundImage = 'url(later.png)', 501)
+    </script>"#;
+    let page = HtmlDocument::open("Page.html", html).unwrap();
+    assert_eq!(page.height(), 2880, "the preview includes the first animation callback");
+    assert_eq!(page.movie_pictures().unwrap(), 1339, "the movie opens at 640 by 700");
+    assert!(page.movie_missing(&json!({"duration":1000,"fps":2})).unwrap().is_empty());
+    assert_eq!(page.movie_missing(&json!({"duration":1001,"fps":2})).unwrap(), ["/cases/later.png"]);
+}
+
+#[test]
+fn movie_script_refuses_a_failed_first_picture() {
+    for (script, time, reason) in [
+        ("throw new Error('at load')", 0, "at load"),
+        ("window.onload = () => { throw new Error('load event') }", 0, "load event"),
+        ("while (true) {}", 0, "RuntimeLimitError"),
+    ] {
+        let html = format!("<script>{script}</script>");
+        let mut page = HtmlDocument::open("Page.html", html.as_bytes()).unwrap();
+        page.set_viewport(64, 48, false).unwrap();
+        let error = page.export("mp4", &json!({"duration":1})).map(|_| ()).unwrap_err();
+        assert!(error.contains("MP4 at 0 ms") && error.contains(&format!("page time {time} ms")) && error.contains(reason), "{error}");
+    }
+}
+
+#[test]
+fn movie_script_spends_the_session_budget_across_animation_callbacks() {
+    // Each callback stays below the loop limit. Together they exhaust the instruction budget.
+    let html = br#"<script>
+      let angle = 0
+      function spin() {
+        for (let i = 0; i < 20000; ++i) angle += 0.01
+        requestAnimationFrame(spin)
+      }
+      requestAnimationFrame(spin)
+    </script>"#;
+    let mut page = HtmlDocument::open("Page.html", html).unwrap();
+    page.set_viewport(64, 48, false).unwrap();
+    let error = page.export("mp4", &json!({"duration":1500,"fps":2})).map(|_| ()).unwrap_err();
+    assert!(error.contains("instruction budget was exhausted") && error.contains("timer callback"), "{error}");
+    assert!(!error.contains("MP4 at 0 ms"), "{error}");
+}
+
 fn tone() -> Vec<u8> {
     use kition_media_assembly::{Wave, wave};
     let pcm: Vec<u8> = (0..12000).flat_map(|i| (0.36 * (i as f64 * 0.12).sin()).to_le_bytes()).collect();

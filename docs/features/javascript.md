@@ -15,6 +15,13 @@ One clock drives the page. It starts at 0 with the page: `performance.now()` is 
 and transitions run on the same clock from the page's first frame, in the preview, after
 `preview.advance` and in the exported MP4, which starts its own clock at 0.
 
+MP4 export, including its file and font discovery, runs through the time of the last picture.
+For example, at 2 fps a one-second movie shows 0 and 500 ms. A timer at 501 ms is outside
+that replay. The first picture uses the page as it loads, before the first animation callback.
+If a script throws an uncaught exception or hits a runtime limit, export stops and reports
+the page time of the first error, its cause and the affected picture's time. The preview
+continues to report diagnostics independently. Missing script files remain discoverable.
+
 Scripts, module imports, and GET/HEAD fetches can read only supplied `https://kit.invalid`
 resources and data URLs. They cannot read local files or make host network requests.
 Resource text must be UTF-8 and at most 1 MiB. Each preview session has a 5,000,000

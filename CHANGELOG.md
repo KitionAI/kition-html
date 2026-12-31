@@ -4,6 +4,10 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 ## Unreleased
 
+- MP4 export now reports the first uncaught script error, its page time and the affected movie
+  picture, including when an animation runs out of instructions. The movie starts at time zero
+  and runs scripts only through the last picture. Preview and PNG capture keep their first 16 ms.
+
 ## 0.2.2026123007
 
 - Changes since 0.2.2026122913.

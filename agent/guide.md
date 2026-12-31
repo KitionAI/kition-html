@@ -80,6 +80,10 @@ page, the shorter its movie may be (640 x 480: a minute at 30 fps; 640 x 2880, t
 movie shows: 13541 ms at 24 fps); a longer one is refused with the longest that fits. The export
 keeps the HTML source unchanged.
 
+The first picture is at 0 ms. An uncaught script error stops the export and reports the time of
+the first affected picture, the page time of the error and its cause. If an animation runs out
+of instructions, reduce the work in its callbacks or shorten the movie before retrying.
+
 For music or narration, use an `<audio autoplay>` element with a recording in a data URL.
 The movie includes the audio tracks of `<video autoplay>` elements too. Playback starts at
 page load and honours `loop` and `muted`. The first nested `<source>` supplies the recording

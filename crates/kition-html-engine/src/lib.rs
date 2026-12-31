@@ -419,6 +419,11 @@ pub struct Session {
 
 impl Session {
     pub fn new(html: &str, resources: Resources, options: &RenderOptions) -> Result<Self, String> {
+        // Preview and still pictures include the first animation callback.
+        Self::start(html, resources, options, 16)
+    }
+
+    fn start(html: &str, resources: Resources, options: &RenderOptions, first_frame_ms: u64) -> Result<Self, String> {
         if html.len() > 16 * 1024 * 1024 {
             return Err("HTML exceeds the 16 MiB input limit".into());
         }
@@ -464,7 +469,7 @@ impl Session {
         session.document.inner_mut().add_lent_fonts(&lent::fonts());
         session.settle()?;
         session.document.execute_scripts();
-        session.advance(16)?;
+        session.advance(first_frame_ms)?;
         session.drawn_at = Some(session.document.page_time());
         Ok(session)
     }

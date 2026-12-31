@@ -334,9 +334,6 @@ impl HtmlDocument {
         self.follow_fonts();
         if self.script.borrow().is_none() {
             let session = SessionHandle::new(self.source().to_owned(), self.resources.clone(), self.options.clone())?;
-            if self.movie_files.is_empty() {
-                self.movie_opens.set(Some(session.page_size()?));
-            }
             self.script.replace(Some(session));
         }
         let script = self.script.borrow();

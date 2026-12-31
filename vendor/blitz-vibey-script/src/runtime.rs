@@ -1126,7 +1126,16 @@ pub(crate) fn report_js_error(ctx: &DomCtx, context: &mut Context, what: &str, e
     tracing::error!("Uncaught JS error in {what}: {error}");
     let already_dispatching = {
         let mut state = ctx.state.borrow_mut();
-        state.record_error(format!("Uncaught JS error in {what}: {error}"));
+        let reason = error.to_string();
+        if state.first_script_failure.is_none() {
+            let at = state
+                .clock
+                .now()
+                .saturating_duration_since(state.clock.origin());
+            // Keep a bounded summary. Even a long data URL must leave room for the cause.
+            state.first_script_failure = Some((at, format!("{what:.128}: {reason:.512}")));
+        }
+        state.record_error(format!("Uncaught JS error in {what}: {reason}"));
         std::mem::replace(&mut state.dispatching_error_event, true)
     };
     if already_dispatching {

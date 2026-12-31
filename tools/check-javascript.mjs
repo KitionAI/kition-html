@@ -31,6 +31,12 @@ check(source("let n=0;document.body.onclick=()=>{document.body.style.background=
   assert.equal(doc.dirty,false);
   assert.match(new TextDecoder().decode(doc.save()),/let n=0/);
 });
+check(source("setTimeout(()=>{throw new Error('stopped animation')},100)"),doc=>{
+  assert.throws(()=>doc.execute('file.export','{"format":"mp4","duration":500,"fps":4}'),
+    /MP4 at 250 ms.*page time 100 ms.*stopped animation/);
+  assert.deepEqual(frame(doc),[255,0,0,255]);
+  assert.equal(doc.dirty,false);
+});
 check(source("setTimeout(()=>document.body.style.background='#5645d4',100)"),doc=>{
   assert.deepEqual(frame(doc),[255,0,0,255]);
   doc.execute('preview.advance','{"duration":100}');

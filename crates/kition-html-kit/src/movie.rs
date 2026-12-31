@@ -68,12 +68,21 @@ fn shown_at(index: u64, fps: u64) -> u64 {
     (index * 1000 + fps / 2) / fps
 }
 
+/// The page may fail at load or between two pictures.
+/// Only the final replay is authoritative. File and font discovery can still supply missing inputs.
+fn check_scripts(session: &SessionHandle, now: u64) -> Result<(), String> {
+    if let Some((at, reason)) = session.first_script_failure()? {
+        return Err(format!("Cannot export MP4 at {now} ms: JavaScript failed at page time {} ms in {reason}", at.as_millis()));
+    }
+    Ok(())
+}
+
 impl HtmlDocument {
     /// The page from its start, with the files of the preview and those handed over for a movie.
     fn movie_session(&self) -> Result<SessionHandle, String> {
         let mut resources = self.movie_files.clone();
         resources.extend(self.resources.clone());
-        SessionHandle::new(self.source().to_owned(), resources, self.options.clone())
+        SessionHandle::at_load(self.source().to_owned(), resources, self.options.clone())
     }
 
     /// The page run from its start through a movie with these `options`, and `look`ed at as it opens and
@@ -160,10 +169,9 @@ impl HtmlDocument {
         (width, height.min(tallest.max(viewport.1)))
     }
 
-    /// The page's size as a movie opens it, whatever clicks and scripts did to the preview since. It is
-    /// the preview's as it was opened, unless a file or a font came for the movie alone.
+    /// Measure at time zero. Even a fresh preview may have changed size in its first 16 ms.
     fn movie_opens_at(&self) -> Result<(u32, u32), String> {
-        self.with_session(|_| Ok(()))?;
+        self.follow_fonts();
         if let Some(size) = self.movie_opens.get() {
             return Ok(size);
         }
@@ -190,6 +198,7 @@ impl HtmlDocument {
         }
         let (duration, fps) = timing(options)?;
         let session = self.movie_session()?;
+        check_scripts(&session, 0)?;
         let (w, h) = self.movie_size(session.page_size()?);
         let size = [w.next_multiple_of(2), h.next_multiple_of(2)];
         let count = pictures(size, duration, fps)?;
@@ -213,6 +222,7 @@ impl HtmlDocument {
             let now = shown_at(index, fps);
             if index > 0 {
                 session.advance(now - previous)?;
+                check_scripts(&session, now)?;
             }
             previous = now;
             let frame =
@@ -240,6 +250,38 @@ mod tests {
     use kition_kit::KitDocument;
 
     use super::*;
+
+    #[test]
+    fn movie_script_samples_the_same_animation_at_different_rates() -> Result<(), String> {
+        // The red channel counts completed 16 ms callbacks. Check the pixels before encoding.
+        let html = br#"<style>body{margin:0;background:black}</style><body><script>
+          let n = 0
+          function frame() {
+            document.body.style.background = 'rgb(' + (++n) + ',0,0)'
+            requestAnimationFrame(frame)
+          }
+          requestAnimationFrame(frame)
+        </script>"#;
+        let mut page = HtmlDocument::open("Clock.html", html)?;
+        page.set_viewport(32, 32, false)?;
+        for fps in [24, 30, 60] {
+            let session = page.movie_session()?;
+            let mut previous = 0;
+            for index in 0..=fps {
+                let now = shown_at(index, fps);
+                if index > 0 {
+                    session.advance(now - previous)?;
+                }
+                previous = now;
+                if matches!(now, 0 | 500 | 1000) {
+                    let frame = session.frame(1.)?;
+                    assert!(frame.diagnostics.is_empty(), "{:?}", frame.diagnostics);
+                    assert_eq!(frame.rgba.first(), Some(&((now / 16) as u8)), "{fps} fps at {now} ms");
+                }
+            }
+        }
+        Ok(())
+    }
 
     #[test]
     fn the_longest_movie_said_is_one_the_export_takes() {

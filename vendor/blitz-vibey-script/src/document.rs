@@ -267,6 +267,12 @@ impl ScriptDocument {
         std::mem::take(&mut self.runtime.ctx.state.borrow_mut().outbound_messages)
     }
 
+    /// The first uncaught exception and when it happened, even after diagnostics
+    /// were collected. A script the host has yet to supply is not an exception.
+    pub fn first_script_failure(&self) -> Option<(std::time::Duration, String)> {
+        self.runtime.ctx.state.borrow().first_script_failure.clone()
+    }
+
     /// Drain uncaught JavaScript errors (from script loading/evaluation, event
     /// listeners, timer callbacks and promise jobs).
     ///
