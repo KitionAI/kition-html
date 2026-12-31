@@ -1780,11 +1780,11 @@ impl ScriptRuntime {
             {
                 report_js_error(&self.ctx, &mut self.context, "timer callback", &error);
             }
-        }
-        self.ctx.state.borrow_mut().timers.keep_due();
-        if ran {
+            // Each callback is a separate task, even at the same deadline.
+            // Its jobs can cancel the next timer or handle a rejection.
             self.run_jobs("timer microtasks");
         }
+        self.ctx.state.borrow_mut().timers.keep_due();
         ran
     }
 

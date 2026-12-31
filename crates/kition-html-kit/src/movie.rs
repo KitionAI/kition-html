@@ -73,7 +73,8 @@ fn shown_at(index: u64, fps: u64) -> u64 {
 /// Only the final replay is authoritative. File and font discovery can still supply missing inputs.
 fn check_scripts(session: &SessionHandle, now: u64) -> Result<(), String> {
     if let Some((at, reason)) = session.first_script_failure()? {
-        return Err(format!("Cannot export MP4 at {now} ms: JavaScript failed at page time {} ms in {reason}", at.as_millis()));
+        let millis = at.as_nanos() as f64 / 1_000_000.0;
+        return Err(format!("Cannot export MP4 at {now} ms: JavaScript failed at page time {millis} ms in {reason}"));
     }
     Ok(())
 }

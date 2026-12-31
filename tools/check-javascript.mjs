@@ -37,6 +37,18 @@ check(source("setTimeout(()=>{throw new Error('stopped animation')},100)"),doc=>
   assert.deepEqual(frame(doc),[255,0,0,255]);
   assert.equal(doc.dirty,false);
 });
+check(source("setTimeout(async()=>{await 0;throw Error('first task')},100);setTimeout(()=>{throw Error('later task')},100)"),doc=>{
+  assert.throws(()=>doc.execute('file.export','{"format":"mp4","duration":500,"fps":4}'),
+    /MP4 at 250 ms.*page time 100 ms.*first task/);
+});
+check('<script src="page.js"></script>',doc=>{
+  const options='{"format":"mp4","duration":1}';
+  assert.deepEqual(doc.movieMissing('{"duration":1}'),['/cases/page.js']);
+  doc.setMovieFile('/cases/page.js',new Uint8Array([255]));
+  assert.throws(()=>doc.execute('file.export',options),/MP4 at 0 ms.*page time 0 ms.*page\.js.*UTF-8/);
+  doc.setMovieFile('/cases/page.js',encode('void 0'));
+  assert.equal(JSON.parse(doc.execute('file.export',options)).mime,'video/mp4');
+});
 check(source("setTimeout(()=>document.body.style.background='#5645d4',100)"),doc=>{
   assert.deepEqual(frame(doc),[255,0,0,255]);
   doc.execute('preview.advance','{"duration":100}');

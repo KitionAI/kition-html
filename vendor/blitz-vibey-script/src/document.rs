@@ -13,7 +13,7 @@ use url::Url;
 use web_time::Instant;
 
 use crate::event_handler::ScriptEventHandler;
-use crate::fetch::{DefaultScriptFetcher, ScriptFetcher};
+use crate::fetch::{DefaultScriptFetcher, FetchError, ScriptFetcher};
 use crate::runtime::ScriptRuntime;
 
 /// A `<script>` element found in the document
@@ -174,9 +174,9 @@ impl ScriptDocument {
         for script in scripts {
             if script.is_import_map {
                 if script.src.is_some() {
-                    self.record_error("External import maps are unsupported".into());
+                    self.script_error("External import maps are unsupported".into());
                 } else if let Err(error) = self.runtime.add_import_map(&script.inline_text) {
-                    self.record_error(error);
+                    self.script_error(error);
                 }
                 continue;
             }
@@ -185,13 +185,22 @@ impl ScriptDocument {
             let (code, url) = match script.src {
                 Some(src) => {
                     let Some(url) = self.resolve_script_url(&src) else {
-                        self.record_error(format!("could not resolve script URL {src:?}"));
+                        self.script_error(format!("could not resolve script URL {src:?}"));
                         continue;
                     };
                     let fetch_result = self.fetcher.borrow().fetch(&url);
                     let code = match fetch_result {
                         Ok(code) => code,
                         Err(error) => {
+                            // Missing files are reported to the host for discovery. A
+                            // supplied but unusable script cannot be fixed by that pass.
+                            if !matches!(error, FetchError::Unavailable(_)) {
+                                self.runtime
+                                    .ctx
+                                    .state
+                                    .borrow_mut()
+                                    .remember_failure(url.as_str(), &error.to_string());
+                            }
                             self.record_error(format!("failed to fetch script {url}: {error}"));
                             continue;
                         }
@@ -283,6 +292,15 @@ impl ScriptDocument {
     /// [`tracing::error!`].
     pub fn take_js_errors(&mut self) -> Vec<String> {
         std::mem::take(&mut self.runtime.ctx.state.borrow_mut().uncaught_errors)
+    }
+
+    fn script_error(&mut self, message: String) {
+        self.runtime
+            .ctx
+            .state
+            .borrow_mut()
+            .remember_failure("script loading", &message);
+        self.record_error(message);
     }
 
     /// Record an error for collection via [`take_js_errors`](Self::take_js_errors)

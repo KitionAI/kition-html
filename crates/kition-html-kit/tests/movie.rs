@@ -331,3 +331,77 @@ fn a_file_handed_over_for_a_movie_leaves_the_preview_running() {
     let asset = format!("kition-asset:{}", "0".repeat(64));
     assert!(page.set_movie_file(asset, b"other bytes".to_vec()).is_err());
 }
+
+#[test]
+fn movie_script_settles_each_timer_before_the_next_one_at_the_same_time() -> Result<(), String> {
+    for (callbacks, reason) in [
+        ("let p; setTimeout(() => p = Promise.reject('first'), 100); setTimeout(() => p.catch(() => {}), 100)", "first"),
+        ("setTimeout(async () => { await 0; throw Error('earlier') }, 100); setTimeout(() => { throw Error('later') }, 100)", "earlier"),
+    ] {
+        let mut page = HtmlDocument::open("Page.html", format!("<script>{callbacks}</script>").as_bytes())?;
+        page.set_viewport(32, 32, false)?;
+        let error = page.export("mp4", &json!({"duration":300,"fps":4})).map(|_| ()).unwrap_err();
+        assert!(error.contains("MP4 at 250 ms") && error.contains("page time 100 ms") && error.contains(reason), "{error}");
+    }
+    Ok(())
+}
+
+#[test]
+fn movie_script_can_cancel_another_due_timer_in_a_microtask() -> Result<(), String> {
+    let script = br#"<script>
+        setTimeout(() => {
+            const p = Promise.reject('caught')
+            queueMicrotask(() => { p.catch(() => {}); clearTimeout(second) })
+        }, 100)
+        const second = setTimeout(() => { throw Error('cancelled') }, 100)
+        requestAnimationFrame(() => queueMicrotask(() => cancelAnimationFrame(frame)))
+        const frame = requestAnimationFrame(() => { throw Error('cancelled frame') })
+    </script>"#;
+    let mut page = HtmlDocument::open("Page.html", script)?;
+    page.set_viewport(32, 32, false)?;
+    page.export("mp4", &json!({"duration":300,"fps":4}))?;
+    Ok(())
+}
+
+#[test]
+fn movie_script_reports_invalid_inputs_even_without_a_callback() -> Result<(), String> {
+    for (source, reason) in [
+        ("<script src='data:text/javascript;base64,/w=='></script>", "UTF-8"),
+        ("<script type=module src='data:text/javascript;base64,/w=='></script>", "UTF-8"),
+        ("<script src='data:text/javascript;base64,!'></script>", "encoding"),
+        ("<script type=importmap>not json</script>", "import map"),
+    ] {
+        let mut page = HtmlDocument::open("Page.html", source.as_bytes())?;
+        page.set_viewport(32, 32, false)?;
+        let error = page.export("mp4", &json!({"duration":1})).map(|_| ()).unwrap_err();
+        assert!(error.contains("MP4 at 0 ms") && error.contains("page time 0 ms") && error.contains(reason), "{error}");
+    }
+    Ok(())
+}
+
+#[test]
+fn movie_script_keeps_the_fractional_time_of_a_callback() -> Result<(), String> {
+    let mut page = HtmlDocument::open("Page.html", br#"<script>setTimeout(() => {throw Error('early')}, 0.875)</script>"#)?;
+    page.set_viewport(32, 32, false)?;
+    let error = page.export("mp4", &json!({"duration":300,"fps":4})).map(|_| ()).unwrap_err();
+    assert!(error.contains("MP4 at 250 ms") && error.contains("page time 0.875 ms"), "{error}");
+    Ok(())
+}
+
+#[test]
+fn movie_script_distinguishes_an_invalid_file_from_one_still_needed() -> Result<(), String> {
+    let mut page = HtmlDocument::open("Page.html", br#"<script src="page.js"></script>"#)?;
+    page.set_viewport(32, 32, false)?;
+    let options = json!({"duration":1});
+    let name = "/cases/page.js";
+    assert_eq!(page.movie_missing(&options)?, [name]);
+    for (bytes, reason) in [(vec![0xff], "UTF-8"), (vec![b' '; 1024 * 1024 + 1], "1 MiB")] {
+        page.set_movie_file(name.into(), bytes)?;
+        assert!(page.movie_missing(&options)?.is_empty());
+        let error = page.export("mp4", &options).map(|_| ()).unwrap_err();
+        assert!(error.contains("page time 0 ms") && error.contains(name) && error.contains(reason), "{error}");
+    }
+    page.set_movie_file(name.into(), b"void 0".to_vec())?;
+    page.export("mp4", &options)?;
+    Ok(())
+}

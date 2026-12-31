@@ -21,7 +21,12 @@ that replay. The first picture uses the page as it loads, before the first anima
 If a script throws an uncaught exception, leaves a Promise rejection unhandled or hits a
 runtime limit, export stops and reports the page time of the first error, its cause and
 the affected picture's time. A handler attached before the current microtask queue drains
-counts as handling a rejection. Missing script files remain discoverable.
+counts as handling a rejection. Microtasks run between callbacks, even when two timers
+share a deadline. The reported page time preserves fractional milliseconds.
+
+A missing script is still listed for the host to supply. A supplied script that exceeds
+1 MiB or contains invalid UTF-8 stops the movie at load time. A malformed script data URL
+or an invalid import map also stops the movie. After replacing the file, retry the export.
 
 Scripts, module imports, and GET/HEAD fetches can read only supplied `https://kit.invalid`
 resources and data URLs. They cannot read local files or make host network requests.
@@ -42,6 +47,24 @@ exceptions appear in rendering diagnostics.
 
 After building the WASM engine, run `pnpm test:javascript:wasm` for its script,
 event, timer, module, resource-isolation, and execution-limit regressions.
+
+## Reproduce the animation interruption in #1
+
+The Rust movie tests exercise the instruction limit without third-party scripts. For an
+independent reproduction with three.js, build the web engine and its fonts, then run
+the following commands from the kit root. The dependencies stay in a temporary directory.
+
+```sh
+workload=$(mktemp -d)
+npm install --prefix "$workload" --ignore-scripts --no-save three@0.186.0 esbuild@0.25.12
+node tools/check-movie-workload.mjs "$workload"
+```
+
+The page rotates boxes and displays the callback count without using WebGL. At 24 fps
+over three seconds, 20 meshes with world matrix updates produce an MP4. With 200, the
+37th callback exhausts the current instruction budget at 592 ms. The first affected
+picture is at 625 ms. Omitting the matrix updates moves those times to 2528 ms and
+2542 ms. These times depend on the pinned packages, bundling options and VM budget.
 
 ## Additional page APIs
 

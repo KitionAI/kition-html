@@ -821,7 +821,8 @@ struct ScriptResources(Arc<ResourceProvider>);
 impl ScriptFetcher for ScriptResources {
     fn fetch(&self, url: &url::Url) -> Result<String, FetchError> {
         let bytes = if url.scheme() == "data" {
-            data_url::DataUrl::process(url.as_str()).ok().and_then(|data| data.decode_to_vec().ok().map(|(bytes, _)| bytes))
+            let data = data_url::DataUrl::process(url.as_str()).map_err(|_| FetchError::InvalidData("invalid data URL".into()))?;
+            Some(data.decode_to_vec().map_err(|_| FetchError::InvalidData("invalid script encoding".into()))?.0)
         } else if url.scheme() == "https"
             && url.host_str() == Some("kit.invalid")
             && url.port().is_none()
@@ -834,7 +835,7 @@ impl ScriptFetcher for ScriptResources {
         } else {
             None
         };
-        let bytes = bytes.ok_or_else(|| FetchError::InvalidData(format!("resource-unavailable: {url}")))?;
+        let bytes = bytes.ok_or_else(|| FetchError::Unavailable(url.to_string()))?;
         if bytes.len() > 1024 * 1024 {
             return Err(FetchError::InvalidData("script resource exceeds 1 MiB".into()));
         }

@@ -646,11 +646,13 @@ Local modifications to upstream files are:
   no host JavaScript evaluator is used.
 - `blitz-vibey-script/src/runtime.rs`, `state.rs` and `document.rs`: retain the page time
   and a bounded summary of the first uncaught exception or unhandled Promise rejection
-  for movie export. Track rejections through Boa's host hooks until microtasks finish,
-  independently of the list of script and resource diagnostics.
+  for movie export. Track rejections through Boa's host hooks until microtasks finish
+  after each callback, independently of the list of script and resource diagnostics.
+  Record invalid script inputs and import maps at load time.
 - `blitz-vibey-script/src/fetch.rs`: remove implicit filesystem fetching, including
   the non-portable WASM file-URL conversion. Kition installs its supplied-resource
-  fetcher before running page code.
+  fetcher before running page code. Distinguish a missing resource that the host can
+  supply from a script that could not be decoded.
 - `blitz-vibey-script/src/document.rs`: recognize HTML's legacy JavaScript MIME
   types, skip classic `nomodule`, and order deferred external scripts/modules
   after ordinary scripts. This does not implement parser-blocking execution.
