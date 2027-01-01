@@ -183,7 +183,8 @@ impl HtmlDocument {
         (width, height.min(tallest.max(viewport.1)))
     }
 
-    /// Measure at time zero. Even a fresh preview may have changed size in its first 16 ms.
+    /// Measure at time zero. Even a fresh preview may have changed size in its first 16 ms: by a timer,
+    /// or by the second animation callback.
     fn movie_opens_at(&self) -> Result<(u32, u32), String> {
         self.follow_fonts();
         if let Some(size) = self.movie_opens.get() {
@@ -264,7 +265,7 @@ mod tests {
 
     #[test]
     fn movie_script_samples_the_same_animation_at_different_rates() -> Result<(), String> {
-        // The red channel counts completed 16 ms callbacks. Check the pixels before encoding.
+        // The red channel counts completed callbacks, at 0 ms and every 16 ms. Check the pixels before encoding.
         let html = br#"<style>body{margin:0;background:black}</style><body><script>
           let n = 0
           function frame() {
@@ -285,7 +286,7 @@ mod tests {
                 if matches!(now, 0 | 500 | 1000) {
                     let frame = session.frame(1.)?;
                     assert!(frame.diagnostics.is_empty(), "{:?}", frame.diagnostics);
-                    assert_eq!(frame.rgba.first(), Some(&((now / 16) as u8)), "{fps} fps at {now} ms");
+                    assert_eq!(frame.rgba.first(), Some(&((now / 16 + 1) as u8)), "{fps} fps at {now} ms");
                 }
             }
         }

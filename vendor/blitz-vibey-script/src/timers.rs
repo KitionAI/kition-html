@@ -13,6 +13,8 @@ pub(crate) struct Timer {
     pub interval: Option<Duration>,
     pub callback: JsObject,
     pub args: Vec<JsValue>,
+    /// Whether it is a `requestAnimationFrame` callback; its one argument is the time of its frame.
+    pub frame: bool,
 }
 
 #[derive(Default)]
@@ -43,8 +45,32 @@ impl TimerQueue {
             interval,
             callback,
             args,
+            frame: false,
         });
         id
+    }
+
+    /// Adds a `requestAnimationFrame` callback, called with the time of its frame.
+    pub fn add_frame(
+        &mut self,
+        now: Instant,
+        delay: Duration,
+        callback: JsObject,
+        timestamp: JsValue,
+    ) -> u64 {
+        let id = self.add(now, delay, None, callback, vec![timestamp]);
+        if let Some(timer) = self.timers.last_mut() {
+            timer.frame = true;
+        }
+        id
+    }
+
+    /// Makes `now` the time of the next animation frame: its callbacks are due, with this `timestamp`.
+    pub fn frame_at(&mut self, now: Instant, timestamp: &JsValue) {
+        for timer in self.timers.iter_mut().filter(|timer| timer.frame) {
+            timer.deadline = now;
+            timer.args = vec![timestamp.clone()];
+        }
     }
 
     pub fn remove(&mut self, id: u64) {
@@ -84,6 +110,7 @@ impl TimerQueue {
                 interval: timer.interval,
                 callback: timer.callback.clone(),
                 args: timer.args.clone(),
+                frame: false,
             });
         }
         Some(timer)

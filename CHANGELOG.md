@@ -6,9 +6,8 @@ Changes to Kition HTML, newest first. A version is the `version` in `kit.json`.
 
 - MP4 export reports the first script failure, its page time and the affected picture. This
   includes invalid script files, unhandled Promise rejections, exhausted instruction budgets
-  and timers left due at the step limit. The movie starts at time zero and runs scripts only
-  through the last picture.
-  Preview and PNG capture keep their first 16 ms.
+  and timers left due at the step limit. The movie starts at time zero, with the page's first
+  animation frame, and runs scripts only through the last picture.
 
 ## 0.2.2026123007
 

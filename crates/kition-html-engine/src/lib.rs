@@ -469,6 +469,9 @@ impl Session {
         session.document.inner_mut().add_lent_fonts(&lent::fonts());
         session.settle()?;
         session.document.execute_scripts();
+        if first_frame_ms == 0 {
+            session.document.frame_now();
+        }
         session.advance(first_frame_ms)?;
         session.drawn_at = Some(session.document.page_time());
         Ok(session)

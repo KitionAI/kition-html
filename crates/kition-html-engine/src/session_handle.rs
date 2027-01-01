@@ -14,7 +14,9 @@ impl SessionHandle {
         Self::open(move || Session::new(&html, resources, &options))
     }
 
-    /// A replay starts at page time zero. Its caller chooses each subsequent frame time.
+    /// A replay starts at page time zero, which is also the time of its first animation frame: what
+    /// the page draws in the callback it requested at load is there from the start. Its caller
+    /// chooses each subsequent frame time.
     pub fn at_load(html: String, resources: Resources, options: RenderOptions) -> Result<Self, String> {
         Self::open(move || Session::start(&html, resources, &options, 0))
     }

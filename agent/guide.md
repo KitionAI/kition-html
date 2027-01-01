@@ -80,7 +80,7 @@ page, the shorter its movie may be (640 x 480: a minute at 30 fps; 640 x 2880, t
 movie shows: 13541 ms at 24 fps); a longer one is refused with the longest that fits. The export
 keeps the HTML source unchanged.
 
-The first picture is at 0 ms. An invalid script file, an uncaught error, an unhandled Promise rejection or
+The first picture is at 0 ms, after the first animation callback. An invalid script file, an uncaught error, an unhandled Promise rejection or
 a timer left due at the step limit stops the export. The error gives the time of the first
 affected picture, the page time of the failure and its cause. If an animation runs out of
 instructions, reduce the work in its callbacks or shorten the movie before retrying.

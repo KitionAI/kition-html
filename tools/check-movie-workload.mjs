@@ -65,5 +65,5 @@ async function exercise(count, matrices, failure) {
 }
 
 await exercise(20, true);
-await exercise(200, true, /MP4 at 625 ms.*page time 592 ms.*instruction budget was exhausted/);
-await exercise(200, false, /MP4 at 2542 ms.*page time 2528 ms.*instruction budget was exhausted/);
+await exercise(200, true, /MP4 at 583 ms.*page time 576 ms.*instruction budget was exhausted/);
+await exercise(200, false, /MP4 at 2542 ms.*page time 2512 ms.*instruction budget was exhausted/);

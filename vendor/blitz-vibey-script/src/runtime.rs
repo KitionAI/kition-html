@@ -1653,6 +1653,14 @@ impl ScriptRuntime {
         self.check_rejections();
     }
 
+    /// Makes the clock's time that of the next animation frame ([`TimerQueue::frame_at`](crate::timers::TimerQueue::frame_at)).
+    pub fn frame_now(&mut self) {
+        let mut state = self.ctx.state.borrow_mut();
+        let now = state.clock.now();
+        let timestamp = JsValue::from(state.clock.timestamp(now));
+        state.timers.frame_at(now, &timestamp);
+    }
+
     /// The deadline of the soonest pending timer (if any)
     pub fn next_timer_deadline(&self) -> Option<Instant> {
         self.ctx.state.borrow().timers.next_deadline()
@@ -2103,9 +2111,7 @@ fn request_animation_frame(
     let mut state = ctx.state.borrow_mut();
     let now = state.clock.now();
     let timestamp = JsValue::from(state.clock.timestamp(now + frame));
-    let id = state
-        .timers
-        .add(now, frame, None, callback, vec![timestamp]);
+    let id = state.timers.add_frame(now, frame, callback, timestamp);
     Ok(JsValue::from(id as f64))
 }
 

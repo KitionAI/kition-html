@@ -649,6 +649,8 @@ Local modifications to upstream files are:
   for movie export. Track rejections through Boa's host hooks until microtasks finish
   after each callback, independently of the list of script and resource diagnostics.
   Record invalid script inputs and import maps at load time.
+- `blitz-vibey-script/src/timers.rs`, `runtime.rs` and `document.rs`: an embedder can make the
+  current time that of the next animation frame. A movie does so once at load.
 - `blitz-vibey-script/src/dom/dispatch.rs` and `runtime.rs` report exceptions thrown
   while looking up event handlers. Drain jobs after host events even if a getter
   returns no callback. A nested dispatch from JavaScript stays in its caller's task.

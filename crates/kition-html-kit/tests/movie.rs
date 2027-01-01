@@ -70,7 +70,7 @@ fn movie_script_reports_unhandled_rejections_between_pictures() -> Result<(), St
         ("<script>Promise.reject(new Error('at load'))</script>", 0, 0, "at load"),
         ("<script>let p = Promise.reject('caught'); Promise.reject('first'); Promise.reject('later'); p.catch(() => {})</script>", 0, 0, "first"),
         ("<script>Promise.resolve().then(() => { throw Error('in then') })</script>", 0, 0, "in then"),
-        ("<script>requestAnimationFrame(async () => { throw Error('in animation') })</script>", 16, 500, "in animation"),
+        ("<script>requestAnimationFrame(async () => { throw Error('in animation') })</script>", 0, 0, "in animation"),
         (
             "<script>setTimeout(async () => { await 0; throw Error('in timer') }, 250); setTimeout(() => { throw Error('later') }, 260)</script>",
             250,
@@ -171,7 +171,7 @@ fn movie_script_stops_at_the_last_picture() {
     page.set_viewport(64, 48, false).unwrap();
     let bytes = page.export("mp4", &json!({"duration":1000,"fps":2})).unwrap();
     let mut video = VideoClock::open(bytes.into()).unwrap();
-    for (time, channel) in [(0., 0), (0.5, 2)] {
+    for (time, channel) in [(0., 1), (0.5, 2)] {
         let picture = video.at(time).unwrap();
         assert!(picture.rgba.get(channel).is_some_and(|v| *v > 240), "{time}");
     }
@@ -187,7 +187,7 @@ fn movie_script_measures_and_finds_files_on_the_movie_clock() {
     </script>"#;
     let page = HtmlDocument::open("Page.html", html).unwrap();
     assert_eq!(page.height(), 2880, "the preview includes the first animation callback");
-    assert_eq!(page.movie_pictures().unwrap(), 1339, "the movie opens at 640 by 700");
+    assert_eq!(page.movie_pictures().unwrap(), 325, "and so does the movie, at 640 by 2880");
     assert!(page.movie_missing(&json!({"duration":1000,"fps":2})).unwrap().is_empty());
     assert_eq!(page.movie_missing(&json!({"duration":1001,"fps":2})).unwrap(), ["/cases/later.png"]);
 }

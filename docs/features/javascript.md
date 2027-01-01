@@ -17,7 +17,8 @@ and transitions run on the same clock from the page's first frame, in the previe
 
 MP4 export, including its file and font discovery, runs through the time of the last picture.
 For example, at 2 fps a one-second movie shows 0 and 500 ms. A timer at 501 ms is outside
-that replay. The first picture uses the page as it loads, before the first animation callback.
+that replay. The first picture shows the page after the animation callbacks it requested while
+loading. They run at 0 ms, and a callback requested in one of them at 16 ms.
 If a script throws an uncaught exception, leaves a Promise rejection unhandled or hits a
 runtime limit, export stops and reports the page time of the first error, its cause and
 the affected picture's time. A handler attached before the current microtask queue drains
@@ -65,8 +66,8 @@ node tools/check-movie-workload.mjs "$workload"
 
 The page rotates boxes and displays the callback count without using WebGL. At 24 fps
 over three seconds, 20 meshes with world matrix updates produce an MP4. With 200, the
-37th callback exhausts the current instruction budget at 592 ms. The first affected
-picture is at 625 ms. Omitting the matrix updates moves those times to 2528 ms and
+37th callback exhausts the current instruction budget at 576 ms. The first affected
+picture is at 583 ms. Omitting the matrix updates moves those times to 2512 ms and
 2542 ms. These times depend on the pinned packages, bundling options and VM budget.
 
 ## Additional page APIs

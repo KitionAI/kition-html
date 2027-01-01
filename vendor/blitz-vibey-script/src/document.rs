@@ -319,6 +319,12 @@ impl ScriptDocument {
         self.runtime.next_timer_deadline()
     }
 
+    /// Makes the page's time that of its next animation frame: the callbacks requested so far are due
+    /// now, as a browser runs those a page requests while it loads before it first paints it.
+    pub fn frame_now(&mut self) {
+        self.runtime.frame_now();
+    }
+
     /// How many timer callbacks ran since the page opened.
     pub fn timer_calls(&self) -> u64 {
         self.runtime.timer_calls()
