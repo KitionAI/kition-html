@@ -1,6 +1,6 @@
 format: 1
 kit: html
-updated: "2026-12-10"
+updated: "2026-12-31"
 gate_budget_s: 600
 protected: []
 features:
@@ -10,7 +10,7 @@ features:
     priority: P1
     status: has
     paths: [crates/kition-html-kit/src/movie.rs, web/src/App.tsx, web/src/movieFields.ts]
-    cases: [html.preview.movie/timer, html.preview.movie/sound, regressions/issue-long-page-shown, regressions/issue-page-clock, regressions/issue-movie-waits-for-files, regressions/issue-movie-and-source-limits, regressions/issue-movie-limit-of-its-layout, regressions/issue-large-movie-in-one-message]
+    cases: [html.preview.movie/timer, html.preview.movie/sound, regressions/issue-long-page-shown, regressions/issue-page-clock, regressions/issue-movie-waits-for-files, regressions/issue-movie-and-source-limits, regressions/issue-movie-limit-of-its-layout, regressions/issue-large-movie-in-one-message, regressions/issue-kition-html-1]
     since: "2026-12-14"
   - id: html.agent.observe
     title: "An agent reads the page and writes what it found"

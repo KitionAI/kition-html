@@ -419,6 +419,11 @@ pub struct Session {
 
 impl Session {
     pub fn new(html: &str, resources: Resources, options: &RenderOptions) -> Result<Self, String> {
+        // Preview and still pictures include the first animation callback.
+        Self::start(html, resources, options, 16)
+    }
+
+    fn start(html: &str, resources: Resources, options: &RenderOptions, first_frame_ms: u64) -> Result<Self, String> {
         if html.len() > 16 * 1024 * 1024 {
             return Err("HTML exceeds the 16 MiB input limit".into());
         }
@@ -464,7 +469,7 @@ impl Session {
         session.document.inner_mut().add_lent_fonts(&lent::fonts());
         session.settle()?;
         session.document.execute_scripts();
-        session.advance(16)?;
+        session.advance(first_frame_ms)?;
         session.drawn_at = Some(session.document.page_time());
         Ok(session)
     }
@@ -816,7 +821,8 @@ struct ScriptResources(Arc<ResourceProvider>);
 impl ScriptFetcher for ScriptResources {
     fn fetch(&self, url: &url::Url) -> Result<String, FetchError> {
         let bytes = if url.scheme() == "data" {
-            data_url::DataUrl::process(url.as_str()).ok().and_then(|data| data.decode_to_vec().ok().map(|(bytes, _)| bytes))
+            let data = data_url::DataUrl::process(url.as_str()).map_err(|_| FetchError::InvalidData("invalid data URL".into()))?;
+            Some(data.decode_to_vec().map_err(|_| FetchError::InvalidData("invalid script encoding".into()))?.0)
         } else if url.scheme() == "https"
             && url.host_str() == Some("kit.invalid")
             && url.port().is_none()
@@ -829,7 +835,7 @@ impl ScriptFetcher for ScriptResources {
         } else {
             None
         };
-        let bytes = bytes.ok_or_else(|| FetchError::InvalidData(format!("resource-unavailable: {url}")))?;
+        let bytes = bytes.ok_or_else(|| FetchError::Unavailable(url.to_string()))?;
         if bytes.len() > 1024 * 1024 {
             return Err(FetchError::InvalidData("script resource exceeds 1 MiB".into()));
         }

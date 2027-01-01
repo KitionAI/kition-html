@@ -8,6 +8,8 @@ use url::Url;
 pub enum FetchError {
     UnsupportedScheme(String),
     Io(std::io::Error),
+    /// The host may still supply a requested file.
+    Unavailable(String),
     InvalidData(String),
 }
 
@@ -18,6 +20,7 @@ impl fmt::Display for FetchError {
                 write!(f, "unsupported URL scheme for script: {scheme}")
             }
             Self::Io(error) => write!(f, "IO error fetching script: {error}"),
+            Self::Unavailable(url) => write!(f, "resource-unavailable: {url}"),
             Self::InvalidData(msg) => write!(f, "invalid script data: {msg}"),
         }
     }

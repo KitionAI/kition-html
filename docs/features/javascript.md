@@ -15,12 +15,30 @@ One clock drives the page. It starts at 0 with the page: `performance.now()` is 
 and transitions run on the same clock from the page's first frame, in the preview, after
 `preview.advance` and in the exported MP4, which starts its own clock at 0.
 
+MP4 export, including its file and font discovery, runs through the time of the last picture.
+For example, at 2 fps a one-second movie shows 0 and 500 ms. A timer at 501 ms is outside
+that replay. The first picture uses the page as it loads, before the first animation callback.
+If a script throws an uncaught exception, leaves a Promise rejection unhandled or hits a
+runtime limit, export stops and reports the page time of the first error, its cause and
+the affected picture's time. A handler attached before the current microtask queue drains
+counts as handling a rejection. Microtasks run between callbacks, even when two timers
+share a deadline. If reading an event handler runs a getter, an exception during the
+lookup also stops the movie. Jobs queued by the getter run at the end of the host
+event even when it returns no handler. The reported page time preserves fractional
+milliseconds.
+
+A missing script is still listed for the host to supply. A supplied script that exceeds
+1 MiB or contains invalid UTF-8 stops the movie at load time. A malformed script data URL
+or an invalid import map also stops the movie. After replacing the file, retry the export.
+
 Scripts, module imports, and GET/HEAD fetches can read only supplied `https://kit.invalid`
 resources and data URLs. They cannot read local files or make host network requests.
 Resource text must be UTF-8 and at most 1 MiB. Each preview session has a 5,000,000
 VM instruction budget, a 100,000 loop-iteration limit, and a 256 recursion limit.
 Each advance runs at most 128 timer batches and about 16,000 callbacks; the timers still due run in the next
-one, and a diagnostic says so. These bounds prevent tested runaway loops and microtasks;
+one in the preview, and a diagnostic says so. A movie advances in steps of at most 100 ms
+between pictures. If a callback is still due at the step limit, export stops and reports
+the first missed deadline and the affected picture. These bounds prevent tested runaway loops and microtasks;
 they are not a complete memory or execution-time sandbox for every built-in.
 
 `nomodule` scripts and non-JavaScript data blocks are skipped. Deferred external
@@ -32,6 +50,24 @@ exceptions appear in rendering diagnostics.
 
 After building the WASM engine, run `pnpm test:javascript:wasm` for its script,
 event, timer, module, resource-isolation, and execution-limit regressions.
+
+## Reproduce the animation interruption in #1
+
+The Rust movie tests exercise the instruction limit without third-party scripts. For an
+independent reproduction with three.js, build the web engine and its fonts, then run
+the following commands from the kit root. The dependencies stay in a temporary directory.
+
+```sh
+workload=$(mktemp -d)
+npm install --prefix "$workload" --ignore-scripts --no-save three@0.186.0 esbuild@0.25.12
+node tools/check-movie-workload.mjs "$workload"
+```
+
+The page rotates boxes and displays the callback count without using WebGL. At 24 fps
+over three seconds, 20 meshes with world matrix updates produce an MP4. With 200, the
+37th callback exhausts the current instruction budget at 592 ms. The first affected
+picture is at 625 ms. Omitting the matrix updates moves those times to 2528 ms and
+2542 ms. These times depend on the pinned packages, bundling options and VM budget.
 
 ## Additional page APIs
 

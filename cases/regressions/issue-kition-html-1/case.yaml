@@ -1,0 +1,21 @@
+format: 1
+id: regressions/issue-kition-html-1
+feature: html.preview.movie
+intent: >-
+  Refuse an MP4 when a script fails during playback, even between pictures.
+  Report the first failure with its page time and the affected movie time.
+  Include unhandled Promise rejections and timers left due when a step
+  reaches its limit. Allow rejections handled in the same microtask checkpoint.
+  An animation that uses up its instruction budget must not produce a frozen
+  movie. Start the movie at zero and stop at its last picture, including
+  when measuring the page and finding files. Keep the preview independent.
+layer: gate
+dimension: conversion
+source: { kind: issue, from: "KitionAI/kition-html#1", license: owned }
+input: []
+steps:
+  - cargo-test: { package: kition-html-kit, test: movie, filter: movie_script }
+  - cargo-test: { package: kition-html-kit, filter: movie_script_samples_the_same_animation_at_different_rates }
+expected:
+  - { actual: exit, compare: exit, value: 0 }
+since: "2026-12-31"

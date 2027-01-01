@@ -1,15 +1,17 @@
 //! The script runtime: owns the Boa [`Context`], registers the DOM globals and
 //! dispatches events / timers into JavaScript.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 
 use blitz_dom::{BaseDocument, NodeId};
 use blitz_traits::events::{DomEvent, DomEventData, EventState};
-use boa_engine::builtins::promise::PromiseState;
+use boa_engine::builtins::promise::{OperationType, Promise, PromiseState};
+use boa_engine::context::HostHooks;
 use boa_engine::module::{Module, ModuleLoader, ModuleRequest, Referrer};
+use boa_engine::object::builtins::JsPromise;
 use boa_engine::object::{JsObject, ObjectInitializer};
 use boa_engine::property::Attribute;
 use boa_engine::value::JsValue;
@@ -1126,7 +1128,9 @@ pub(crate) fn report_js_error(ctx: &DomCtx, context: &mut Context, what: &str, e
     tracing::error!("Uncaught JS error in {what}: {error}");
     let already_dispatching = {
         let mut state = ctx.state.borrow_mut();
-        state.record_error(format!("Uncaught JS error in {what}: {error}"));
+        let reason = error.to_string();
+        state.remember_failure(what, &reason);
+        state.record_error(format!("Uncaught JS error in {what}: {reason}"));
         std::mem::replace(&mut state.dispatching_error_event, true)
     };
     if already_dispatching {
@@ -1263,10 +1267,40 @@ impl Logger for LogCrateLogger {
     }
 }
 
+/// Boa calls the hook when a promise rejects and again when a handler is added.
+/// A later microtask can still handle it. Keep object identity and rejection order
+/// only until the end of this checkpoint.
+#[derive(Default)]
+struct Rejections {
+    pending: RefCell<HashMap<JsObject<Promise>, u64>>,
+    next: Cell<u64>,
+}
+
+impl HostHooks for Rejections {
+    fn promise_rejection_tracker(
+        &self,
+        promise: &JsObject<Promise>,
+        operation: OperationType,
+        _: &mut Context,
+    ) {
+        match operation {
+            OperationType::Reject => {
+                let order = self.next.get();
+                self.next.set(order + 1);
+                self.pending.borrow_mut().insert(promise.clone(), order);
+            }
+            OperationType::Handle => {
+                self.pending.borrow_mut().remove(promise);
+            }
+        }
+    }
+}
+
 pub(crate) struct ScriptRuntime {
     pub context: Context,
     pub ctx: DomCtx,
     module_loader: Rc<BlitzModuleLoader>,
+    rejections: Rc<Rejections>,
 }
 
 impl ScriptRuntime {
@@ -1290,7 +1324,9 @@ impl ScriptRuntime {
         // Share the runtime's clock with boa so that `Date` observes the same
         // (possibly virtual) time as timers
         let clock = ctx.state.borrow().clock.clone();
+        let rejections = Rc::new(Rejections::default());
         let mut context = Context::builder()
+            .host_hooks(rejections.clone())
             .instructions_remaining(5_000_000)
             .can_block(false)
             .module_loader(module_loader.clone())
@@ -1499,6 +1535,7 @@ impl ScriptRuntime {
             context,
             ctx,
             module_loader,
+            rejections,
         };
 
         // Small JS bootstrap for APIs that are easiest to define in JS
@@ -1539,8 +1576,31 @@ impl ScriptRuntime {
 
     /// Run pending promise jobs (microtasks)
     pub fn run_jobs(&mut self, description: &str) {
+        self.drain_jobs(description);
+        self.check_rejections();
+    }
+
+    fn drain_jobs(&mut self, description: &str) {
         if let Err(error) = self.context.run_jobs() {
             report_js_error(&self.ctx, &mut self.context, description, &error);
+        }
+    }
+
+    fn check_rejections(&self) {
+        let first = self
+            .rejections
+            .pending
+            .borrow_mut()
+            .drain()
+            .min_by_key(|(_, order)| *order);
+        if let Some((promise, _)) = first
+            && let PromiseState::Rejected(reason) = JsPromise::from(promise).state()
+        {
+            // This is a promise rejection, so do not fire a window error event.
+            self.ctx.state.borrow_mut().remember_failure(
+                "unhandled promise rejection",
+                &JsError::from_opaque(reason).to_string(),
+            );
         }
     }
 
@@ -1580,7 +1640,8 @@ impl ScriptRuntime {
         }
 
         let promise = module.load_link_evaluate(&mut self.context);
-        self.run_jobs(&description);
+        // Give a failed module its own URL and error event before checking other promises.
+        self.drain_jobs(&description);
         if let PromiseState::Rejected(reason) = promise.state() {
             report_js_error(
                 &self.ctx,
@@ -1589,6 +1650,7 @@ impl ScriptRuntime {
                 &JsError::from_opaque(reason),
             );
         }
+        self.check_rejections();
     }
 
     /// The deadline of the soonest pending timer (if any)
@@ -1629,15 +1691,17 @@ impl ScriptRuntime {
         let Some(code) = code else { return };
 
         // Don't override a handler assigned via `window.onload = ...`
-        let already_set = self
+        match self
             .context
             .global_object()
             .get(js_string!("onload"), &mut self.context)
-            .ok()
-            .and_then(|value| value.as_object())
-            .is_some_and(|obj| obj.is_callable());
-        if already_set {
-            return;
+        {
+            Ok(handler) if handler.as_object().is_some_and(|obj| obj.is_callable()) => return,
+            Ok(_) => {}
+            Err(error) => {
+                report_js_error(&self.ctx, &mut self.context, "onload lookup", &error);
+                return;
+            }
         }
 
         let script = format!("window.onload = function (event) {{\n{code}\n}};");
@@ -1718,11 +1782,11 @@ impl ScriptRuntime {
             {
                 report_js_error(&self.ctx, &mut self.context, "timer callback", &error);
             }
-        }
-        self.ctx.state.borrow_mut().timers.keep_due();
-        if ran {
+            // Each callback is a separate task, even at the same deadline.
+            // Its jobs can cancel the next timer or handle a rejection.
             self.run_jobs("timer microtasks");
         }
+        self.ctx.state.borrow_mut().timers.keep_due();
         ran
     }
 
@@ -1778,9 +1842,7 @@ impl ScriptRuntime {
             }
         }
 
-        if any_called {
-            self.run_jobs("event microtasks");
-        }
+        self.run_jobs("event microtasks");
 
         any_called
     }
@@ -1840,9 +1902,9 @@ impl ScriptRuntime {
             |ctx, target, context| create_event(ctx, name, true, false, target, context),
             &mut event_state,
         );
-        if ran {
-            self.run_jobs("event microtasks");
-        }
+        // Looking up a handler can run a getter and queue jobs even if
+        // it returns no callback. Drain them at the host event boundary.
+        self.run_jobs("event microtasks");
         ran
     }
 
@@ -1855,9 +1917,7 @@ impl ScriptRuntime {
         let event = create_event(&ctx, name, false, false, &global, context);
         let any_called = crate::dom::dispatch::dispatch_object(&ctx, context, &[], &event, name);
 
-        if any_called {
-            self.run_jobs("event microtasks");
-        }
+        self.run_jobs("event microtasks");
         any_called
     }
 }

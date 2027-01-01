@@ -31,6 +31,37 @@ check(source("let n=0;document.body.onclick=()=>{document.body.style.background=
   assert.equal(doc.dirty,false);
   assert.match(new TextDecoder().decode(doc.save()),/let n=0/);
 });
+check(source("setTimeout(()=>{throw new Error('stopped animation')},100)"),doc=>{
+  assert.throws(()=>doc.execute('file.export','{"format":"mp4","duration":500,"fps":4}'),
+    /MP4 at 250 ms.*page time 100 ms.*stopped animation/);
+  assert.deepEqual(frame(doc),[255,0,0,255]);
+  assert.equal(doc.dirty,false);
+});
+check(source("setTimeout(async()=>{await 0;throw Error('first task')},100);setTimeout(()=>{throw Error('later task')},100)"),doc=>{
+  assert.throws(()=>doc.execute('file.export','{"format":"mp4","duration":500,"fps":4}'),
+    /MP4 at 250 ms.*page time 100 ms.*first task/);
+});
+check(source("Object.defineProperty(window,'onload',{get(){throw Error('load lookup')}})"),doc=>{
+  assert.throws(()=>doc.execute('file.export','{"format":"mp4","duration":1}'),
+    /MP4 at 0 ms.*page time 0 ms.*onload lookup.*load lookup/);
+  assert.deepEqual(frame(doc),[255,0,0,255]);
+});
+check(source("Object.defineProperty(window,'onload',{get(){Promise.reject('before timer');return null}});setTimeout(()=>{},125)"),doc=>{
+  assert.throws(()=>doc.execute('file.export','{"format":"mp4","duration":500,"fps":4}'),
+    /MP4 at 0 ms.*page time 0 ms.*before timer/);
+});
+check(source("Object.defineProperty(window,'onload',{get(){queueMicrotask(()=>document.body.style.background='#5645d4');return null}})"),doc=>{
+  assert.deepEqual(frame(doc),purple);
+  assert.deepEqual(diagnostics(doc),[]);
+});
+check('<script src="page.js"></script>',doc=>{
+  const options='{"format":"mp4","duration":1}';
+  assert.deepEqual(doc.movieMissing('{"duration":1}'),['/cases/page.js']);
+  doc.setMovieFile('/cases/page.js',new Uint8Array([255]));
+  assert.throws(()=>doc.execute('file.export',options),/MP4 at 0 ms.*page time 0 ms.*page\.js.*UTF-8/);
+  doc.setMovieFile('/cases/page.js',encode('void 0'));
+  assert.equal(JSON.parse(doc.execute('file.export',options)).mime,'video/mp4');
+});
 check(source("setTimeout(()=>document.body.style.background='#5645d4',100)"),doc=>{
   assert.deepEqual(frame(doc),[255,0,0,255]);
   doc.execute('preview.advance','{"duration":100}');
