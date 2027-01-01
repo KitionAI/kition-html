@@ -16,6 +16,7 @@ input: []
 steps:
   - cargo-test: { package: kition-html-kit, test: movie, filter: movie_script }
   - cargo-test: { package: kition-html-kit, filter: movie_script_samples_the_same_animation_at_different_rates }
+  - cargo-test: { package: kition-html-kit, filter: movie_script_runs_timers_of_no_delay_before_the_first_frame }
 expected:
   - { actual: exit, compare: exit, value: 0 }
 since: "2026-12-31"

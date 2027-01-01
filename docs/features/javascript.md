@@ -17,8 +17,9 @@ and transitions run on the same clock from the page's first frame, in the previe
 
 MP4 export, including its file and font discovery, runs through the time of the last picture.
 For example, at 2 fps a one-second movie shows 0 and 500 ms. A timer at 501 ms is outside
-that replay. The first picture shows the page after the animation callbacks it requested while
-loading. They run at 0 ms, and a callback requested in one of them at 16 ms.
+that replay. The first picture shows the page after its timers of 0 ms and then the animation
+callbacks it requested while loading or in one of those timers. They run at 0 ms, and a callback
+requested in one of them at 16 ms.
 If a script throws an uncaught exception, leaves a Promise rejection unhandled or hits a
 runtime limit, export stops and reports the page time of the first error, its cause and
 the affected picture's time. A handler attached before the current microtask queue drains

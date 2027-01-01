@@ -470,6 +470,8 @@ impl Session {
         session.settle()?;
         session.document.execute_scripts();
         if first_frame_ms == 0 {
+            // The timers of 0 ms come before the first animation frame, and may ask for it.
+            session.advance(0)?;
             session.document.frame_now();
         }
         session.advance(first_frame_ms)?;

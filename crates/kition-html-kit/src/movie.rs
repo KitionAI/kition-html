@@ -294,6 +294,25 @@ mod tests {
     }
 
     #[test]
+    fn movie_script_runs_timers_of_no_delay_before_the_first_frame() -> Result<(), String> {
+        for script in [
+            // The timer makes what the callback requested before it draws.
+            "let color; requestAnimationFrame(() => document.body.style.background = color.name); setTimeout(() => color = { name: 'lime' }, 0)",
+            "setTimeout(() => requestAnimationFrame(() => document.body.style.background = 'lime'), 0)",
+        ] {
+            let html = format!("<style>body{{margin:0;background:black}}</style><body><script>{script}</script>");
+            let mut page = HtmlDocument::open("Order.html", html.as_bytes())?;
+            page.set_viewport(32, 32, false)?;
+            let session = page.movie_session()?;
+            advance_to_picture(&session, 0, 0)?;
+            let frame = session.frame(1.)?;
+            assert!(frame.diagnostics.is_empty(), "{script}: {:?}", frame.diagnostics);
+            assert_eq!(frame.rgba.get(..3), Some(&[0, 255, 0][..]), "{script}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn the_longest_movie_said_is_one_the_export_takes() {
         for size in [[640, 480], [640, 700], [640, 2880], [1920, 2184], [1456, 2880]] {
             let most = most_pictures(size).unwrap_or(0);
